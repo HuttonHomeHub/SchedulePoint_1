@@ -10,6 +10,41 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2026-11-30 — `main` is protected: the repository moves to `dev` and `main`
+
+**What was decided** (owner, same day). This **reverses the 2026-09-11 decision not to protect
+`main`** (recorded in CLAUDE.md §8 and CONTRIBUTING.md at the time). The repository now works the
+way the owner's other projects do:
+
+- `dev` is the integration branch and `main` is what has been released. Pull requests are
+  squash-merged into `dev`; `main` only receives `dev`, as a merge commit, at a release.
+- Rulesets protect both branches (pull requests only, no force push, no deletion, the `build`
+  check required) and the release tags (`api-v*`, `web-v*`, `v*`). The owner imports them on
+  GitHub; they are not in the repository.
+- `build` is a new summary job at the end of `ci.yml` that needs every other CI job, so the
+  rulesets require one name and not a list of job names that goes stale.
+- **Changesets, the separate api and web versions and their tags all stay** (ADR-0027 is
+  unchanged). Only the version step moves: `pnpm version-packages` runs on `dev` through an
+  ordinary pull request, and `release.yml` no longer opens a "Version Packages" pull request on
+  `main`. Its checks never ran, so a required check would have blocked every release.
+- `release.yml` fails if `main` ever holds a pending changeset, instead of reporting "no release
+  to tag" and going green having published nothing.
+- Dependabot and Changesets' `baseBranch` target `dev`.
+- A release is the owner's "Ship It"; the steps are `.claude/skills/ship-it/SKILL.md`.
+
+**Why.** With no protection, no check could block a merge, and a merge into `main` with a pending
+version change published images that the live host pulled by itself. A `dev` branch puts a
+deliberate step between finished work and a deployment.
+
+**Unchanged, and deliberately.** Watchtower on the owner's host still pulls `:latest`
+(ADR-0047), so a release is live within minutes of the merge into `main`; whether that stays is
+the owner's later decision. No ADR: this is process, and no accepted ADR's decision changes.
+
+**Consequences.** `check:frontend-only` and `check:engine-parity` still diff against
+`origin/main`, so on a pull request into `dev` they see everything not yet released rather than
+that pull request alone. The first release after this entry is the first run of the changed
+`release.yml` on `main`; until then its new first step is untested there.
+
 ## 2026-11-16 — A reset link says on arrival whether it still works
 
 The cost accepted with #537 (a spent link is found out on submit) is reversed by the product owner. A

@@ -16,45 +16,46 @@
 
 ```mermaid
 flowchart TD
-  A[Merge PR with changeset to main] --> B[Release workflow runs]
-  B --> C{Pending changesets?}
-  C -- yes --> D[Open/update 'Version Packages' PR]
-  D --> E[Maintainer merges version PR]
-  E --> F[Versions bumped + CHANGELOG updated]
-  F --> G[Release job tags api-vX.Y.Z / web-vX.Y.Z + invokes publish]
-  G --> H[Each released app's image pushed to ghcr.io with its own version + sha]
-  H --> I[Promote images through environments]
-  C -- no --> J[No release]
+  A[Pull requests with changesets are squash-merged into dev] --> B[Release decision: Ship It]
+  B --> C[Version step on dev: pnpm version-packages, through a pull request]
+  C --> D[Pull request dev to main, build check green, merge commit]
+  D --> E[Release workflow runs on main]
+  E --> F{Pending changesets on main?}
+  F -- yes --> G[Run fails: dev was merged without its version step]
+  F -- no --> H[Tags api-vX.Y.Z / web-vX.Y.Z for each untagged version + invokes publish]
+  H --> I[Each released app's image pushed to ghcr.io with its own version, latest and sha]
+  I --> J[Watchtower on the live host pulls latest within minutes]
 ```
 
-### Order of operations, and the step that is always forgotten
+### Order of operations
 
-1. **Green CI first, then merge.** Squash-merge with a Conventional Commit title.
-2. **Reset your branch from `main` before touching anything else** —
-   `git fetch origin main && git checkout -B <branch> origin/main`. This is step
-   2, not step 5: a squash replaces your commits with one new commit, so a
-   branch that carries on from its old tip holds history `main` will never
-   contain. The next PR from it is unmergeable, and because GitHub cannot
-   compute a merge ref **CI never starts** — so it reads as waiting for checks
-   that will never arrive. Full reasoning in `CLAUDE.md` §8; this has bitten the
-   long-lived agent branch twice.
-3. **Let the Release workflow open the "Version Packages" PR**, then merge it.
-   That PR has **no checks** — a `GITHUB_TOKEN` push cannot trigger a workflow —
-   which is expected, not a fault.
-4. **The same run publishes the images.** Do not go looking for a separate
-   `docker-publish.yml` run; a reusable-workflow call appears as a job of the
-   caller's run (see §11 of `CLAUDE.md`).
-5. **Reset from `main` again after the version PR merges** — it is a merge like
-   any other, and step 2 applies to it too. This is the one that gets skipped.
+`dev` is the integration branch and `main` is what has been released (`CLAUDE.md` §8). A release
+is the product owner's decision; the exact commands are the `ship-it` skill
+(`.claude/skills/ship-it/SKILL.md`).
+
+1. **Work reaches `dev` by pull request.** Green CI (the `build` check) first, then squash-merge
+   with a Conventional Commit title. Start the next branch from `origin/dev`, not from the old tip.
+2. **Version on `dev`.** On a `claude/release-*` branch from `dev`, run `pnpm version-packages`:
+   it consumes the changesets, bumps the app versions and writes each `CHANGELOG.md`. Open that
+   as a pull request into `dev` and squash-merge it when green. It is an ordinary pull request
+   with ordinary checks. (Until 2026-11-30 the Release workflow opened a "Version Packages" pull
+   request on `main` whose checks never ran; it no longer does.)
+3. **Merge `dev` into `main`** through a pull request, with a **merge commit**.
+4. **The Release run on `main` tags and publishes.** Do not go looking for a separate
+   `docker-publish.yml` run; a reusable-workflow call appears as a job of the caller's run (see
+   §11 of `CLAUDE.md`). If `main` holds a pending changeset the run fails and publishes nothing:
+   step 2 was skipped. Fix it on `dev` and release again.
+5. **The live host updates itself** where Watchtower's `autodeploy` profile is on (ADR-0047), as
+   it is on the owner's host: merging into `main` is, within minutes, a deployment.
 
 ## Versioning
 
 - **Semantic Versioning**, driven by **Changesets**. Contributors add a
   changeset (`pnpm changeset`) for user-visible changes.
-- The [`release`](../.github/workflows/release.yml) workflow maintains a
-  "Version Packages" PR. Merging it bumps versions and writes `CHANGELOG.md`
-  entries; the workflow then tags **each app that released independently** —
-  `api-vX.Y.Z` / `web-vX.Y.Z` — and invokes image publishing directly for those
+- The version step (`pnpm version-packages`) runs on `dev`, through a pull request, and bumps
+  versions and writes `CHANGELOG.md` entries. When `dev` is merged into `main` the
+  [`release`](../.github/workflows/release.yml) workflow tags **each app that released
+  independently** — `api-vX.Y.Z` / `web-vX.Y.Z` — and invokes image publishing directly for those
   apps (ADR-0027). Per-package tags are used because the two apps version on their
   own cadence, and a single aggregate `vX.Y.Z` tag silently skipped a web-only
   release once web caught up to api's version. (It does **not** use `changeset
