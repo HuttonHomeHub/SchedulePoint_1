@@ -1,6 +1,6 @@
-# **The message that lands on `main`, checked before it lands.**
+# **The message that lands on `dev` (and reaches `main` at a release), checked before it lands.**
 #
-# `docs/specs/delivery-gates/` M2. Squash-merge is this repository's merge mode, and GitHub's squash
+# `docs/specs/delivery-gates/` M2. Squash-merge is how a pull request enters `dev`, and GitHub's squash
 # dialog defaults to the PULL REQUEST TITLE — so the PR title is the commit subject, and it is the
 # one message in the whole workflow that commitlint's git hook never sees. Measured: 88 of `main`'s
 # last 100 subjects are a PR title with ` (#N)` appended.
@@ -26,9 +26,12 @@
 #
 # Three blind spots, stated rather than implied:
 #
-#   1. The **release PR** ("chore(release): version packages") carries no checks at all — a tag or PR
-#      created with the default `GITHUB_TOKEN` cannot start another workflow run. Its title is a
-#      constant and is pinned in `scripts/commitlint-fixtures.test.mjs` instead.
+#   1. The **`dev` to `main` release PR** is merged with a merge commit, not squashed, so its title
+#      is not the commit subject: the subject is whatever the merge is given (the `ship-it` skill
+#      sets a Conventional Commit one). The version pull request into `dev`
+#      ("chore(release): version packages") is an ordinary pull request since the dev/main move and
+#      is checked here like any other; its title is also pinned in
+#      `scripts/commitlint-fixtures.test.mjs`.
 #   2. The squash dialog is **editable at merge time**, after this check has passed. Nothing in a
 #      repository can prevent that; branch protection and habit are the answer.
 #   3. A corrected title **does not clear the failed run** — it adds a passing one beside it. Check
@@ -45,7 +48,9 @@ on:
     # It does not CLEAR the failed one — see blind spot 3 above — it adds a green run beside it.
     # `ready_for_review` because a draft's title is usually the one that needs fixing.
     types: [opened, edited, reopened, synchronize, ready_for_review]
-    branches: [main]
+    # `dev` is where pull requests are squash-merged, so it is where the title becomes a commit
+    # subject. `main` stays listed for the `dev` to `main` release pull request.
+    branches: [main, dev]
 
 permissions: {}
 

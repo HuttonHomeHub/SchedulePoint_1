@@ -189,42 +189,37 @@ See [`docs/TESTING.md`](docs/TESTING.md) for the full strategy. In short:
 
 ## 8. Branching strategy
 
-- **Trunk-based.** `main` is always releasable — and, by product-owner decision
-  (2026-09-11), **not** protected. It carries no branch-protection rule and no ruleset,
-  measured three ways that day (`branches?protected=true` → `[]`, `/rulesets` → `[]`,
-  authenticated branch list → `protected: false` everywhere) and declined with those
-  numbers and the exact steps in front of them. This bullet read "and protected" until
-  then, which was false and had been for the project's life.
-  **The consequence is one sentence and is not softened: no CI check can block a merge
-  here, and none ever has** — not CodeQL, not the end-to-end suite, not the four gates
-  ADR-0136 shipped. Every gate is **advisory at the merge boundary**. That is not the
-  same as pointless: a gate that reports still tells you before you merge, which is where
-  its value was. What replaces enforcement is **§19.9** — which is why that section is a
-  rule and not fussiness.
-- Work happens on short-lived branches: `feat/<slug>`, `fix/<slug>`,
-  `docs/<slug>`, `chore/<slug>`.
-- Open a PR early; keep it small; rebase (don't merge) `main` into your branch to
-  stay current. Squash-merge into `main` with a Conventional Commit title.
-- Never force-push `main`. Never commit directly to `main`.
-- **After a squash-merge, reset the branch from `main` before doing anything else**
-  — `git fetch origin main && git checkout -B <branch> origin/main`. A squash
-  replaces the branch's commits with one new commit, so a branch that carries on
-  from its old tip now holds history `main` will never contain. The next PR from it
-  is **unmergeable** (`mergeable_state: dirty`), and because GitHub cannot compute
-  a merge ref, **CI never starts** — the PR looks like it is waiting for checks
-  that will never arrive. This is not hypothetical: it happened to the long-lived
-  agent branch after PR #193, and again after the release PR that followed it.
-  If the branch has already grown work past the merge, rebase that work onto the
-  new base (`git cherry-pick`/`git rebase --onto`) rather than merging `main` in —
-  a merge re-adds the changeset files the release already consumed and deleted,
-  which silently double-bumps the next version. Then `git push --force-with-lease`:
-  the discarded commits are already on `main` in squashed form, so nothing is lost.
+**The shared rules in `~/projects/CLAUDE.md` on the development box apply here and win wherever
+this file differs.** This section is the repository's side of them. It replaced the trunk-based,
+unprotected-`main` arrangement on 2026-11-30, reversing the product owner's 2026-09-11 decision
+not to protect `main` ([`docs/DECISIONS.md`](docs/DECISIONS.md), 2026-11-30).
+
+- **`dev` is the integration branch; `main` is what has been released.** Rulesets protect both:
+  no deletion, no force push, changes only through pull requests that pass the **`build`** check.
+  `main` accepts merge commits only; `dev` accepts squash or merge. A third ruleset stops the
+  `api-v*`, `web-v*` and `v*` tags being moved or deleted.
+- **`build` is the one required check.** It is the last job in `ci.yml`: it needs every other CI
+  job and fails if any of them failed, was cancelled or was skipped. A job added to `ci.yml` must
+  be added to its `needs`. CodeQL and the PR-title check also run on pull requests into `dev` and
+  `main`; they are not required by the rulesets, so read them before merging (§19.9).
+- **Work on a short-lived branch from `dev`** (`claude/<topic>-<id>` for AI sessions; `feat/<slug>`,
+  `fix/<slug>`, `docs/<slug>`, `chore/<slug>` otherwise). Open the pull request **into `dev`** and
+  squash-merge it with a Conventional Commit title once the local gate and CI pass.
+- **Never push to `dev` or `main` directly, and never merge into `main` outside a release** (§11).
+  Nothing publishes from `dev` or from a work branch.
+- **After a squash-merge, start the next branch from `origin/dev`**, not from the old tip. A squash
+  replaces the branch's commits with one new commit, so a branch that carries on holds history
+  `dev` will never contain: its next pull request is unmergeable and CI never starts on it. If work
+  already sits past the merge, rebase it onto the new base (`git rebase --onto`) rather than
+  merging `dev` in, which would re-add changeset files a release has already consumed.
+- **Dependabot targets `dev`** (`.github/dependabot.yml`); its pull requests are handled like any
+  other. Changesets' `baseBranch` is `dev` too.
 
 ## 9. Commit standards
 
 - **[Conventional Commits](https://www.conventionalcommits.org/)** are enforced
   by commitlint — a git hook on every commit, and `.github/workflows/pr-title.yml` on the
-  **pull-request title**, which is the subject that actually lands on `main` under
+  **pull-request title**, which is the subject that actually lands on `dev` under
   squash-merge and the one message the hook never sees. That workflow checks the title with
   the ` (#N)` suffix GitHub appends, because a 94-character title is legal and the 101-character
   commit it becomes is not.
@@ -247,64 +242,31 @@ repo` — `deps-dev` is Dependabot's own output for a development-dependency bum
 
 ## 11. Release & deployment process
 
-Full detail in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Summary:
+Full detail in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). **A release is the product owner's
+decision alone**, given as "Ship It"; the steps are the `ship-it` skill
+(`.claude/skills/ship-it/SKILL.md`). Summary:
 
-1. Merging changesets to `main` makes the **Release** workflow open/update a
-   "Version Packages" PR.
-2. Merging that PR bumps versions, updates each `CHANGELOG.md`, and tags
-   `api-vX.Y.Z` / `web-vX.Y.Z` (per-package, ADR-0027).
-3. **The same Release run then publishes the images.** Its `publish` job calls
-   `docker-publish.yml` as a **reusable workflow** (`uses:`), pushing `api` and
-   `web` to **GHCR** with SemVer + SHA tags, SBOM and provenance — only for the
-   app(s) that actually released.
-   **The tag does not trigger anything.** A tag pushed with the default
-   `GITHUB_TOKEN` cannot start another workflow run, so a `push: tags` trigger
-   would never fire for a changesets-cut release; `release.yml` calls the
-   publisher directly instead. Two consequences worth knowing before you go
-   looking for a failure: `docker-publish.yml`'s **own** run list shows only
-   manual `workflow_dispatch` runs, because reusable-workflow calls appear as
-   jobs of the **caller's** run; and the same `GITHUB_TOKEN` rule is why the
-   "Version Packages" PR's checks never **run**. Neither is a fault. (Read this
-   before concluding a release didn't publish — that mistake has been made.)
+1. **Changesets accumulate on `dev`.** A user-visible pull request into `dev` carries its changeset.
+2. **The version step runs on `dev`.** `pnpm version-packages` on a `claude/release-*` branch
+   consumes the changesets, bumps `apps/api` and/or `apps/web` and writes each `CHANGELOG.md`; that
+   goes into `dev` through an ordinary pull request with ordinary checks. There is no "Version
+   Packages" pull request on `main` any more, and `release.yml` no longer opens one.
+3. **`dev` is merged into `main` with a merge commit**, through a pull request that passes `build`.
+4. **That push runs the Release workflow**, which tags `api-vX.Y.Z` / `web-vX.Y.Z` for each app
+   whose version has no tag yet (per-package, ADR-0027), creates the GitHub Releases, and publishes
+   only those apps' images to **GHCR** with SemVer + `latest` + SHA tags, SBOM and provenance.
+   If `main` holds a pending changeset the run **fails** and publishes nothing: `dev` was merged
+   without step 2. Fix it on `dev` and release again.
+5. **The live host deploys itself.** Watchtower on the owner's host pulls a moved `:latest`
+   (ADR-0047), so **a release is live within minutes of step 4** and the API migrates the
+   database as it starts. There is no manual gate after the merge into `main`.
 
-   **This said the PR "never has any checks" until 2026-09-21, and that is not what
-   a reader sees.** Measured on PR #657's head `54ece428` **while it was still
-   open**: all three exist as check runs, `completed` with conclusion
-   **`action_required`** — created and held pending workflow approval, not absent —
-   so the PR reports `mergeable_state: unstable` rather than `clean`. They are
-   **check runs, not commit statuses**: the statuses API answers `total_count: 0`
-   throughout, so a reader who asks that one is told there is nothing there and is
-   reading a different object. The practical consequence is the one the old wording
-   described (nothing ran, nothing gates), but a reader checking for "no checks"
-   finds three and reasonably stops. Merge it anyway: `main` carries no branch
-   protection (§8), the diff is a generated version bump and two changelogs, and its
-   content was already validated on the PR that produced the changeset.
-
-   **Re-deriving those three run ids AFTER the merge does not reproduce that
-   reading**, which is worth knowing before you conclude this paragraph is wrong.
-   The workflow-run objects then read `completed` with conclusion **`failure`**, all
-   three `updated_at` landing on the minute #657 merged, and
-   `run_duration_ms: 62000` against a 62-second created→updated window — so the
-   whole duration is the wait for approval and no job body ran (§19.9's usage
-   check, agreeing with the `action_required` reading rather than the `failure`
-   one). Whether that is a transition at merge or the two APIs disagreeing was
-   **not established**, and one observation does not settle it. What is
-   established is that the answer depends on when you take it, so take it on the
-   **open** PR — which is the only moment you are deciding anything.
-
-   **And `changeset-release/main` is REUSED across releases**, so the GitHub API
-   lists a previous release's runs against the current Version Packages PR — #657
-   carried a `PR title` run with conclusion `failure` from an iteration five hours
-   earlier, on a different SHA. §19.9's "read the runs for the PR's **current
-   head**" is what excludes it; a roster read without that clause reports a red
-   check on a PR that has none. The paragraph above is why that compounds rather
-   than being a one-off: #657's own three runs are now `failure` on that same
-   reused branch, so the next Version Packages PR inherits **three** stale red
-   entries rather than one.
-
-4. Deployment promotes those immutable images through environments — automatic
-   where an operator has enabled the Watchtower `autodeploy` profile (ADR-0047),
-   manual otherwise.
+Two things worth knowing before looking for a failure. **The tag does not trigger anything**: a
+tag pushed with the default `GITHUB_TOKEN` cannot start another run, so `release.yml` calls
+`docker-publish.yml` as a reusable workflow, and that workflow's **own** run list therefore shows
+only manual runs (the publish appears as a job of the Release run). And **a push to `main` that
+changes no app version tags nothing and is green**: "No release to tag" is the normal result for
+a docs-only release.
 
 ## 12. Frontend architecture, UI standards & design system
 
@@ -991,10 +953,11 @@ When operating in this repo, Claude Code should:
    stale failure clears only when something unrelated happens to advance the head,
    and the list itself never says which situation you are in.
 
-   **This is the repository's only merge gate, which is why it is a rule and not
-   fussiness.** `main` carries no branch protection, by decision (§8), so nothing on
-   GitHub's side ever refuses a red suite. The six near-misses below would be an
-   embarrassment on a protected repository; here they were the entire safety margin.
+   **Since 2026-11-30 the rulesets require `build` (§8), so GitHub refuses a pull request whose
+   CI jobs are red. This reading is still needed for what `build` does not cover**: CodeQL and
+   the PR-title check are not required checks, and a stale run can still sit beside a current
+   one. The six near-misses below date from when `main` carried no protection at all and this
+   reading was the entire safety margin.
 
    A relayed
    "no check in this suite failed" event is a weaker claim than it reads as, in
