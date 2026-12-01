@@ -1,7 +1,7 @@
 {
   "verifiedAgainst": {
-    "better-auth": "1.7.18",
-    "better-call": "1.4.5",
+    "better-auth": "1.7.29",
+    "better-call": "1.4.6",
     "@better-fetch/fetch": "1.3.3",
     "nodemailer": "10.3.1",
     "zod": "4.6.7",
@@ -26,7 +26,7 @@
     "eslint": "9.39.5",
     "@prisma/client": "6.19.3",
     "yazl": "3.3.1",
-    "@better-auth/core": "1.7.18"
+    "@better-auth/core": "1.7.29"
   },
   "resolveVia": {
     "axe-core": "@axe-core/playwright",
@@ -480,7 +480,7 @@
       "ref": "create-context.mjs:174-180",
       "package": "better-auth",
       "path": "dist/context/create-context.mjs",
-      "lines": "174-180",
+      "lines": "175-181",
       "anchor": "storage: options.rateLimit?.storage || (options.secondaryStorage ? \"secondary-storage\" : \"",
       "citedBy": ["docs/specs/account-security/feature-spec.md"]
     },
@@ -488,7 +488,7 @@
       "ref": "create-context.mjs:210",
       "package": "better-auth",
       "path": "dist/context/create-context.mjs",
-      "lines": "211",
+      "lines": "212",
       "anchor": "skipOriginCheck: options.advanced?.disableOriginCheck !== void 0 ? options.advanced.disabl",
       "citedBy": ["apps/api/src/common/auth/better-auth.ts"]
     },
@@ -496,7 +496,7 @@
       "ref": "create-context.mjs:217-227",
       "package": "better-auth",
       "path": "dist/context/create-context.mjs",
-      "lines": "217-227",
+      "lines": "218-228",
       "anchor": "if (promise instanceof Promise) options.advanced.backgroundTasks.handler(promise.catch((e)",
       "citedBy": [
         "apps/api/src/common/auth/better-auth.ts",
@@ -508,7 +508,7 @@
       "ref": "create-context.mjs:220",
       "package": "better-auth",
       "path": "dist/context/create-context.mjs",
-      "lines": "221",
+      "lines": "222",
       "anchor": "} else await promise;",
       "citedBy": [
         "apps/api/src/common/auth/better-auth.ts",
@@ -520,7 +520,7 @@
       "ref": "dispatch.mjs:119-128",
       "package": "better-auth",
       "path": "dist/api/dispatch.mjs",
-      "lines": "121-130",
+      "lines": "140-149",
       "anchor": "if (shouldPublishLog(context.context.logger.level, \"debug\")) e.stack = e.errorStack;",
       "citedBy": ["docs/specs/mail-delivery-failure-visibility/feature-spec.md"]
     },
@@ -528,7 +528,7 @@
       "ref": "dispatch.mjs:255-257",
       "package": "better-auth",
       "path": "dist/api/dispatch.mjs",
-      "lines": "260-262",
+      "lines": "279-281",
       "anchor": "return shouldReturnResponse ? toResponse(result.response, {",
       "citedBy": ["docs/specs/mail-delivery-failure-visibility/feature-spec.md"]
     },
@@ -591,7 +591,7 @@
       "ref": "index.mjs:168",
       "package": "better-auth",
       "path": "dist/api/index.mjs",
-      "lines": "174",
+      "lines": "175",
       "anchor": "const rateLimitResponse = await onRequestRateLimit(currentRequest, ctx);",
       "citedBy": [
         "docs/adr/0075-mail-delivery-is-best-effort.md",
@@ -634,7 +634,7 @@
       "ref": "internal-adapter.mjs:773-783",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "821-831",
+      "lines": "864-874",
       "anchor": "* return it. The first concurrent caller receives the latest row for the",
       "citedBy": ["docs/specs/account-security/feature-spec.md"]
     },
@@ -642,7 +642,7 @@
       "ref": "password.mjs:127-163",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "126-127",
+      "lines": "132-133",
       "anchor": "if (!verification || verification.expiresAt < /* @__PURE__ */ new Date()) throw ctx.redire",
       "citedBy": ["docs/specs/account-security/feature-spec.md"]
     },
@@ -650,7 +650,7 @@
       "ref": "password.mjs:172",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "164",
+      "lines": "170",
       "anchor": "if (ctx.context.options.emailAndPassword?.onPasswordReset) await ctx.context.options.emailAndPassword.onPasswordReset({ user }, ctx.request);",
       "citedBy": [
         "docs/specs/account-security/feature-spec.md",
@@ -675,7 +675,7 @@
       "ref": "password.mjs:174",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "165",
+      "lines": "171",
       "anchor": "\treturn ctx.json({ status: true });",
       "citedBy": ["docs/specs/account-security/feature-spec.md"]
     },
@@ -741,7 +741,7 @@
       "ref": "password.mjs:83",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "82",
+      "lines": "88",
       "anchor": "await ctx.context.runInBackgroundOrAwait(ctx.context.options.emailAndPassword.sendResetPas",
       "citedBy": ["apps/api/src/common/mail/smtp-mail.service.ts"]
     },
@@ -788,7 +788,7 @@
       "ref": "password.mjs:92-128",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "92-128",
+      "lines": "98-134",
       "anchor": "throw ctx.redirect(redirectCallback(ctx.context, callbackURL, { token }));",
       "citedBy": [
         "docs/specs/reset-link-check/spec.md",
@@ -799,7 +799,7 @@
       "ref": "password.mjs:150",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "150",
+      "lines": "156",
       "anchor": "if (!token) throw APIError.from(\"BAD_REQUEST\", BASE_ERROR_CODES.INVALID_TOKEN);",
       "citedBy": ["docs/specs/reset-link-fragment/feature-spec.md"]
     },
@@ -807,7 +807,7 @@
       "ref": "password.mjs:155-156",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "155-156",
+      "lines": "161-162",
       "anchor": "const verification = await ctx.context.internalAdapter.findVerificationValue(id);",
       "note": "The expiry predicate (`expiresAt < new Date()`) is copied from here by PasswordResetCheckService. If secondaryStorage is ever enabled, cached rows come back as parsed JSON and expiresAt may be a string, which would break the comparison; not configured today.",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
@@ -816,7 +816,7 @@
       "ref": "password.mjs:158-159",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "158-159",
+      "lines": "164-165",
       "anchor": "if (!user) throw APIError.from(\"BAD_REQUEST\", BASE_ERROR_CODES.USER_NOT_FOUND);",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -824,7 +824,7 @@
       "ref": "password.mjs:162",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "162",
+      "lines": "168",
       "anchor": "if (!await ctx.context.internalAdapter.consumeVerificationValue(id))",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -832,7 +832,7 @@
       "ref": "internal-adapter.mjs:768-770",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "768-770",
+      "lines": "798-800",
       "anchor": "const storedIdentifier = await processIdentifier(identifier, storageOption);",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -840,15 +840,15 @@
       "ref": "internal-adapter.mjs:801-808",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "801-808",
-      "anchor": "if (!options.verification?.disableCleanup) await deleteManyWithHooks([{",
+      "lines": "831-851",
+      "anchor": "if (now >= nextVerificationCleanupAt) {",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
     {
       "ref": "base.mjs:58",
       "package": "better-auth",
       "path": "dist/auth/base.mjs",
-      "lines": "58",
+      "lines": "53",
       "anchor": "$context: authContext,",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -864,7 +864,7 @@
       "ref": "sign-in.mjs:264",
       "package": "better-auth",
       "path": "dist/api/routes/sign-in.mjs",
-      "lines": "263",
+      "lines": "266",
       "anchor": "rememberMe: z.boolean()",
       "citedBy": [
         "docs/adr/0077-public-screens-brand-surface.md",
@@ -875,7 +875,7 @@
       "ref": "sign-in.mjs:339-351",
       "package": "better-auth",
       "path": "dist/api/routes/sign-in.mjs",
-      "lines": "341-353",
+      "lines": "344-356",
       "anchor": "const token = await createEmailVerificationToken(ctx.context.secret, user.email, void 0, ctx.context.options.emailVerification?.expiresIn, { userId: user.id });",
       "citedBy": [
         "apps/web/src/features/auth/api/use-session.ts",
@@ -886,7 +886,7 @@
       "ref": "sign-in.mjs:353",
       "package": "better-auth",
       "path": "dist/api/routes/sign-in.mjs",
-      "lines": "352",
+      "lines": "355",
       "anchor": "const session = await ctx.context.internalAdapter.createSession(",
       "citedBy": [
         "docs/adr/0077-public-screens-brand-surface.md",
@@ -925,7 +925,7 @@
       "ref": "sign-up.mjs:203-241",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "195-233",
+      "lines": "195-239",
       "anchor": "if (shouldReturnGenericDuplicateResponse) {",
       "citedBy": [
         "docs/adr/0075-mail-delivery-is-best-effort.md",
@@ -940,7 +940,7 @@
       "ref": "sign-up.mjs:252",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "243",
+      "lines": "250",
       "anchor": "const callbackURL = body.callbackURL ? encodeURIComponent(body.callbackURL) : encodeURICom",
       "citedBy": [
         "apps/web/src/features/auth/api/use-session.ts",
@@ -952,8 +952,8 @@
       "ref": "sign-up.mjs:254",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "245",
-      "anchor": "if (ctx.context.options.emailVerification?.sendVerificationEmail) await ctx.context.runInB",
+      "lines": "255",
+      "anchor": "await ctx.context.runInBackgroundOrAwait(sendVerificationEmail({",
       "citedBy": [
         "apps/api/src/common/mail/smtp-mail.service.ts",
         "docs/TECH_DEBT.md",
@@ -965,7 +965,7 @@
       "ref": "sign-up.mjs:260-262",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "251-253",
+      "lines": "262-264",
       "anchor": "if (shouldSkipAutoSignIn) return ctx.json({",
       "citedBy": [
         "apps/web/src/features/auth/api/use-session.verification.test.ts",
@@ -1423,8 +1423,8 @@
       "ref": "node.mjs:3-8",
       "package": "better-call",
       "path": "dist/node.mjs",
-      "lines": "3-8",
-      "anchor": "return setResponse(res, await handler(getRequest({",
+      "lines": "3-10",
+      "anchor": "const response = await handler(getRequest({",
       "citedBy": ["apps/api/src/app-setup.ts", "docs/TECH_DEBT.md"]
     },
     {
@@ -1639,7 +1639,7 @@
       "ref": "password.mjs:163",
       "package": "better-auth",
       "path": "dist/api/routes/password.mjs",
-      "lines": "164",
+      "lines": "170",
       "anchor": "if (ctx.context.options.emailAndPassword?.onPasswordReset) await ctx.context.options.emailAndPassword.onPasswordReset({ user }, ctx.request);",
       "citedBy": ["apps/api/src/common/auth/better-auth.ts"]
     },
@@ -1713,7 +1713,7 @@
       "ref": "base.mjs:29-51",
       "package": "better-auth",
       "path": "dist/auth/base.mjs",
-      "lines": "29-51",
+      "lines": "24-46",
       "anchor": "const handler = async (request) => {",
       "citedBy": [
         "apps/api/src/common/auth/email-verification.service.ts",
@@ -1770,7 +1770,7 @@
       "ref": "sign-up.mjs:235-240",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "235-240",
+      "lines": "241-246",
       "anchor": "await ctx.context.internalAdapter.linkAccount({",
       "citedBy": [
         "docs/adr/0107-a-migration-a-pristine-database-cannot-test.md",
@@ -1830,7 +1830,7 @@
       "ref": "sign-up.mjs:243-244",
       "package": "better-auth",
       "path": "dist/api/routes/sign-up.mjs",
-      "lines": "243-244",
+      "lines": "250-254",
       "anchor": "encodeURIComponent(body.callbackURL)",
       "citedBy": [
         "docs/specs/invitation-survives-email-confirmation/feature-spec.md",
