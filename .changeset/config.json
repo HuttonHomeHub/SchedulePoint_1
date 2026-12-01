@@ -14,7 +14,7 @@
     "version": true,
     "tag": false
   },
-  "baseBranch": "main",
+  "baseBranch": "dev",
   "updateInternalDependencies": "patch",
   "ignore": ["@repo/engine-conformance"]
 }

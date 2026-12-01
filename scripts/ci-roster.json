@@ -6,7 +6,8 @@
     "jobs": {
       "e2e-api": "Needs a real PostgreSQL and a booted API; prepush excludes database work by design (scripts/prepush.sh header) and scripts/e2e-local.sh api is the local equivalent.",
       "e2e-web": "Needs a browser, the built web app and a database; prepush excludes it by design and scripts/e2e-local.sh web:<suite> is the local equivalent. check:e2e-roster rosters its suite steps.",
-      "image": "Builds the Docker images and smoke-boots them (ADR-0020); a contributor's machine is not assumed to have Docker, and the job is the only place the image is built."
+      "image": "Builds the Docker images and smoke-boots them (ADR-0020); a contributor's machine is not assumed to have Docker, and the job is the only place the image is built.",
+      "build": "The summary check the main and dev rulesets require: it runs nothing of its own and only reads the other jobs' results from the Actions `needs` context, which exists only inside a workflow run."
     },
     "commands": {
       "pnpm install --frozen-lockfile": "A contributor's working tree is already installed; CI starts from an empty checkout.",
