@@ -8,7 +8,7 @@
     "@nestjs/throttler": "6.7.1",
     "react-hook-form": "7.91.0",
     "react-dom": "19.3.1",
-    "lucide-react": "1.70.0",
+    "lucide-react": "1.83.0",
     "axe-core": "4.14.1",
     "@axe-core/playwright": "4.14.1",
     "@tanstack/react-router": "1.170.46",
@@ -1006,7 +1006,7 @@
       "ref": "arrow-left-to-line.mjs:15",
       "package": "lucide-react",
       "path": "dist/esm/icons/arrow-left-to-line.mjs",
-      "lines": "20",
+      "lines": "13",
       "anchor": "const ArrowLeftToLine = createLucideIcon(__iconData);",
       "citedBy": [
         "docs/adr/0091-modes-density-and-the-command-band.md",
@@ -1017,7 +1017,7 @@
       "ref": "chart-gantt.mjs:16",
       "package": "lucide-react",
       "path": "dist/esm/icons/chart-gantt.mjs",
-      "lines": "21",
+      "lines": "14",
       "anchor": "const ChartGantt = createLucideIcon(__iconData);",
       "citedBy": [
         "docs/adr/0091-modes-density-and-the-command-band.md",
@@ -1028,7 +1028,7 @@
       "ref": "hand.mjs:22",
       "package": "lucide-react",
       "path": "dist/esm/icons/hand.mjs",
-      "lines": "27",
+      "lines": "20",
       "anchor": "const Hand = createLucideIcon(__iconData);",
       "citedBy": [
         "docs/adr/0091-modes-density-and-the-command-band.md",
@@ -1047,7 +1047,7 @@
       "ref": "lucide-react.d.ts:4306",
       "package": "lucide-react",
       "path": "dist/lucide-react.d.ts",
-      "lines": "4475",
+      "lines": "4878",
       "anchor": "declare const ChartColumnStacked: LucideIcon;",
       "citedBy": [
         "docs/specs/toolbar-redesign/feature-spec.md",
@@ -1058,7 +1058,7 @@
       "ref": "waypoints.mjs:19",
       "package": "lucide-react",
       "path": "dist/esm/icons/waypoints.mjs",
-      "lines": "24",
+      "lines": "17",
       "anchor": "const Waypoints = createLucideIcon(__iconData);",
       "citedBy": [
         "docs/adr/0091-modes-density-and-the-command-band.md",
