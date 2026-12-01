@@ -23,7 +23,9 @@ The mechanism is not ours to change: Better Auth calls the port through
 `ctx.context.runInBackgroundOrAwait(...)` (`api/routes/sign-up.mjs:254`), whose default is
 `try { await promise } catch { logger.error(...) }`. It never rethrows, and the
 `advanced.backgroundTasks.handler` branch only `.catch()`es — **no configuration this application
-can set changes it**.
+can set changes it**. (Re-read on better-auth 1.7.29, 2026-12-01: sign-up now runs in a transaction
+and makes this call from an after-commit hook that has its own `onError`, which logs. The send still
+never rethrows, and the `user` row is committed before it starts.)
 
 TECH_DEBT #94 recorded the remedy as an open design question: send from application code _before_
 handing off, so a failure could abort the request. This ADR answers it.
