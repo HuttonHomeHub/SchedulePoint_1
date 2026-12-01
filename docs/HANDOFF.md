@@ -24,9 +24,9 @@ Decision and reasons: `docs/DECISIONS.md`, 2026-11-30. Rules: `CLAUDE.md` §8 an
   PR-title check run for `dev`; `ci.yml` ends in a summary job named `build`; `release.yml` no longer opens a version
   pull request on `main` and fails on a pending changeset there; Changesets and Dependabot target `dev`; the `ship-it`
   skill exists. All 12 checks passed on #1410's head.
-- **Not done: the rulesets.** The owner imports them on GitHub (`main`, `dev`, and tags `api-v*`, `web-v*`, `v*`),
-  requiring the check `build`. Read `gh api repos/HuttonHomeHub/SchedulePoint_1/rulesets` before relying on them:
-  until they exist nothing on GitHub enforces the flow, and the `ship-it` skill stops without them.
+- **The rulesets are in place** (imported by the owner, read back 2026-12-01): `protect-dev`, `protect-main` and
+  `protect-version-tags` (`v*`, `api-v*`, `web-v*`), all active, no bypass, requiring the check `build`. A direct push
+  to `dev` was tried that day and refused ("Changes must be made through a pull request").
 - **`main` does not have #1410 yet.** It arrives with the first release. Until then `main`'s own workflows are the old
   ones, so nothing must be merged into `main` except by "Ship It".
 - **Untested until the first release:** the changed `release.yml` on `main`, and the `ship-it` skill end to end.
