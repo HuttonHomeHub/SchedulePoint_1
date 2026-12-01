@@ -164,7 +164,7 @@ sequenceDiagram
 
 ```ts
 /** The control whose press opened this menu. A press on it closes the menu, as Escape does. */
-openerRef: React.RefObject<HTMLElement | null> | null;
+openerRef: (React.RefObject<HTMLElement | null>) | null;
 ```
 
 - **Required, with `null` allowed** (question 2 default). `null` means "this menu has no trigger

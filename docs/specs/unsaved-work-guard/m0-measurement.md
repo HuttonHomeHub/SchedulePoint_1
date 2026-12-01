@@ -27,8 +27,14 @@ Read directly from `@tanstack/history@1.162.1` `dist/esm/index.js:247-257`:
 
 ```js
 const shouldHaveBeforeUnload = blocker.enableBeforeUnload ?? true;
-if (shouldHaveBeforeUnload === true) { shouldBlock = true; break; }
-if (typeof shouldHaveBeforeUnload === "function" && shouldHaveBeforeUnload() === true) { shouldBlock = true; break; }
+if (shouldHaveBeforeUnload === true) {
+  shouldBlock = true;
+  break;
+}
+if (typeof shouldHaveBeforeUnload === 'function' && shouldHaveBeforeUnload() === true) {
+  shouldBlock = true;
+  break;
+}
 ```
 
 **The unload path never calls `blockerFn`.** It reads `enableBeforeUnload`, defaults it to `true`,
