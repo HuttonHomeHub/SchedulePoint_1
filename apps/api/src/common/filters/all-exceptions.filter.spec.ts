@@ -143,9 +143,10 @@ describe('AllExceptionsFilter — body-parser payload errors', () => {
     return seen as Error;
   }
 
-  // Nest's router error layer turns any `SyntaxError` into `new BadRequestException(err.message)`
-  // before a filter sees it (`@nestjs/platform-express` `adapters/express-adapter.js:447-448`). body-parser's JSON
-  // failure IS a `SyntaxError`, so the handler must hand on something that is not one, or the filter
+  // Nest's router error layer turns a `SyntaxError` with a 400 `status` into
+  // `new BadRequestException(err.message, { cause })` before a filter sees it (`@nestjs/platform-express`
+  // `adapters/express-adapter.js:447-448`). body-parser's JSON failure IS such a `SyntaxError`, so the
+  // handler must hand on something that is not one, or the filter
   // receives an HttpException carrying "Unexpected end of JSON input" and echoes it.
   it('hands on a parser SyntaxError as a non-SyntaxError that keeps only its type and status', () => {
     const parse = Object.assign(new SyntaxError('Unexpected end of JSON input'), {
