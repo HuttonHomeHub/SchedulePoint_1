@@ -56,7 +56,10 @@ second opinion that drifts.
 
 ```js
 const shouldHaveBeforeUnload = blocker.enableBeforeUnload ?? true;
-if (shouldHaveBeforeUnload === true) { shouldBlock = true; break; }
+if (shouldHaveBeforeUnload === true) {
+  shouldBlock = true;
+  break;
+}
 ```
 
 The unload path **never calls `shouldBlockFn`**. Registered with the default, this prompts the

@@ -4,8 +4,7 @@ import type {
   RevisionChangeReport,
   RevisionClassAssessment,
 } from '@repo/types';
-import * as React from 'react';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type ReactElement } from 'react';
 
 import {
   changesAnnouncement,
@@ -64,7 +63,7 @@ function ClassSection({
   assessment: RevisionClassAssessment | CrossPlanClassAssessment;
   onActivateActivity: (activityId: string, name?: string) => void;
   otherPlanName?: string | undefined;
-}): React.ReactElement {
+}): ReactElement {
   const headingId = useId();
   const count = classCountSentence(assessment);
   const reason =
@@ -206,7 +205,7 @@ export function RevisionChangesView({
   report,
   onActivateActivity,
   otherPlanName,
-}: RevisionChangesViewProps): React.ReactElement {
+}: RevisionChangesViewProps): ReactElement {
   const announce = useAnnounce();
   const footerId = useId();
 
