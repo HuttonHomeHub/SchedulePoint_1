@@ -1,5 +1,11 @@
 # @repo/web
 
+## 1.17.3
+
+### Patch Changes
+
+- [#1435](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1435) [`8523763`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/8523763a7c5ca8818870d7c78804c322d145ebf3) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - Dependency updates from December 2026: better-auth 1.7.29, the NestJS 12.6 group, nodemailer 10.6.3, @tanstack/react-query 5.108.4, lucide-react 1.83.0, @hookform/resolvers 7.0.10, tailwind-merge 3.7.3 and fast-xml-parser 5.12.1. No change in behaviour is intended.
+
 ## 1.17.2
 
 ### Patch Changes
