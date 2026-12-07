@@ -7,6 +7,8 @@
   of this file.
 - **Amended:** 2026-11-13 — the fifth web shard was built after a shard was cancelled by its
   30-minute timeout; the count becomes five. See "Amendment 2026-11-13" at the end of this file.
+- **Amended:** 2026-12-07 — the five shards were re-packed on eight runs' medians after both
+  restated triggers fired; the count stays five. See "Amendment 2026-12-07" at the end of this file.
 - **Deciders:** product owner ("Approve — build it", 2026-09-12, on the four-shard spec); this pass
   (the milestone slicing, the approval gate's verdict, and every measurement that changed a number)
 - **Extends:** ADR-0058 (a gate that fails on day one gets deleted rather than fixed), ADR-0076
@@ -322,3 +324,28 @@ runs stands as a reading; nothing asserts it.
 
 **Acceptance, to be recorded after merge.** Read the first three green `ci.yml` runs on `main` per
 `CLAUDE.md` §19.9: the slowest shard's wall below 1,350 s on each. That is a reading, not a gate (D4).
+
+## Amendment 2026-12-07 — the five shards re-packed on eight runs' medians
+
+**Trigger.** Both of the 2026-11-13 restated triggers fired. Web shard 2's job wall was above 1,350 s on
+green heads, at 26-27 minutes in 13 of the 40 CI runs read on 2026-12-07; and web shard 1 was cancelled
+by its 30-minute timeout on PR #1419 (2026-12-01, 21:53:35Z to 22:23:50Z, every suite it had run
+passing). The re-run of that pull request passed with shard 1 at 18 minutes, so the timeout was the
+shard's spread, not a hang.
+
+**Evidence.** The jobs API of the eight most recent CI runs whose five web shards all passed (47764029005, 47764281568, 47764410688, 47764465770, 47764525268, 47764589016, 47764692343, 47764760838;
+Dependabot pull requests of 2026-12-07). Each suite's figure is its step's start-to-completion time,
+and `scripts/e2e-durations.json` now holds the **median of the eight**, not one run: the single run
+behind the 2026-11-13 figures is what drifted. The 51 web suites sum to 5,907 s. Over the
+2026-11-13 assignment those medians give suite sums of 1,019 / 1,467 / 1,063 / 1,183 / 1,175 s, which is the shard 2 CI was showing.
+Fixed cost (job wall less suite steps) was 76-127 s across the forty jobs, median 101 s.
+
+**Decision.** The count stays five and the timeout stays 30 minutes. The pack is the smallest change
+to the 2026-11-13 assignment that balances it: three suites leave shard 2 (`authoring-flow` and
+`recently-deleted` to shard 3, `gantt` to shard 1), with `csp`, `forced-colors` and `splitting` still
+one unit on shard 1. Suite sums become 1,185 / 1,180 / 1,184 / 1,183 / 1,175 s; with the 101 s fixed cost, a projected
+1,286 / 1,281 / 1,285 / 1,284 / 1,276 s a shard, about 21.4 minutes and under the 1,350 s ceiling. A full
+longest-processing-time pack reaches the same balance but moves 39 of the 51 suites.
+
+**Triggers stand as restated on 2026-11-13.** Re-harvest from several runs, not one, when they fire
+again.
