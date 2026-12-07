@@ -105,15 +105,18 @@ describe('the scale provider', () => {
     for (const wrapper of scaled) {
       expect(wrapper.getAttribute('data-workspace-scale')).toBe('0.781');
       expect(wrapper.hasAttribute('data-workspace-scaled')).toBe(true);
-      expect(wrapper.style.transformOrigin).toBe('0 0');
+      // `0 0` as set; jsdom 31 serialises it as browsers do (`0px 0px`), jsdom 30 kept the text.
+      expect(wrapper.style.transformOrigin).toBe('0px 0px');
       expect(wrapper.style.transform).toBe('scale(0.781)');
     }
     const [rootWrapper, bandWrapper] = [...scaled];
-    expect(Number.parseFloat(rootWrapper!.style.width)).toBeCloseTo(1089 / 0.781, 3);
-    expect(Number.parseFloat(rootWrapper!.style.height)).toBeCloseTo(497 / 0.781, 3);
-    expect(Number.parseFloat(bandWrapper!.style.width)).toBeCloseTo(1366 / 0.781, 3);
+    // Two decimals, not three: jsdom 31 serialises a CSS length to six significant figures, as
+    // Chromium does (1394.37px for 1394.366...), where jsdom 30 kept every digit.
+    expect(Number.parseFloat(rootWrapper!.style.width)).toBeCloseTo(1089 / 0.781, 2);
+    expect(Number.parseFloat(rootWrapper!.style.height)).toBeCloseTo(497 / 0.781, 2);
+    expect(Number.parseFloat(bandWrapper!.style.width)).toBeCloseTo(1366 / 0.781, 2);
     // The band's row shrinks with it: its outer box is the layout height × the scale.
-    expect(Number.parseFloat(bandWrapper!.parentElement!.style.height)).toBeCloseTo(88 * 0.781, 3);
+    expect(Number.parseFloat(bandWrapper!.parentElement!.style.height)).toBeCloseTo(88 * 0.781, 2);
   });
 
   it('adds nothing to a window that fits: no scale, no transform, no explicit size', () => {

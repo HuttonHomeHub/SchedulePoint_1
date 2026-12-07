@@ -78,7 +78,7 @@
     "shoot": "node --experimental-strip-types scripts/shoot.mjs"
   },
   "dependencies": {
-    "@hookform/resolvers": "^7.0.3",
+    "@hookform/resolvers": "^7.0.10",
     "@repo/interchange": "workspace:*",
     "@repo/layout": "workspace:*",
     "@repo/seed": "workspace:*",
@@ -94,7 +94,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "react-hook-form": "^7.91.0",
-    "tailwind-merge": "^3.7.0",
+    "tailwind-merge": "^3.7.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -107,17 +107,17 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "@vitest/coverage-v8": "^5.1.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.39.5",
-    "jsdom": "^30.1.3",
+    "jsdom": "^31.0.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "rimraf": "^6.1.4",
     "tailwindcss": "^4.3.5",
     "typescript": "catalog:",
-    "vite": "^8.4.0",
-    "vitest": "^5.1.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "vitest-axe": "^0.1.0"
   }
 }
