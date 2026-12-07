@@ -1055,7 +1055,11 @@ When operating in this repo, Claude Code should:
 - **Claims about a dependency's internals are registered**, not just cited:
   add the package, path, line range and an anchor to
   `scripts/dependency-claims.json`. `pnpm check:claims` fails on a citation
-  that is not there, so this is a gate rather than a habit.
+  that is not there, so this is a gate rather than a habit. When a bump makes it
+  fail, `pnpm claims:reverify <package> --to <version> --write` re-reads every
+  claim of that package against the old and new published code, updates the ones
+  that only moved, and prints the ones whose code changed for a person to read
+  (the `dependabot` skill, `.claude/skills/dependabot/SKILL.md`).
 - This applies to the **decision-bearing** claims, not every sentence. A rule
   that applies everywhere is followed nowhere, and both failures were in the
   small set of statements that changed what got built.
