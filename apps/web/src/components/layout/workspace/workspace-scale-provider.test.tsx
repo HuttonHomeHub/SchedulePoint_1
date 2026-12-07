@@ -105,7 +105,8 @@ describe('the scale provider', () => {
     for (const wrapper of scaled) {
       expect(wrapper.getAttribute('data-workspace-scale')).toBe('0.781');
       expect(wrapper.hasAttribute('data-workspace-scaled')).toBe(true);
-      expect(wrapper.style.transformOrigin).toBe('0 0');
+      // `0 0` as set; jsdom 31 serialises it as browsers do (`0px 0px`), jsdom 30 kept the text.
+      expect(wrapper.style.transformOrigin).toBe('0px 0px');
       expect(wrapper.style.transform).toBe('scale(0.781)');
     }
     const [rootWrapper, bandWrapper] = [...scaled];
