@@ -423,7 +423,11 @@ jobs:
     name: End-to-end tests (web shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
     # **Five shards, and the assignment is derived rather than eyeballed.** `scripts/e2e-durations.json`
-    # holds each suite's measured time, re-harvested 2026-11-13 from the four web shard jobs of run
+    # holds each suite's measured time. **Re-packed 2026-12-07** (ADR-0138's amendment of that date) on
+    # the median of eight green runs, after shard 2 had grown to 26-27 minutes and shard 1 was
+    # cancelled once by the timeout: three suites left shard 2 (authoring-flow and recently-deleted to
+    # 3, gantt to 1), projecting every shard at about 21.4 minutes. The history below is the
+    # 2026-11-13 pack it adjusted. Re-harvested 2026-11-13 from the four web shard jobs of run
     # 43447550605 (PR #1355, every shard green: one sample, not a median, because it is the only fully
     # green run since the editing suite grew), 5,392 s across 51 suites, plus 130 s planned for one
     # more two-user journey in `edit` (5,522 s). A longest-processing-time-first pack over it (name
@@ -893,7 +897,7 @@ jobs:
       # dates the engine computed, `?view=gantt` survives a reload, and the grid is arrow-navigable
       # and axe-clean. Runs after the prior suites tear down their servers, reusing the ports.
       - name: Web end-to-end tests (Gantt view flag on)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 1 }}
         run: pnpm --filter @repo/web test:e2e:gantt
 
       # The Gantt editing epic's journey (playwright.gantt-editing.config.ts), landing with M1 —
@@ -997,7 +1001,7 @@ jobs:
       # constant that would render 90 and look right. Runs after the prior suites tear down their
       # servers, reusing the ports.
       - name: Web end-to-end tests (recently deleted)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 3 }}
         run: pnpm --filter @repo/web test:e2e:recently-deleted
 
       # Canvas authoring flow (playwright.authoring-flow.config.ts) with the pen enforced at the API
@@ -1007,7 +1011,7 @@ jobs:
       # only a real browser, a real recalculation cadence and a real server can say which of those
       # clicks actually became a pick. Runs after the prior suites tear down their servers.
       - name: Web end-to-end tests (canvas authoring flow)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 3 }}
         run: pnpm --filter @repo/web test:e2e:authoring-flow
 
       # Visual placement (playwright.workspace-chrome.config.ts, workspace-chrome M2) with the pen
