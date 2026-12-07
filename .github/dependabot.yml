@@ -5,7 +5,15 @@ updates:
   # packages/*) and the shared pnpm-lock.yaml. Per-directory npm updaters were
   # removed on purpose: because this is a pnpm workspace with one lockfile at
   # the root, per-app updaters produced duplicate PRs and fought over the same
-  # lockfile. Group related packages so ecosystem-wide bumps arrive together.
+  # lockfile.
+  #
+  # **Every minor and patch update arrives as ONE pull request a week** (the
+  # `minor-and-patch` group below), since 2026-12-07. Separate pull requests all
+  # edit the one lockfile, so each merge conflicted with the rest and each then
+  # needed a fresh ~25-minute CI run: seven updates took most of a working day
+  # on 2026-12-01. One group is one review, one CI run, no conflicts. A group
+  # PR's update list is in its body; `check:claims` names any package whose
+  # registered claims need re-reading (`pnpm claims:reverify`).
   - package-ecosystem: npm
     target-branch: dev
     directory: /
@@ -21,6 +29,13 @@ updates:
       prefix: 'chore(deps)'
       prefix-development: 'chore(deps-dev)'
     groups:
+      # FIRST, because Dependabot puts each update in the first group that
+      # matches: every minor and patch, runtime and development alike.
+      minor-and-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+      # The groups below now only ever receive MAJOR updates (the one above
+      # takes every minor and patch), so each family's major lands as one PR.
       nestjs:
         patterns: ['@nestjs/*']
       prisma:
@@ -31,9 +46,6 @@ updates:
       # so a major bump lands as one reviewable PR instead of a cascade.
       eslint:
         patterns: ['eslint', '@eslint/*', 'eslint-*', 'typescript-eslint', 'globals']
-      dev-dependencies:
-        dependency-type: development
-        update-types: ['minor', 'patch']
     ignore:
       # Runtime is pinned to Node 22 LTS (CLAUDE.md §3, .nvmrc, engines, CI).
       # Move the major deliberately when changing LTS lines, not via Dependabot.
@@ -83,6 +95,10 @@ updates:
     labels: ['dependencies', 'ci']
     commit-message:
       prefix: 'ci(deps)'
+    # One pull request for all action updates in a week, as for npm above.
+    groups:
+      actions:
+        patterns: ['*']
 
   # --- Docker base images ----------------------------------------------------
   - package-ecosystem: docker
@@ -96,6 +112,10 @@ updates:
     labels: ['dependencies', 'docker']
     commit-message:
       prefix: 'chore(deps)'
+    # One pull request for both apps' base images, as for npm above.
+    groups:
+      base-images:
+        patterns: ['*']
     ignore:
       # Node base image pinned to 22 LTS (matches .nvmrc / engines / CI).
       - dependency-name: 'node'
