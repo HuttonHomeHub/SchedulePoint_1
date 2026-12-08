@@ -44,10 +44,12 @@ git ls-remote --tags origin 'refs/tags/api-v*' 'refs/tags/web-v*' | tail
 
 ## 2. Run the version step on dev
 
-Branch `claude/release-<yyyymmdd>-<id>` from `origin/dev`. Node tooling is not installed on the dev box, so run the step in a throwaway container from the repo root. `--ignore-scripts` stops the install from wiring git hooks into the box's checkout:
+Branch `claude/release-<yyyymmdd>-<id>` from `origin/dev`. Node tooling is not installed on the dev box, so run the step in a throwaway container from the repo root. `--ignore-scripts` stops the install from wiring git hooks into the box's checkout.
+
+The step needs a GitHub token: `@changesets/changelog-github` looks up each changeset's commit and pull request to write the changelog line, and without `GITHUB_TOKEN` it stops with "Please create a GitHub personal access token" (tried 2026-12-07 with changelog-github 1.0.1 and 2.0.1). Pass the session's own token into the container's environment; never print it:
 
 ```bash
-docker run --rm --user 1000:1000 -e HOME=/tmp -e CI=1 -v "$PWD":/app -w /app node:22-bookworm \
+docker run --rm --user 1000:1000 -e HOME=/tmp -e CI=1 -e GITHUB_TOKEN="$(gh auth token)" -v "$PWD":/app -w /app node:22-bookworm \
   bash -c 'corepack enable --install-directory /tmp && export PATH=/tmp:$PATH \
     && pnpm install --frozen-lockfile --ignore-scripts && pnpm version-packages'
 ```
