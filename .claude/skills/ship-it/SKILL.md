@@ -51,10 +51,10 @@ The step needs a GitHub token: `@changesets/changelog-github` looks up each chan
 ```bash
 docker run --rm --user 1000:1000 -e HOME=/tmp -e CI=1 -e GITHUB_TOKEN="$(gh auth token)" -v "$PWD":/app -w /app node:22-bookworm \
   bash -c 'corepack enable --install-directory /tmp && export PATH=/tmp:$PATH \
-    && pnpm install --frozen-lockfile --ignore-scripts && pnpm version-packages'
+    && pnpm install --frozen-lockfile --ignore-scripts --store-dir /tmp/pnpm-store && pnpm version-packages'
 ```
 
-It must change only: the consumed `.changeset/*.md` files (deleted), `apps/api/package.json` and/or `apps/web/package.json` (and any other workspace package a changeset named), and their `CHANGELOG.md` files. Check with `git status --short`. Anything else: stop and report. If no changeset file remains except `README.md` and `config.json`, the step worked.
+`--store-dir /tmp/pnpm-store` keeps pnpm's package store inside the container: without it pnpm put a 528 MB `.pnpm-store/` in the checkout, which is not gitignored (2026-12-07 release). It must change only: the consumed `.changeset/*.md` files (deleted), `apps/api/package.json` and/or `apps/web/package.json` (and any other workspace package a changeset named), and their `CHANGELOG.md` files. Check with `git status --short`. Anything else: stop and report. If no changeset file remains except `README.md` and `config.json`, the step worked.
 
 Note the new versions; they are the release. Check their tags do not exist yet: `git ls-remote --tags origin "refs/tags/api-vX.Y.Z" "refs/tags/web-vX.Y.Z"` must print nothing for a bumped app.
 
