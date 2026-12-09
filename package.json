@@ -59,7 +59,7 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "commitizen": "^5.0.2",
-    "cz-conventional-changelog": "^3.3.0",
+    "cz-conventional-changelog": "^5.0.1",
     "husky": "^9.1.7",
     "lint-staged": "^17.6.3",
     "prettier": "^3.10.2",
