@@ -92,7 +92,7 @@ screen, so it can wipe what a fast typist has already entered" — is **not quit
    a registered react-dom line, and no design decision below depends on why.
 
 A person cannot click into a field and type inside one task. **A driver can**: Playwright's `fill`
-checks only visible, enabled and editable (`coreBundle.js:20396`) and types with an input-priority
+checks only visible, enabled and editable (`coreBundle.js:20396`; from Playwright 1.65 also that the field is not inside an `inert` subtree, read 2026-12-09) and types with an input-priority
 task. That matches the csp trace in #420 — a hypothesis consistent with it, **not observed**. M0's
 probe shows the window **exists** in jsdom for the editor and New activity; whether a real driver's
 `fill` ever lands inside it is still unmeasured (`m0-measurement.md` "What this does not establish"),
