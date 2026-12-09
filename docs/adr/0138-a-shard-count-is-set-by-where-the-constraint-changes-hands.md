@@ -9,6 +9,8 @@
   30-minute timeout; the count becomes five. See "Amendment 2026-11-13" at the end of this file.
 - **Amended:** 2026-12-07 — the five shards were re-packed on eight runs' medians after both
   restated triggers fired; the count stays five. See "Amendment 2026-12-07" at the end of this file.
+- **Amended:** 2026-12-09 — a sixth web shard, the owner's choice, because the slowest web shard set every
+  pull request's CI time; the count becomes six. See "Amendment 2026-12-09" at the end of this file.
 - **Deciders:** product owner ("Approve — build it", 2026-09-12, on the four-shard spec); this pass
   (the milestone slicing, the approval gate's verdict, and every measurement that changed a number)
 - **Extends:** ADR-0058 (a gate that fails on day one gets deleted rather than fixed), ADR-0076
@@ -349,3 +351,34 @@ longest-processing-time pack reaches the same balance but moves 39 of the 51 sui
 
 **Triggers stand as restated on 2026-11-13.** Re-harvest from several runs, not one, when they fire
 again.
+
+## Amendment 2026-12-09 — a sixth web shard
+
+**Why.** No trigger fired: every shard was inside the 1,350 s ceiling on most runs and none was cancelled.
+The reason is D1's own question, where the constraint sits. On the six most recent green CI runs before this
+change (48265910567, 48267023622, 48272777710, 48278009195, 48312938094, 48317293249; 2026-12-09) the
+slowest web shard took **1,358-1,587 s** and set the whole run's wall time (1,363-1,599 s), while `quality`
+took 1,004-1,288 s and `e2e-api` 988-1,279 s. The web shards were still the critical path, by about five
+minutes. The owner chose six on 2026-12-09.
+
+**Decision.** D1's count becomes six; the timeout stays 30 minutes. The pack is the fewest moves from the
+2026-12-07 assignment over the same medians (`scripts/e2e-durations.json`, 5,907 s): twelve suites move to
+shard 6 and none moves between the other five. From shard 1, `gantt` and `axis-markers`; from 2, `public`,
+`library`, `assignment-lag` and `unsaved-work` (`edit`, 942 s, stays alone with `authoring`, and is the
+floor no pack can go under); from 3, `narrow-shell` and `copy-paste`; from 4, `multi-select` and `account`;
+from 5, `activity-editor` and `minimap`. `csp`, `forced-colors` and `splitting` stay one unit on shard 1.
+Suite sums **988 / 980 / 984 / 986 / 986 / 983 s**; with the 101 s median fixed cost, a projected
+~1,085 s a shard, about 18 minutes. Five of the six shards each give up about 200 s, so it takes at least
+two moves from each (four from shard 2, whose suites beside `edit` are small); a full
+longest-processing-time pack reaches no better balance and moves most of the suites.
+
+**What changed with it.** `matrix.shard` and twelve `if:` conditions in `ci.yml`, with its comment;
+`CLAUDE.md` §19.9 (twelve checks, six shards) and §16; `.claude/agents/devops-reviewer.md` (nine jobs, six
+shards); `docs/TESTING.md`. `CONTRIBUTING.md` names no count. The `build` job's `needs` names `e2e-web`, so
+it covers the sixth matrix entry with no edit.
+
+**What to expect.** At ~1,085 s a web shard sits at or under `quality` and `e2e-api` on most runs, so the
+constraint passes to them, which is where D1 says a count stops. A seventh shard would buy nothing until
+those two jobs are shorter.
+
+**Triggers stand as restated on 2026-11-13.**

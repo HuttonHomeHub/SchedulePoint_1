@@ -422,8 +422,17 @@ jobs:
   e2e-web:
     name: End-to-end tests (web shard ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    # **Five shards, and the assignment is derived rather than eyeballed.** `scripts/e2e-durations.json`
-    # holds each suite's measured time. **Re-packed 2026-12-07** (ADR-0138's amendment of that date) on
+    # **Six shards, and the assignment is derived rather than eyeballed.** `scripts/e2e-durations.json`
+    # holds each suite's measured time. **The sixth shard, 2026-12-09** (ADR-0138's amendment of that
+    # date; the owner chose six): the slowest web shard was setting every pull request's CI time, at
+    # 1,358-1,587 s on the six green runs before it while `quality` took 1,004-1,288 s. Over the same
+    # 2026-12-07 medians (5,907 s), twelve suites moved to shard 6 and nothing else moved: gantt and
+    # axis-markers from 1; public, library, assignment-lag and unsaved-work from 2 (`edit`, 942 s,
+    # stays, which is the floor any pack has); narrow-shell and copy-paste from 3; multi-select and
+    # account from 4; activity-editor and minimap from 5. csp, forced-colors and splitting stay
+    # together on shard 1. Suite sums 988 / 980 / 984 / 986 / 986 / 983 s; with the 101 s median fixed
+    # cost, ~1,085 s a shard (about 18 minutes). The five-shard history follows.
+    # **Re-packed 2026-12-07** (ADR-0138's amendment of that date) on
     # the median of eight green runs, after shard 2 had grown to 26-27 minutes and shard 1 was
     # cancelled once by the timeout: three suites left shard 2 (authoring-flow and recently-deleted to
     # 3, gantt to 1), projecting every shard at about 21.4 minutes. The history below is the
@@ -459,7 +468,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6]
     # A runaway guard, not a bar — and back to 30 now that this job's own duration justifies it.
     #
     # It was 60 for exactly one milestone, because the unsharded web job needed ~30 min and 30 had
@@ -759,7 +768,7 @@ jobs:
         run: pnpm --filter @repo/web test:e2e:page-composition
 
       - name: Web end-to-end tests (library scoping)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:library
 
       # The calendar shift-editor journey (playwright.calendar-shifts.config.ts). No longer flag-on:
@@ -792,7 +801,7 @@ jobs:
       # caught twice — that the plan's calendar actually reaches the control, rather than the field
       # rendering, looking right, and quietly refusing the unit a planner reaches for.
       - name: Web end-to-end tests (assignment lag flag on)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:assignment-lag
 
       # The Float paths surface (audit F4) against a real API and a real eight-hour calendar. What a
@@ -851,7 +860,7 @@ jobs:
       # restore the bars and silently lose the logic between them, and a mock would report success
       # either way.
       - name: Web end-to-end tests (multi-select flag on)
-        if: ${{ matrix.shard == 4 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:multi-select
 
       # Activity copy / paste / duplicate (flag retired, ADR-0215 D8) against a real API with the
@@ -861,7 +870,7 @@ jobs:
       # Ctrl+Z removes the whole paste WITH its links; and that Ctrl+C stands down for a real text
       # selection — `window.getSelection` is stubbed in the unit suite, so only a browser has one.
       - name: Web end-to-end tests (copy/paste flag on)
-        if: ${{ matrix.shard == 3 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:copy-paste
 
       # Accessibility across every STORED THEME PREFERENCE (ADR-0055 §5, rescoped by ADR-0097).
@@ -897,7 +906,7 @@ jobs:
       # dates the engine computed, `?view=gantt` survives a reload, and the grid is arrow-navigable
       # and axe-clean. Runs after the prior suites tear down their servers, reusing the ports.
       - name: Web end-to-end tests (Gantt view flag on)
-        if: ${{ matrix.shard == 1 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:gantt
 
       # The Gantt editing epic's journey (playwright.gantt-editing.config.ts), landing with M1 —
@@ -939,7 +948,7 @@ jobs:
       # the Resources tab persists. Runs after the prior suites tear down their servers, reusing the
       # ports.
       - name: Web end-to-end tests (tabbed activity editor)
-        if: ${{ matrix.shard == 5 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:activity-editor
 
       # Auto-arrange (playwright.arrange.config.ts, diagram-legibility M-C2), closing
@@ -1077,7 +1086,7 @@ jobs:
       # defect. Its axe scan opts in wcag22aa + target-size (every legacy scan requests WCAG 2.0
       # tags, and axe ships target-size disabled). Runs after the prior suites tear down.
       - name: Web end-to-end tests (minimap)
-        if: ${{ matrix.shard == 5 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:minimap
 
       # The narrow-shell journey (playwright.narrow-shell.config.ts,
@@ -1092,7 +1101,7 @@ jobs:
       # dialog, no Surface at the call site), invisible to every suite because none had ever
       # opened it. Runs after the prior suites tear down.
       - name: Web end-to-end tests (narrow shell)
-        if: ${{ matrix.shard == 3 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:narrow-shell
 
       # The unsaved-work guard journey (playwright.unsaved-work.config.ts,
@@ -1105,7 +1114,7 @@ jobs:
       # browser Back does NOT reach the blocker in this app — instrumented, `shouldBlockFn` is never
       # called — so that channel is deliberately not asserted here rather than claimed.
       - name: Web end-to-end tests (unsaved-work guard)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:unsaved-work
 
       # The axis-markers journey (playwright.axis-markers.config.ts, TECH_DEBT #148 — lands with
@@ -1124,7 +1133,7 @@ jobs:
       # markers. Its script omits --pass-with-no-tests: with no flag to skip on, "no tests ran"
       # could only mean a broken testDir. Runs after the prior suites tear down.
       - name: Web end-to-end tests (axis markers)
-        if: ${{ matrix.shard == 1 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:axis-markers
 
       # The exported-diagram journey (playwright.export.config.ts, TECH_DEBT #164 W3-M2). It
@@ -1162,7 +1171,7 @@ jobs:
       # a socket, and the only way to obtain a reset link at all, since it goes to the mailbox and
       # the verification row now stores its identifier hashed.
       - name: Web end-to-end tests (account recovery flags on)
-        if: ${{ matrix.shard == 4 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:account
 
       # The enforcement half, against its own API process with the switch ON. It was committed red
@@ -1223,7 +1232,7 @@ jobs:
       # and two WCAG 1.4.10 reflow failures at 320px (a 31-character button label, and an email
       # address setting a grid column's min-content width).
       - name: Web end-to-end tests (public screens layout)
-        if: ${{ matrix.shard == 2 }}
+        if: ${{ matrix.shard == 6 }}
         run: pnpm --filter @repo/web test:e2e:public
 
       # The CSP gate. Unlike every step above it, this one builds the app and serves `dist/` through
