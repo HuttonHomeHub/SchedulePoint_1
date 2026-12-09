@@ -21,7 +21,7 @@ a spec and the owner's approval (ADR-0105).
 
 Both go in as ordinary pull requests into `dev` (CLAUDE.md §8). Neither needs a release.
 
-1. **Keep turbo's task cache between local checks on the development box (CT 109).** Measured 2026-12-09 in one
+1. **Done 2026-12-09: `scripts/box-check.sh`; see the environment notes.** **Keep turbo's task cache between local checks on the development box (CT 109).** Measured 2026-12-09 in one
    container: typecheck of all 15 workspaces 62 s cold, 0 s unchanged, 5 s after a one-line web edit; API unit tests
    42 s cold, 1 s when only web changed. A dependency (pnpm store) cache saves only about 10 s a check (cold install 7 s,
    warm 2 s), so it is not the point. Scope:
@@ -157,7 +157,19 @@ terminal that is **root inside a container** (no `sudo`). Do not write down the 
   `check:web-bundle` need that larger heap, so on that box CI is the first real run of web lint: say so in the pull
   request. `check:playbook` and `check:browser-safe` need the workspace packages built first
   (`turbo run build --filter="./packages/*"`), or they fail for that reason alone. Set `npm_config_store_dir` once for
-  every pnpm call rather than `--store-dir` on some (see task 1 above). The session's GitHub token cannot re-run a
+  every pnpm call rather than `--store-dir` on some. **All of that is now one command, `scripts/box-check.sh`**
+  (2026-12-09): it runs the container with turbo's task cache in the named volume `schedulepoint-turbo-cache`
+  (`TURBO_CACHE_DIR=/turbo-cache`; the shared rules allow one such volume per project, and it is safe to delete), sets
+  `npm_config_store_dir` and the 1,800 MB heap for every pnpm call, builds the packages, and copies the tree read-only
+  so `git status` stays clean. `scripts/box-check.sh --quick` runs lint, typecheck and test for
+  `turbo --filter=...[origin/dev]` (changed workspaces and their dependents) for quick re-checks; the full run (no
+  argument: `pnpm prepush` minus web lint) goes before every push. Measured 2026-12-09: cold full run 583 s (lint 54,
+  typecheck 47, unit tests 328, `check:*` gates 129); full run after a one-line web edit 494 s (lint 0, typecheck 31,
+  tests 322, gates 125), because a web edit re-runs every web unit test; `--quick` after a one-line API edit 101 s.
+  Web unit tests are most of any run that touches web, so `--quick` saves the most on API and package changes.
+  `apps/web/src/features/codes/components/CodesDialog.test.tsx` fails one or two focus assertions on most runs there
+  (a different test each time, also when run alone); it passes on CI, so read it as the box's speed, not the change.
+  The session's GitHub token cannot re-run a
   workflow job: a job cancelled by its timeout needs a new commit or the owner's "Re-run failed jobs". Browser tests are not run there. Its test stack is a git-excluded `compose.override.yaml` (database, api and
   web, web on port 3003), with test data only.
 - **If lint reports hundreds of "cannot be resolved" or "unsafe member access" errors**, the Prisma client was
