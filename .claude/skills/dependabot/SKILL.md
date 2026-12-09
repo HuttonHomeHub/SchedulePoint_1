@@ -49,12 +49,13 @@ with `turbo --concurrency=1` and `NODE_OPTIONS=--max-old-space-size=1800`, then 
 workspace, and say in the pull request that web lint was left to CI.
 
 - **`check:claims` names a package:** run
-  `pnpm claims:reverify <package> --to <installed version> --write` for each one. It updates claims
-  that only moved and prints the ones whose cited code changed. For each changed claim, read the old
+  `pnpm claims:reverify <package> --to <installed version> --write` for each one. If every claim is
+  unchanged or only moved, it updates the register; otherwise it writes nothing and prints the ones
+  whose cited code changed. For each changed claim, read the old
   and new code it prints and the files that cite it (`citedBy`). If the claim still holds, re-point
   its `lines` and `anchor` at the new code. If the library's behaviour changed, reword the prose that
   cites it (a code comment, or a dated note in an ADR or spec, never a rewrite of what was decided),
-  then re-point it. Re-run with `--accept <ref>` for each. Never edit the register only to pass the gate.
+  then re-point it. Re-run with `--write --accept <ref>` for each. Never edit the register only to pass the gate.
 - **A moved claim** is unchanged text at new lines. When its prose describes behaviour beyond those
   lines ("never rethrows"), skim that package's changelog for the file too.
 - **Lint or format failures from a tool bump:** fix the code to the new rule.
