@@ -6,9 +6,9 @@
     "nodemailer": "10.6.3",
     "zod": "4.6.7",
     "@nestjs/throttler": "6.8.0",
-    "react-hook-form": "7.91.0",
+    "react-hook-form": "7.93.0",
     "react-dom": "19.3.1",
-    "lucide-react": "1.83.0",
+    "lucide-react": "1.89.0",
     "axe-core": "4.14.1",
     "@axe-core/playwright": "4.14.1",
     "@tanstack/react-router": "1.170.46",
@@ -1039,7 +1039,7 @@
       "ref": "lucide-react.d.ts:342",
       "package": "lucide-react",
       "path": "dist/lucide-react.d.ts",
-      "lines": "354",
+      "lines": "341",
       "anchor": "declare const AlignHorizontalJustifyStart:",
       "citedBy": ["docs/specs/workspace-modes/feature-spec.md"]
     },
@@ -1047,7 +1047,7 @@
       "ref": "lucide-react.d.ts:4306",
       "package": "lucide-react",
       "path": "dist/lucide-react.d.ts",
-      "lines": "4878",
+      "lines": "4995",
       "anchor": "declare const ChartColumnStacked: LucideIcon;",
       "citedBy": [
         "docs/specs/toolbar-redesign/feature-spec.md",
@@ -1088,7 +1088,7 @@
       "ref": "index.esm.mjs:2739",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "2921",
+      "lines": "3022",
       "anchor": "_formState.isSubmitted, _validationModeAfterSubmit",
       "citedBy": [
         "apps/web/src/features/activities/components/ActivityFormDialog.tsx",
@@ -1099,7 +1099,7 @@
       "ref": "index.esm.mjs:2882-2884",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3096-3098",
+      "lines": "3217-3219",
       "anchor": "        });\n        options.shouldFocus &&",
       "citedBy": ["docs/specs/activity-dialog-unification/feature-spec.md"]
     },
@@ -1107,7 +1107,7 @@
       "ref": "index.esm.mjs:3148-3150",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3392-3394",
+      "lines": "3534-3536",
       "anchor": "const _focusError = () => _options.shouldFocusError &&",
       "citedBy": [
         "docs/specs/activity-dialog-unification/feature-spec.md",
@@ -1119,7 +1119,7 @@
       "ref": "index.esm.mjs:3216",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3491",
+      "lines": "3639",
       "anchor": "isSubmitted: true,",
       "citedBy": [
         "apps/web/src/features/activities/components/ActivityFormDialog.tsx",
@@ -1468,7 +1468,7 @@
       "ref": "index.esm.mjs:3320-3327",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3581-3588",
+      "lines": "3744-3751",
       "anchor": "_fields = {};",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
@@ -1476,7 +1476,7 @@
       "ref": "index.esm.mjs:2710-2717",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "2898-2906",
+      "lines": "2998-3007",
       "anchor": "const field = get(_fields, name);",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
@@ -1484,7 +1484,7 @@
       "ref": "index.esm.mjs:2285-2297",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "2391-2410",
+      "lines": "2449-2468",
       "anchor": "setFieldValue(name, defaultValue);",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
