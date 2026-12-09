@@ -33,7 +33,7 @@ Both go in as ordinary pull requests into `dev` (CLAUDE.md §8). Neither needs a
      spuriously, 2026-12-09), and changed-workspace runs (`turbo --filter=...[origin/dev]`) for quick re-checks, with the
      full run before a push.
    - Record it where CT 109 sessions will find it: this file's environment notes, and the owner's box memory notes.
-2. **A sixth web end-to-end shard in CI** (an ADR-0138 decision; the owner chose six on 2026-12-09). The slowest web
+2. **Done 2026-12-09 (ADR-0138 amendment of that date): on its own CI run the six shards took 915-1,315 s and the whole run 1,321 s (1,363-1,599 s before).** **A sixth web end-to-end shard in CI** (an ADR-0138 decision; the owner chose six on 2026-12-09). The slowest web
    shard sets every pull request's CI time: 17-28 minutes in recent runs even after the 2026-12-07 re-pack (#1433),
    while `quality` takes 17-21 minutes. Scope: `matrix.shard` 1-6 in `ci.yml`; a six-way pack from the medians in
    `scripts/e2e-durations.json` (keep `csp`, `forced-colors` and `splitting` together on shard 1; prefer the fewest

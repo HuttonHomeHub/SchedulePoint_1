@@ -381,4 +381,14 @@ it covers the sixth matrix entry with no edit.
 constraint passes to them, which is where D1 says a count stops. A seventh shard would buy nothing until
 those two jobs are shorter.
 
+**Measured on this pull request's own run** (run 48421371911, head 07f1a28a, every job green; job wall,
+seconds, with suite steps in brackets): shard 1 1,053 (959), shard 2 1,179 (1,021), shard 3 1,315 (1,216),
+shard 4 1,053 (961), shard 5 991 (878), shard 6 915 (819). `quality` 955 and `e2e-api` 1,272. Whole run
+1,321 s, against 1,363-1,599 s on the six runs above. Fixed cost was 92-158 s, median 98 s. Five shards came
+in at or under the ~1,085 s projection. Shard 3 did not, because its base `test:e2e` step took 638 s against
+the 499 s median, which is one run's reading. The 1,350 s trigger did not fire. If the base suite stays near
+640 s, re-harvest the medians from several runs before re-packing, as the 2026-12-07 amendment says. On this
+run the slowest web shard and `e2e-api` finished within 43 s of each other, so the constraint is changing
+hands, as D1 predicts.
+
 **Triggers stand as restated on 2026-11-13.**
