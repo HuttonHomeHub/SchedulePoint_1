@@ -20,11 +20,17 @@
  *   register and the prose by hand.
  * - **FILE MISSING**: the cited file is not in one of the versions.
  *
- * `--write` bumps `verifiedAgainst` **only when nothing is CHANGED or missing**, so the gate cannot be
- * turned green by this script alone while a claim still needs reading. Once a person has read a CHANGED
- * claim, updated the prose that cites it, and re-pointed its `lines` and `anchor` at the new code by
- * hand, re-run with `--accept <ref>` for it: an accepted claim is checked only for its anchor sitting
- * inside its (edited) lines in the new version, since its old text no longer exists to compare.
+ * **`--write` is all or nothing: it writes only when no claim is CHANGED or missing**, and then it
+ * updates the moved claims' lines and `verifiedAgainst` together. So the gate cannot be turned green by
+ * this script alone while a claim still needs reading, and the register is never left half-moved. That
+ * second half is a correction: the first version wrote the moved lines even when it could not bump the
+ * version, so a re-run compared the OLD package's text at the NEW lines and reported nonsense
+ * (react-hook-form 7.91.0 to 7.93.0, 2026-12-09).
+ *
+ * Once a person has read a CHANGED claim, updated the prose that cites it, and re-pointed its `lines`
+ * and `anchor` at the new code by hand, re-run with `--accept <ref>` for it: an accepted claim is
+ * checked only for its anchor sitting inside its (edited) lines in the new version, since its old text
+ * no longer exists to compare. Every other claim still holds its old lines, so it is compared as before.
  *
  * Usage:
  *   pnpm claims:reverify <package> --to <version> [--from <version>] [--write] [--accept <ref> ...]
@@ -147,6 +153,9 @@ export function compare(register, pkg, oldDir, newDir, accepted = new Set()) {
  * @param {ReturnType<typeof compare>} results
  */
 export function applyResults(text, pkg, version, results) {
+  const open = results.filter((r) => !['IDENTICAL', 'MOVED', 'ACCEPTED'].includes(r.status));
+  // All or nothing (see the docblock): with a claim still open, the register is not touched at all.
+  if (open.length > 0) return { text, bumped: false, open: open.length };
   let out = text;
   for (const r of results.filter((x) => x.status === 'MOVED')) {
     const c = r.claim;
@@ -157,9 +166,8 @@ export function applyResults(text, pkg, version, results) {
     out = out.replace(pattern, (_m, head) => head + JSON.stringify(r.newLines));
     if (out === before) throw new Error(`could not place the line update for ${c.ref}`);
   }
-  const open = results.filter((r) => !['IDENTICAL', 'MOVED', 'ACCEPTED'].includes(r.status));
-  const bumped = open.length === 0;
-  if (bumped) {
+  const bumped = true;
+  {
     const register = JSON.parse(out);
     const from = register.verifiedAgainst[pkg];
     const pattern = new RegExp(
@@ -171,7 +179,7 @@ export function applyResults(text, pkg, version, results) {
     if (out === before && from !== version) throw new Error(`could not update verifiedAgainst for ${pkg}`);
   }
   JSON.parse(out);
-  return { text: out, bumped, open: open.length };
+  return { text: out, bumped, open: 0 };
 }
 
 /** @param {string} s */
@@ -249,12 +257,12 @@ async function main() {
   );
   if (!args.write) return results.every((r) => ['IDENTICAL', 'MOVED', 'ACCEPTED'].includes(r.status)) ? 0 : 2;
   const applied = applyResults(text, args.pkg, to, results);
-  writeFileSync(registerPath, applied.text);
+  if (applied.bumped) writeFileSync(registerPath, applied.text);
   process.stdout.write(
     applied.bumped
       ? `  wrote: lines updated, verifiedAgainst ${from} -> ${to}\n`
-      : `  wrote: lines updated for moved claims; verifiedAgainst NOT bumped while ${applied.open} claim(s) need a person.\n` +
-          '  Read each, update the prose that cites it and its lines/anchor by hand, then re-run with --accept <ref>.\n',
+      : `  wrote NOTHING: ${applied.open} claim(s) need a person. Read each, update the prose that cites it,\n` +
+          '  re-point its lines/anchor at the new code by hand, then re-run with --write --accept <ref> for each.\n',
   );
   return applied.bumped ? 0 : 2;
 }

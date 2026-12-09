@@ -144,15 +144,21 @@ it('reads only the named package', () => {
   assert.ok(!refs.includes('other.txt:1'));
 });
 
-it('writes moved lines but does NOT bump verifiedAgainst while a claim needs a person', () => {
+it('writes NOTHING while a claim needs a person: not the moved lines, not the version', () => {
   const results = compare(register, 'pkg', OLD, NEW);
   const out = applyResults(REGISTER_TEXT, 'pkg', '1.1.0', results);
-  const after = JSON.parse(out.text);
   assert.equal(out.bumped, false);
   assert.equal(out.open, 2, 'the CHANGED claim and the missing file');
-  assert.equal(after.verifiedAgainst.pkg, '1.0.0');
-  assert.equal(after.claims.find((c) => c.ref === 'a.txt:2-4').lines, '4-6');
-  assert.equal(after.claims.find((c) => c.ref === 'b.txt:2').lines, '2', 'a changed claim is left alone');
+  assert.equal(out.text, REGISTER_TEXT, 'the register is untouched');
+});
+
+it('reads a re-run the same way after a refused write, so re-pointing by hand and accepting works', () => {
+  // The defect this pins: writing moved lines without the version made the next run compare the OLD
+  // text at the NEW lines. With nothing written, the re-run still sees every claim at its old lines.
+  const first = applyResults(REGISTER_TEXT, 'pkg', '1.1.0', compare(register, 'pkg', OLD, NEW));
+  const again = byRef(compare(JSON.parse(first.text), 'pkg', OLD, NEW));
+  assert.equal(again['a.txt:2-4'].status, 'MOVED');
+  assert.equal(again['a.txt:2-4'].newLines, '4-6');
 });
 
 it('bumps verifiedAgainst once every claim is unchanged, moved or accepted, and touches nothing else', () => {
