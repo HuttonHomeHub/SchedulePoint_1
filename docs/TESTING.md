@@ -852,7 +852,7 @@ Three kinds of job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
   drift, runs the API Supertest suite and then the pairwise differential.
 - **e2e-web** — the same setup plus a Playwright browser install, then each web
   suite as its own step (default, plus one per surface), **spread across
-  five shard jobs** (ADR-0138). Each shard gets its own disposable Postgres, so
+  six shard jobs** (ADR-0138). Each shard gets its own disposable Postgres, so
   there is nothing between them to race.
 
 A further job, **image**, builds and smoke-boots the container images. All must
