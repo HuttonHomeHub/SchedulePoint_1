@@ -5,7 +5,7 @@ epic boundary; its history is in git.
 
 **Written:** 2026-12-09, after the development-box sessions of 2026-11-30 to 2026-12-09, which moved the repository to
 `dev` and `main`, took three Dependabot rounds through, sped up that work, and released **api 1.6.1 and web 1.17.3**
-(2026-12-08, #1437). No product feature changed. The product notes further down are from the session of 2026-11-16
+(2026-12-08, #1437). **Updated 2026-12-10** after the two approved tasks merged (#1446, #1447). No product feature changed. The product notes further down are from the session of 2026-11-16
 and are unchanged except where marked. **Every problem runbook section 1 raised is built, merged and released**, and runbook section 2 is
 written on the page and clicked through against that release. The owner's **hard rule** still stands: nothing that
 needs the owner to run or check anything on their server or devices (a decision question is fine; a test is not).
@@ -17,30 +17,21 @@ green after dedupe and the merge is pinned to a full commit ID from GitHub. It *
 is the owner's "Ship It" and nothing else (`CLAUDE.md` §11, `.claude/skills/ship-it/SKILL.md`). New features still need
 a spec and the owner's approval (ADR-0105).
 
-## Next: two approved tasks (owner, 2026-12-09)
+## Done 2026-12-09/10: the two approved tasks
 
-Both go in as ordinary pull requests into `dev` (CLAUDE.md §8). Neither needs a release.
+Both were approved by the owner on 2026-12-09 and squash-merged into `dev`. Neither needs a release.
 
-1. **Done 2026-12-09: `scripts/box-check.sh`; see the environment notes.** **Keep turbo's task cache between local checks on the development box (CT 109).** Measured 2026-12-09 in one
-   container: typecheck of all 15 workspaces 62 s cold, 0 s unchanged, 5 s after a one-line web edit; API unit tests
-   42 s cold, 1 s when only web changed. A dependency (pnpm store) cache saves only about 10 s a check (cold install 7 s,
-   warm 2 s), so it is not the point. Scope:
-   - Amend the shared rule in `~/projects/CLAUDE.md` ("Checks": the container may write only to gitignored paths or its
-     own `/tmp`) to allow one named Docker volume per project used only as a turbo cache, safe to delete at any time.
-     The owner approved this rule change. That file is not in this repository; edit it on the box.
-   - Give checks one documented way to run on that box: the volume at `TURBO_CACHE_DIR`, `npm_config_store_dir` set
-     for every pnpm call (setting `--store-dir` on only some calls made `check:licenses` and `check:doc-register` fail
-     spuriously, 2026-12-09), and changed-workspace runs (`turbo --filter=...[origin/dev]`) for quick re-checks, with the
-     full run before a push.
-   - Record it where CT 109 sessions will find it: this file's environment notes, and the owner's box memory notes.
-2. **Done 2026-12-09 (ADR-0138 amendment of that date): on its own CI run the six shards took 915-1,315 s and the whole run 1,321 s (1,363-1,599 s before).** **A sixth web end-to-end shard in CI** (an ADR-0138 decision; the owner chose six on 2026-12-09). The slowest web
-   shard sets every pull request's CI time: 17-28 minutes in recent runs even after the 2026-12-07 re-pack (#1433),
-   while `quality` takes 17-21 minutes. Scope: `matrix.shard` 1-6 in `ci.yml`; a six-way pack from the medians in
-   `scripts/e2e-durations.json` (keep `csp`, `forced-colors` and `splitting` together on shard 1; prefer the fewest
-   moves, as #1433 did); an ADR-0138 amendment, its `CLAUDE.md` §16 line, and every place that says "five shards" or
-   counts the checks (`CLAUDE.md` §19.9, `CONTRIBUTING.md`, `.claude/agents/devops-reviewer.md`, `docs/TESTING.md`,
-   the 2026-11-13 amendment's list). `check:e2e-roster` must pass; the `build` job's `needs` already covers the
-   matrix. Read the new shard times on the pull request's own run and record them.
+1. **Local checks on CT 109 keep turbo's task cache (#1446).** `scripts/box-check.sh` is the one command (full run
+   before a push, `--quick` for changed workspaces); the shared rule in `~/projects/CLAUDE.md` ("Checks") now allows
+   one turbo-cache volume per project. Details and measurements are in the environment notes below.
+2. **A sixth web end-to-end shard (#1447, ADR-0138 amendment 2026-12-09).** Twelve suites moved to shard 6, none
+   between the other five; suite sums 980-988 s from the 2026-12-07 medians. Before: slowest web shard 1,358-1,587 s
+   and whole run 1,363-1,599 s (six green runs, 2026-12-09). On its own CI runs: first run 48421371911, shards
+   915-1,315 s and whole run 1,321 s (shard 3 was slow because the base suite took 638 s against its 499 s median;
+   that run is the one the ADR records); second run 48486089510, shards 895-1,146 s, `quality` 819 s, `e2e-api`
+   1,191 s and whole run 1,196 s. On the second run `e2e-api` was the slowest job, so the web shards no longer set
+   CI's time: a seventh shard would buy nothing (ADR-0138 D1). If the base suite stays near 640 s, re-harvest the
+   medians from several runs before re-packing.
 
 ## The development-box sessions (2026-11-30 to 2026-12-09)
 
@@ -60,7 +51,8 @@ Both go in as ordinary pull requests into `dev` (CLAUDE.md §8). Neither needs a
   crashed": clients, plans, baselines, recently-deleted journeys; Chromium passed). `dev` stays on 1.64.1. Playwright
   1.65 also makes `fill` and `click` wait for `non-inert`. Wait for a 1.65 patch release, or reproduce in a Playwright
   container on the box only with the owner's OK.
-- **`dev` is ahead of `main`** by #1441, #1442 and #1443 (this week's updates, with a patch changeset for api and web).
+- **`dev` is ahead of `main`** by #1441, #1442 and #1443 (this week's updates, with a patch changeset for api and web),
+  then #1445, #1446 and #1447 (hand-off, box checks and the sixth shard; no changeset, nothing under `apps/`).
 - **Not done from the 2026-12-01 list:** more memory and CPU for CT 109 (the owner's Proxmox change) and trimming this
   repository's `CLAUDE.md` (122 KB, loaded every turn).
 
@@ -99,6 +91,9 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
    per day (whole days); the plan count on a project page does not refresh after activities change in the workspace
    (left to the default stale time).
 3. **Dependabot:** see "The development-box sessions" above; #1444 (Playwright 1.65.2) is the only one open.
+4. **A reconciliation pass is due** (`docs/RECONCILE.md`, ADR-0058): `check:reconcile-due` has warned since 2026-12-09
+   (8 ADRs since the last pass on 2026-11-09, threshold 8). It is advisory and blocks nothing; run it at the next epic
+   boundary.
 
 **Recorded, not started:** `docs/TECH_DEBT.md` #586, #587, #592, #593, #594 (as before). At actual size (zoomed
 readers, ADR-0222 D9), coarse 1024 × 600 is still under its floor with three deck rows. The Gantt wheel travels 0.75×
