@@ -55,17 +55,17 @@
   },
   "devDependencies": {
     "@changesets/changelog-github": "^2.0.1",
-    "@changesets/cli": "^3.1.0",
+    "@changesets/cli": "^3.2.0",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "commitizen": "^5.0.2",
     "cz-conventional-changelog": "^5.0.1",
     "husky": "^9.1.7",
-    "lint-staged": "^17.6.3",
-    "prettier": "^3.10.2",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
-    "rimraf": "^6.1.4",
-    "turbo": "^2.11.13",
+    "rimraf": "^6.1.5",
+    "turbo": "^2.11.17",
     "typescript": "catalog:"
   },
   "config": {
