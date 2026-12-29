@@ -47,10 +47,9 @@ Both were approved by the owner on 2026-12-09 and squash-merged into `dev`. Neit
   once, re-verify claims with `pnpm claims:reverify` (#1434; `--write` is all or nothing since #1442), fix what breaks,
   merge into `dev`, close the Dependabot pull requests. Runtime updates to `apps/api` or `apps/web` need a patch
   changeset or a release publishes nothing.
-- **Open: #1444, @playwright/test 1.65.2.** Twice on CI it failed six base-suite tests in **Firefox only** ("Page
-  crashed": clients, plans, baselines, recently-deleted journeys; Chromium passed). `dev` stays on 1.64.1. Playwright
-  1.65 also makes `fill` and `click` wait for `non-inert`. Wait for a 1.65 patch release, or reproduce in a Playwright
-  container on the box only with the owner's OK.
+- **Closed 2026-12-29: #1444, @playwright/test 1.65.2.** Its Firefox crashed six base-suite tests on CI. #1462 merged
+  1.66.1 instead (Firefox 162), and the whole base suite passes. Playwright 1.65+ also makes `fill` and `click` wait
+  for `non-inert`. The other updates of 2026-12-29 are #1461.
 - **`dev` is ahead of `main`** by #1441, #1442 and #1443 (this week's updates, with a patch changeset for api and web),
   then #1445, #1446 and #1447 (hand-off, box checks and the sixth shard; no changeset, nothing under `apps/`).
 - **Not done from the 2026-12-01 list:** more memory and CPU for CT 109 (the owner's Proxmox change) and trimming this
@@ -90,7 +89,7 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
    "Add your first client" opens the Clients page rather than the new-client box; the `Standard` calendar is 24 hours
    per day (whole days); the plan count on a project page does not refresh after activities change in the workspace
    (left to the default stale time).
-3. **Dependabot:** see "The development-box sessions" above; #1444 (Playwright 1.65.2) is the only one open.
+3. **Dependabot:** see "The development-box sessions" above; none is open after #1461 (2026-12-29).
 4. **A reconciliation pass is due** (`docs/RECONCILE.md`, ADR-0058): `check:reconcile-due` has warned since 2026-12-09
    (8 ADRs since the last pass on 2026-11-09, threshold 8). It is advisory and blocks nothing; run it at the next epic
    boundary.
