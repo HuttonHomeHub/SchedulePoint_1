@@ -100,8 +100,8 @@ describe('the Gantt grid reads the same dates its bars are drawn from', () => {
     // the same class of lie as the original defect, and worse in text than in pixels because a cell
     // reads as a fact.
     const unplaced = { ...PLACED, visualEffectiveStart: null, visualEffectiveFinish: null };
-    expect(cell('Start', unplaced as ActivitySummary, 'visual')).toBe('—');
-    expect(cell('Finish', unplaced as ActivitySummary, 'visual')).toBe('—');
+    expect(cell('Start', unplaced, 'visual')).toBe('—');
+    expect(cell('Finish', unplaced, 'visual')).toBe('—');
   });
 });
 

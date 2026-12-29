@@ -111,7 +111,7 @@ describe('the axis-marker rows live inside the ruler band', () => {
     for (const id of ['tsld-axis-markers', 'tsld-axis-markers-transient']) {
       const row = container.querySelector(`[data-testid="${id}"]`);
       expect(row, id).not.toBeNull();
-      expect(ruler?.contains(row as Node), `${id} must be inside the ruler`).toBe(true);
+      expect(ruler?.contains(row), `${id} must be inside the ruler`).toBe(true);
     }
   });
 
