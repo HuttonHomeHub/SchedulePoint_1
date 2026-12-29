@@ -1,32 +1,32 @@
 {
   "verifiedAgainst": {
-    "better-auth": "1.7.29",
+    "better-auth": "1.7.32",
     "better-call": "1.4.6",
     "@better-fetch/fetch": "1.3.3",
     "nodemailer": "10.6.3",
     "zod": "4.6.7",
     "@nestjs/throttler": "6.8.0",
-    "react-hook-form": "7.93.0",
+    "react-hook-form": "7.94.0",
     "react-dom": "19.3.1",
-    "lucide-react": "1.89.0",
+    "lucide-react": "1.96.0",
     "axe-core": "4.14.1",
     "@axe-core/playwright": "4.14.1",
-    "@tanstack/react-router": "1.170.46",
-    "@tanstack/history": "1.162.5",
-    "@tanstack/router-core": "1.171.39",
+    "@tanstack/react-router": "1.172.1",
+    "@tanstack/history": "1.162.6",
+    "@tanstack/router-core": "1.173.1",
     "playwright-core": "1.64.1",
     "tailwindcss": "4.3.5",
-    "@tanstack/query-core": "5.108.4",
-    "@nestjs/core": "12.6.3",
-    "@nestjs/common": "12.6.3",
-    "@nestjs/platform-express": "12.6.3",
+    "@tanstack/query-core": "5.108.9",
+    "@nestjs/core": "12.7.6",
+    "@nestjs/common": "12.7.6",
+    "@nestjs/platform-express": "12.7.6",
     "eslint-plugin-react-hooks": "7.1.1",
-    "@tanstack/react-query": "5.108.4",
+    "@tanstack/react-query": "5.108.9",
     "body-parser": "2.4.0",
     "eslint": "9.39.5",
     "@prisma/client": "6.19.3",
     "yazl": "3.3.1",
-    "@better-auth/core": "1.7.29"
+    "@better-auth/core": "1.7.32"
   },
   "resolveVia": {
     "axe-core": "@axe-core/playwright",
@@ -84,7 +84,7 @@
       "ref": "index.js:116-124",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "132-140",
+      "lines": "130-138",
       "anchor": "opts.setBlockers([...blockers, blocker]);",
       "citedBy": ["docs/specs/unsaved-work-guard/architecture.md"]
     },
@@ -100,7 +100,7 @@
       "ref": "index.js:221-238",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "235-252",
+      "lines": "233-250",
       "anchor": "if (skipBlockerNextPop) skipBlockerNextPop = false;",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -111,7 +111,7 @@
       "ref": "index.js:224-236",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "245-257",
+      "lines": "243-255",
       "anchor": "win.history.go(-delta);",
       "citedBy": ["docs/specs/unsaved-work-guard/architecture.md"]
     },
@@ -119,7 +119,7 @@
       "ref": "index.js:230-233",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "244-247",
+      "lines": "242-245",
       "anchor": "ignoreNextPop = true;",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -141,7 +141,7 @@
       "ref": "index.js:240-262",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "262-284",
+      "lines": "260-282",
       "anchor": "const shouldHaveBeforeUnload = blocker.enableBeforeUnload ?? true;",
       "citedBy": ["docs/specs/unsaved-work-guard/architecture.md"]
     },
@@ -149,7 +149,7 @@
       "ref": "index.js:247-257",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "261-271",
+      "lines": "259-269",
       "anchor": "if (typeof document !== \"undefined\" && blockers.length) for (const blocker of blockers) {",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -160,7 +160,7 @@
       "ref": "index.js:258-261",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "272-275",
+      "lines": "270-273",
       "anchor": "if (shouldBlock) {",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -171,7 +171,7 @@
       "ref": "index.js:299-301",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "312-314",
+      "lines": "310-312",
       "anchor": "onBlocked: () => {",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -182,7 +182,7 @@
       "ref": "index.js:306",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "326",
+      "lines": "324",
       "anchor": "win.addEventListener(beforeUnloadEvent, onBeforeUnload, { capture: true });",
       "citedBy": ["docs/specs/unsaved-work-guard/architecture.md"]
     },
@@ -190,7 +190,7 @@
       "ref": "index.js:344-351",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "363-370",
+      "lines": "361-368",
       "anchor": "function createMemoryHistory(opts = { initialEntries: [\"/\"] }) {",
       "citedBy": ["docs/specs/unsaved-work-guard/architecture.md"]
     },
@@ -198,7 +198,7 @@
       "ref": "index.js:344-352",
       "package": "@tanstack/history",
       "path": "dist/esm/index.js",
-      "lines": "363-371",
+      "lines": "361-369",
       "anchor": "function createMemoryHistory(opts = { initialEntries: [\"/\"] }) {",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -220,7 +220,7 @@
       "ref": "link.js:290-297",
       "package": "@tanstack/react-router",
       "path": "dist/esm/link.js",
-      "lines": "162-166",
+      "lines": "163-167",
       "anchor": "\t\t\trouter.navigate({\n\t\t\t\t...options,",
       "citedBy": [
         "docs/specs/unsaved-work-guard/feature-spec.md",
@@ -250,7 +250,7 @@
       "ref": "useBlocker.js:131",
       "package": "@tanstack/react-router",
       "path": "dist/esm/useBlocker.js",
-      "lines": "131",
+      "lines": "130",
       "anchor": "export { Block, useBlocker };",
       "citedBy": ["docs/specs/unsaved-work-guard/feature-spec.md"]
     },
@@ -338,8 +338,8 @@
       "ref": "useSearch.js:21-23",
       "package": "@tanstack/react-router",
       "path": "dist/esm/useSearch.js",
-      "lines": "21-23",
-      "anchor": "return opts.select ? opts.select(match.search) : match.search;",
+      "lines": "15-17",
+      "anchor": "return useMatchField(opts, \"search\");",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
         "docs/specs/router-search-params/implementation-plan.md"
@@ -349,7 +349,7 @@
       "ref": "load-client.js:141-145",
       "package": "@tanstack/router-core",
       "path": "dist/esm/load-client.js",
-      "lines": "156-160",
+      "lines": "158-162",
       "anchor": "const validationError = match.paramsError ?? match.searchError;",
       "citedBy": ["docs/specs/router-search-params/feature-spec.md"]
     },
@@ -357,7 +357,7 @@
       "ref": "qss.js:25-32",
       "package": "@tanstack/router-core",
       "path": "dist/esm/qss.js",
-      "lines": "25-32",
+      "lines": "26-33",
       "anchor": "if (val !== void 0) (result ||= new URLSearchParams()).set(key, stringify(val));",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
@@ -368,7 +368,7 @@
       "ref": "qss.js:41-46",
       "package": "@tanstack/router-core",
       "path": "dist/esm/qss.js",
-      "lines": "41-46",
+      "lines": "42-47",
       "anchor": "if (str === \"false\") return false;",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
@@ -379,8 +379,8 @@
       "ref": "qss.js:55-65",
       "package": "@tanstack/router-core",
       "path": "dist/esm/qss.js",
-      "lines": "55-65",
-      "anchor": "else result[key] = [previousValue, toValue(value)];",
+      "lines": "56-67",
+      "anchor": "else result[key] = [previousValue, parsed];",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
         "docs/specs/router-search-params/implementation-plan.md"
@@ -390,8 +390,8 @@
       "ref": "router.js:183-194",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "190-201",
-      "anchor": "\t\t\t\t\tconst parsedSearch = this.options.parseSearch(search);\n\t\t\t\t\tconst searchStr = this.options.stringifySearch(parsedSearch);",
+      "lines": "202-225",
+      "anchor": "const searchStr = this.options.stringifySearch(parsedSearch);",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
         "docs/specs/router-search-params/implementation-plan.md"
@@ -401,7 +401,7 @@
       "ref": "router.js:627-628",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "637-638",
+      "lines": "642-643",
       "anchor": "parseSearch: options.parseSearch ?? defaultParseSearch",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
@@ -412,7 +412,7 @@
       "ref": "router.js:678-689",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "686-697",
+      "lines": "691-702",
       "anchor": "const strictSearch = validateSearch(route.options.validateSearch, { ...parentSearch }) ?? void 0;",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
@@ -423,7 +423,7 @@
       "ref": "router.js:690-697",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "697-704",
+      "lines": "702-709",
       "anchor": "if (!(err instanceof SearchParamError)) searchParamError = new SearchParamError(err.message, { cause: err });",
       "citedBy": ["docs/specs/router-search-params/feature-spec.md"]
     },
@@ -431,8 +431,8 @@
       "ref": "router.js:788-791",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "791-794",
-      "anchor": "Object.assign(accumulatedSearch, validateSearch(route.options.validateSearch, accumulatedSearch));",
+      "lines": "801-804",
+      "anchor": "...validateSearch(validator, accumulatedSearch)",
       "citedBy": [
         "docs/specs/router-search-params/feature-spec.md",
         "docs/specs/router-search-params/implementation-plan.md"
@@ -591,7 +591,7 @@
       "ref": "index.mjs:168",
       "package": "better-auth",
       "path": "dist/api/index.mjs",
-      "lines": "175",
+      "lines": "198",
       "anchor": "const rateLimitResponse = await onRequestRateLimit(currentRequest, ctx);",
       "citedBy": [
         "docs/adr/0075-mail-delivery-is-best-effort.md",
@@ -634,7 +634,7 @@
       "ref": "internal-adapter.mjs:773-783",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "864-874",
+      "lines": "868-878",
       "anchor": "* return it. The first concurrent caller receives the latest row for the",
       "citedBy": ["docs/specs/account-security/feature-spec.md"]
     },
@@ -832,7 +832,7 @@
       "ref": "internal-adapter.mjs:768-770",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "798-800",
+      "lines": "802-804",
       "anchor": "const storedIdentifier = await processIdentifier(identifier, storageOption);",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -840,7 +840,7 @@
       "ref": "internal-adapter.mjs:801-808",
       "package": "better-auth",
       "path": "dist/db/internal-adapter.mjs",
-      "lines": "831-851",
+      "lines": "835-855",
       "anchor": "if (now >= nextVerificationCleanupAt) {",
       "citedBy": ["docs/specs/reset-link-check/spec.md"]
     },
@@ -1047,7 +1047,7 @@
       "ref": "lucide-react.d.ts:4306",
       "package": "lucide-react",
       "path": "dist/lucide-react.d.ts",
-      "lines": "4995",
+      "lines": "5086",
       "anchor": "declare const ChartColumnStacked: LucideIcon;",
       "citedBy": [
         "docs/specs/toolbar-redesign/feature-spec.md",
@@ -1088,7 +1088,7 @@
       "ref": "index.esm.mjs:2739",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3022",
+      "lines": "3067",
       "anchor": "_formState.isSubmitted, _validationModeAfterSubmit",
       "citedBy": [
         "apps/web/src/features/activities/components/ActivityFormDialog.tsx",
@@ -1099,7 +1099,7 @@
       "ref": "index.esm.mjs:2882-2884",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3217-3219",
+      "lines": "3262-3264",
       "anchor": "        });\n        options.shouldFocus &&",
       "citedBy": ["docs/specs/activity-dialog-unification/feature-spec.md"]
     },
@@ -1107,7 +1107,7 @@
       "ref": "index.esm.mjs:3148-3150",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3534-3536",
+      "lines": "3583-3585",
       "anchor": "const _focusError = () => _options.shouldFocusError &&",
       "citedBy": [
         "docs/specs/activity-dialog-unification/feature-spec.md",
@@ -1119,7 +1119,7 @@
       "ref": "index.esm.mjs:3216",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3639",
+      "lines": "3685",
       "anchor": "isSubmitted: true,",
       "citedBy": [
         "apps/web/src/features/activities/components/ActivityFormDialog.tsx",
@@ -1174,7 +1174,7 @@
       "ref": "router.d.ts:98-113",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.d.ts",
-      "lines": "98-113",
+      "lines": "88-103",
       "anchor": "defaultPendingMs?: number;",
       "citedBy": [
         "docs/specs/route-code-splitting/feature-spec.md",
@@ -1185,7 +1185,7 @@
       "ref": "lazyRouteComponent.js:37-44",
       "package": "@tanstack/react-router",
       "path": "dist/esm/lazyRouteComponent.js",
-      "lines": "37-44",
+      "lines": "35-42",
       "anchor": "if (isModuleNotFoundError(error)",
       "citedBy": [
         "apps/web/src/app/route-error-screen.tsx",
@@ -1196,15 +1196,15 @@
       "ref": "utils.js:147-150",
       "package": "@tanstack/router-core",
       "path": "dist/esm/utils.js",
-      "lines": "147-150",
-      "anchor": "error.message.startsWith(\"Importing a module script failed\")",
+      "lines": "149-151",
+      "anchor": "Importing a module script failed",
       "citedBy": ["apps/web/src/lib/chunk-load-failure.ts"]
     },
     {
       "ref": "lazyRouteComponent.js:28-31",
       "package": "@tanstack/react-router",
       "path": "dist/esm/lazyRouteComponent.js",
-      "lines": "28-31",
+      "lines": "26-29",
       "anchor": "}).catch((err) => {",
       "citedBy": ["apps/web/src/app/router.tsx"]
     },
@@ -1212,7 +1212,7 @@
       "ref": "lazyRouteComponent.js:51",
       "package": "@tanstack/react-router",
       "path": "dist/esm/lazyRouteComponent.js",
-      "lines": "53",
+      "lines": "48",
       "anchor": "lazyComp.preload = load;",
       "citedBy": [
         "docs/specs/route-code-splitting/feature-spec.md",
@@ -1223,15 +1223,15 @@
       "ref": "index.d.ts:12",
       "package": "@tanstack/react-router",
       "path": "dist/esm/index.d.ts",
-      "lines": "12",
-      "anchor": "export { lazyRouteComponent } from './lazyRouteComponent.js';",
+      "lines": "36",
+      "anchor": "lazyRouteComponent, linkOptions",
       "citedBy": ["docs/specs/route-code-splitting/feature-spec.md"]
     },
     {
       "ref": "load-client.js:10-12",
       "package": "@tanstack/router-core",
       "path": "dist/esm/load-client.js",
-      "lines": "10-12",
+      "lines": "11-13",
       "anchor": "return route.options[type]?.preload?.();",
       "citedBy": [
         "docs/specs/route-code-splitting/feature-spec.md",
@@ -1242,7 +1242,7 @@
       "ref": "load-client.js:671-672",
       "package": "@tanstack/router-core",
       "path": "dist/esm/load-client.js",
-      "lines": "702-703",
+      "lines": "710-711",
       "anchor": "route.options.pendingComponent ?? router.options.defaultPendingComponent",
       "citedBy": ["docs/specs/route-code-splitting/feature-spec.md"]
     },
@@ -1250,15 +1250,15 @@
       "ref": "route.d.ts:438-444",
       "package": "@tanstack/router-core",
       "path": "dist/esm/route.d.ts",
-      "lines": "438-444",
-      "anchor": "    reset: () => void;\n};\nexport type NotFoundRouteProps = {",
+      "lines": "427-433",
+      "anchor": "export type ErrorComponentProps<",
       "citedBy": ["docs/TECH_DEBT.md"]
     },
     {
       "ref": "nest-application-context.js:159-160",
       "package": "@nestjs/core",
       "path": "nest-application-context.js",
-      "lines": "164-165",
+      "lines": "165-166",
       "anchor": "        await this.callDestroyHook();\n        await this.callBeforeShutdownHook(signal);",
       "citedBy": ["docs/TECH_DEBT.md"]
     },
@@ -1266,7 +1266,7 @@
       "ref": "nest-application-context.js:161-162",
       "package": "@nestjs/core",
       "path": "nest-application-context.js",
-      "lines": "166-167",
+      "lines": "167-168",
       "anchor": "        await this.dispose();\n        await this.callShutdownHook(signal);",
       "citedBy": ["docs/TECH_DEBT.md"]
     },
@@ -1274,8 +1274,8 @@
       "ref": "nest-application-context.js:287-293",
       "package": "@nestjs/core",
       "path": "nest-application-context.js",
-      "lines": "292-298",
-      "anchor": "await callModuleDestroyHook(module);",
+      "lines": "294-300",
+      "anchor": "await callModuleDestroyHook(module, sharedInstances.get(module));",
       "citedBy": ["docs/TECH_DEBT.md"]
     },
     {
@@ -1431,7 +1431,7 @@
       "ref": "express-adapter.js:447-448",
       "package": "@nestjs/platform-express",
       "path": "adapters/express-adapter.js",
-      "lines": "516-518",
+      "lines": "626-628",
       "anchor": "return new BadRequestException(error.message, { cause: error });",
       "citedBy": [
         "apps/api/src/common/http/body-parser-errors.ts",
@@ -1468,7 +1468,7 @@
       "ref": "index.esm.mjs:3320-3327",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "3744-3751",
+      "lines": "3797-3804",
       "anchor": "_fields = {};",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
@@ -1476,7 +1476,7 @@
       "ref": "index.esm.mjs:2710-2717",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "2998-3007",
+      "lines": "3043-3052",
       "anchor": "const field = get(_fields, name);",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
@@ -1484,7 +1484,7 @@
       "ref": "index.esm.mjs:2285-2297",
       "package": "react-hook-form",
       "path": "dist/index.esm.mjs",
-      "lines": "2449-2468",
+      "lines": "2480-2499",
       "anchor": "setFieldValue(name, defaultValue);",
       "citedBy": ["docs/specs/activity-editor-seeding/feature-spec.md"]
     },
@@ -1508,7 +1508,7 @@
       "ref": "not-found.js:40-42",
       "package": "@tanstack/react-router",
       "path": "dist/esm/not-found.js",
-      "lines": "40-42",
+      "lines": "25-27",
       "anchor": "function DefaultGlobalNotFound()",
       "citedBy": ["docs/specs/estate-polish-oct/feature-spec.md"]
     },
@@ -1516,7 +1516,7 @@
       "ref": "router.js:635",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "636",
+      "lines": "641",
       "anchor": "notFoundMode: options.notFoundMode ?? \"fuzzy\"",
       "citedBy": ["docs/specs/estate-polish-oct/feature-spec.md"]
     },
@@ -1524,7 +1524,7 @@
       "ref": "router.js:659-665",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "661-668",
+      "lines": "666-673",
       "anchor": "findGlobalNotFoundRouteId(this.options.notFoundMode, matchedRoutes)",
       "citedBy": [
         "docs/specs/estate-polish-oct/feature-spec.md",
@@ -1535,7 +1535,7 @@
       "ref": "router.js:958-968",
       "package": "@tanstack/router-core",
       "path": "dist/esm/router.js",
-      "lines": "961-971",
+      "lines": "984-994",
       "anchor": "function findGlobalNotFoundRouteId(notFoundMode, routes) {",
       "citedBy": ["docs/specs/in-shell-not-found/feature-spec.md"]
     },
@@ -1543,7 +1543,7 @@
       "ref": "load-client.js:611-618",
       "package": "@tanstack/router-core",
       "path": "dist/esm/load-client.js",
-      "lines": "629-636",
+      "lines": "635-642",
       "anchor": "if (router.options.notFoundMode !== \"root\" && plannedBoundary >= 0) {",
       "citedBy": ["docs/specs/in-shell-not-found/feature-spec.md"]
     },
@@ -1551,7 +1551,7 @@
       "ref": "load-client.js:40-42",
       "package": "@tanstack/router-core",
       "path": "dist/esm/load-client.js",
-      "lines": "42-44",
+      "lines": "43-45",
       "anchor": "const end = matches.findIndex((match) => match.status !== \"success\" || match._notFound) + 1;",
       "citedBy": ["docs/specs/in-shell-not-found/feature-spec.md"]
     },
@@ -1559,8 +1559,8 @@
       "ref": "new-process-route-tree.js:396",
       "package": "@tanstack/router-core",
       "path": "dist/esm/new-process-route-tree.js",
-      "lines": "396",
-      "anchor": "isFrameMoreSpecific(bestFuzzy, frame)",
+      "lines": "427-430",
+      "anchor": "if (candidate.node.route && (full || fuzzy && !exact)) {",
       "citedBy": ["docs/specs/estate-polish-oct/feature-spec.md"]
     },
     {
@@ -1724,16 +1724,16 @@
       "ref": "Match.js:33",
       "package": "@tanstack/react-router",
       "path": "dist/esm/Match.js",
-      "lines": "33",
-      "anchor": "const routeErrorComponent = route.options.errorComponent ?? router.options.defaultErrorComponent;",
+      "lines": "34",
+      "anchor": "const routeErrorComponent = errorComponent ?? router.options.defaultErrorComponent;",
       "citedBy": ["docs/specs/browser-crash-reports/spec.md"]
     },
     {
       "ref": "Match.js:33-34",
       "package": "@tanstack/react-router",
       "path": "dist/esm/Match.js",
-      "lines": "33-34",
-      "anchor": "const routeOnCatch = route.options.onCatch ?? router.options.defaultOnCatch;",
+      "lines": "34-67",
+      "anchor": "(route.options.onCatch ?? router.options.defaultOnCatch)?.(error, errorInfo);",
       "citedBy": [
         "docs/specs/browser-crash-reports/implementation-plan.md",
         "apps/web/src/app/route-catch.test.tsx"
@@ -1743,23 +1743,23 @@
       "ref": "Match.js:34",
       "package": "@tanstack/react-router",
       "path": "dist/esm/Match.js",
-      "lines": "34",
-      "anchor": "const routeOnCatch = route.options.onCatch ?? router.options.defaultOnCatch;",
+      "lines": "67",
+      "anchor": "(route.options.onCatch ?? router.options.defaultOnCatch)?.(error, errorInfo);",
       "citedBy": ["docs/specs/browser-crash-reports/spec.md"]
     },
     {
       "ref": "Match.js:56-59",
       "package": "@tanstack/react-router",
       "path": "dist/esm/Match.js",
-      "lines": "56-59",
-      "anchor": "error.routeId ??= match.routeId;",
+      "lines": "62-65",
+      "anchor": "error.routeId ??= routeId;",
       "citedBy": ["docs/specs/browser-crash-reports/spec.md"]
     },
     {
       "ref": "Match.js:52-64",
       "package": "@tanstack/react-router",
       "path": "dist/esm/Match.js",
-      "lines": "52-64",
+      "lines": "58-70",
       "anchor": "if (routeErrorComponent) content = /* @__PURE__ */ jsx(CatchBoundary, {",
       "citedBy": [
         "docs/specs/browser-crash-reports/spec.md",
