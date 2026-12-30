@@ -14,7 +14,9 @@ import { DataTable, type Column } from '@/components/ui/data-table';
 import { MenuItem } from '@/components/ui/menu';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { useDeleteRetention } from '@/features/organizations';
+import { projectMovementCell, usePlanStandings } from '@/features/overview';
 import { deleteCascadeWarning } from '@/lib/delete-copy';
+import { formatCalendarDate } from '@/lib/format-date';
 
 /**
  * A client's projects as a table. Each name links to the project's plans.
@@ -32,6 +34,9 @@ export function ProjectsTable({
   canWrite: boolean;
 }): React.ReactElement {
   const projects = useProjects(orgSlug, clientId);
+  const standings = usePlanStandings(orgSlug, { clientId });
+  const plansOf = (projectId: string) =>
+    (standings.data?.standings ?? []).filter((s) => s.projectId === projectId);
   const deleteProject = useDeleteProject(orgSlug, clientId);
   const retention = useDeleteRetention(orgSlug);
   const announce = useAnnounce();
@@ -76,6 +81,43 @@ export function ProjectsTable({
         </span>
       ),
     },
+    // Read beside the list, never before it: blank until it answers. Left out if it cannot answer, or
+    // if there are more plans than it returned, because a partial total would be wrong.
+    ...(standings.isError || standings.data?.hasMore === true
+      ? []
+      : ([
+          {
+            header: 'Plans',
+            cellClassName: 'tabular-nums',
+            cell: (project) => (standings.data ? plansOf(project.id).length : null),
+          },
+          {
+            header: 'Latest finish',
+            cellClassName: 'whitespace-nowrap',
+            cell: (project) => {
+              const latest = plansOf(project.id)
+                .flatMap((s) => s.projectFinish ?? [])
+                .sort()
+                .at(-1);
+              return latest === undefined ? null : formatCalendarDate(latest);
+            },
+          },
+          {
+            header: 'Against baseline',
+            cell: (project) => {
+              const plans = plansOf(project.id);
+              if (plans.length === 0) return null;
+              const { text, tone } = projectMovementCell(plans);
+              return (
+                <span
+                  className={tone === 'warning' ? 'text-warning-text' : 'text-muted-foreground'}
+                >
+                  {text}
+                </span>
+              );
+            },
+          },
+        ] satisfies Column<ProjectSummary>[])),
   ];
   if (canWrite) {
     columns.push({

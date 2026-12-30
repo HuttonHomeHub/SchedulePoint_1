@@ -38,6 +38,7 @@ function standingRow(overrides: Partial<PlanStandingRow> = {}): PlanStandingRow 
     status: 'ACTIVE',
     scheduleComputedAt: new Date('2026-08-18T09:41:07.221Z'),
     editedSinceCalculated: false,
+    projectId: 'project-1',
     projectFinish: '2026-10-09',
     activityCount: 24,
     baselineFinish: '2026-09-25',
@@ -553,4 +554,63 @@ describe('OverviewService — where the work stands', () => {
     // Its neighbour is unaffected — the fault is per row, not per request.
     expect(result.planStanding?.[1]?.baselineMovement).toMatchObject({ kind: 'MOVED' });
   });
+});
+
+/** The project and client lists' read (`docs/specs/list-standings/feature-spec.md`). */
+describe('OverviewService.standingsUnder', () => {
+  const setUp = (ids: string[] | null) => {
+    const repo = {
+      findPlanIdsUnder: vi.fn().mockResolvedValue(ids),
+      findPlanStanding: vi.fn(({ planIds }: { planIds: string[] }) =>
+        // Reversed, because `ANY(…)` promises no order.
+        Promise.resolve([...planIds].reverse().map((planId) => standingRow({ planId }))),
+      ),
+    };
+    const service = new OverviewService(
+      {
+        resolveScope: vi.fn().mockResolvedValue({ organization: { id: ORG_ID, name: 'Acme' } }),
+      } as unknown as OrganizationsService,
+      repo as unknown as never,
+      { loadPlanCalendar: vi.fn().mockResolvedValue(null) } as unknown as never,
+      {} as unknown as AppConfigService,
+      { info: vi.fn(), warn: vi.fn() } as unknown as PinoLogger,
+    );
+    return { repo, service };
+  };
+  const reader = principalWith(['client:read', 'schedule:read']);
+
+  it('keeps the list order and says nothing more is left', async () => {
+    const { service } = setUp(['a', 'b', 'c']);
+    const result = await service.standingsUnder(reader, 'acme', { projectId: 'p' });
+    expect(result.items.map((row) => row.planId)).toEqual(['a', 'b', 'c']);
+    expect(result.items[0]).toMatchObject({ projectId: 'project-1', projectFinish: '2026-10-09' });
+    expect(result.hasMore).toBe(false);
+  });
+
+  it('stops at 50 and says there are more', async () => {
+    const { service, repo } = setUp(Array.from({ length: 51 }, (_, i) => `plan-${String(i)}`));
+    const result = await service.standingsUnder(reader, 'acme', { clientId: 'c' });
+    expect(result.items).toHaveLength(50);
+    expect(result.hasMore).toBe(true);
+    expect(repo.findPlanStanding.mock.calls[0]![0].planIds).toHaveLength(50);
+  });
+
+  it('is a 404 for a parent this organisation does not have', async () => {
+    const { service, repo } = setUp(null);
+    await expect(service.standingsUnder(reader, 'acme', { projectId: 'p' })).rejects.toThrow(
+      'Project not found.',
+    );
+    expect(repo.findPlanStanding).not.toHaveBeenCalled();
+  });
+
+  it.each([['client:read'], ['schedule:read']] as const)(
+    'reads nothing for a caller holding only %s',
+    async (permission) => {
+      const { service, repo } = setUp(['a']);
+      await expect(
+        service.standingsUnder(principalWith([permission]), 'acme', { projectId: 'p' }),
+      ).rejects.toThrow('You do not have permission');
+      expect(repo.findPlanIdsUnder).not.toHaveBeenCalled();
+    },
+  );
 });

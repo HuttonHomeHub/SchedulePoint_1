@@ -230,6 +230,7 @@ export class MovementNotAssessableDto {
 export class PlanStandingDto {
   @ApiProperty({ format: 'uuid' }) planId!: string;
   @ApiProperty({ example: 'Tower B — Substructure' }) planName!: string;
+  @ApiProperty({ format: 'uuid' }) projectId!: string;
   @ApiProperty({ example: 'Riverside Phase 2' }) projectName!: string;
   @ApiProperty({ example: 'Riverside Developments' }) clientName!: string;
   @ApiProperty({ enum: PlanStatus }) status!: PlanStatus;

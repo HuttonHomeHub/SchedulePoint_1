@@ -1,12 +1,14 @@
-import type { PlanSummary } from '@repo/types';
+import type { PlanStanding, PlanSummary } from '@repo/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as ReactRouter from '@tanstack/react-router';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { planKeys } from '../api/use-plans';
 
 import { PlansTable } from './PlansTable';
+
+import type * as ApiClient from '@/lib/api/client';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof ReactRouter>()),
@@ -25,6 +27,41 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     </a>
   ),
 }));
+
+const { apiFetchEnvelope } = vi.hoisted(() => ({ apiFetchEnvelope: vi.fn() }));
+vi.mock('@/lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  apiFetchEnvelope,
+}));
+
+/** Where one plan stands, as `GET …/plan-standings` answers. */
+function standing(over: Partial<PlanStanding>): PlanStanding {
+  return {
+    planId: 'pl1',
+    planName: 'Baseline',
+    projectId: 'p1',
+    projectName: 'Riverside',
+    clientName: 'Acme',
+    status: 'ACTIVE',
+    activityCount: 3,
+    projectFinish: '2027-03-12',
+    scheduleComputedAt: '2026-12-01T00:00:00Z',
+    editedSinceCalculated: false,
+    baselineMovement: {
+      kind: 'MOVED',
+      workingDays: 12,
+      baselineFinish: '2027-02-24',
+      baselineName: 'Contract',
+    },
+    flags: {},
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  // Unanswered unless a case says otherwise: the lists must read well while they wait.
+  apiFetchEnvelope.mockReset().mockReturnValue(new Promise(() => undefined));
+});
 
 const PLANS: PlanSummary[] = [
   {
@@ -88,5 +125,46 @@ describe('PlansTable', () => {
   it('shows an empty state when there are no plans', () => {
     renderTable(true, []);
     expect(screen.getByText(/No plans yet/)).toBeInTheDocument();
+  });
+
+  describe('where each plan stands', () => {
+    const answer = (data: PlanStanding[]) =>
+      apiFetchEnvelope.mockResolvedValue({ data, meta: { hasMore: false } });
+
+    it('shows the finish and how it compares with the baseline', async () => {
+      answer([standing({})]);
+      renderTable(false);
+      expect(await screen.findByText('12 Mar 2027')).toBeInTheDocument();
+      expect(screen.getByText('12 working days later')).toBeInTheDocument();
+      expect(apiFetchEnvelope).toHaveBeenCalledWith(
+        '/organizations/acme/plan-standings?projectId=p1',
+      );
+    });
+
+    it('says when a plan was edited after its figures were worked out', async () => {
+      answer([
+        standing({
+          editedSinceCalculated: true,
+          baselineMovement: { kind: 'NOT_ASSESSABLE', reason: 'NO_BASELINE' },
+        }),
+      ]);
+      renderTable(false);
+      expect(await screen.findByText('No baseline, edited since')).toBeInTheDocument();
+    });
+
+    it('lists the plans at once, before the figures arrive', () => {
+      renderTable(false);
+      expect(screen.getByRole('link', { name: 'Baseline' })).toBeInTheDocument();
+      expect(screen.getByRole('columnheader', { name: 'Finish' })).toBeInTheDocument();
+    });
+
+    it('leaves the two columns out when the figures cannot be read', async () => {
+      apiFetchEnvelope.mockRejectedValue(new Error('no'));
+      renderTable(false);
+      await waitFor(() =>
+        expect(screen.queryByRole('columnheader', { name: 'Finish' })).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('link', { name: 'Baseline' })).toBeInTheDocument();
+    });
   });
 });

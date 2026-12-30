@@ -1,13 +1,14 @@
-import type { ProjectSummary } from '@repo/types';
+import type { PlanStanding, ProjectSummary } from '@repo/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as ReactRouter from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { projectKeys } from '../api/use-projects';
 
 import { ProjectsTable } from './ProjectsTable';
 
+import type * as ApiClient from '@/lib/api/client';
 import { openRowActions } from '@/test/row-actions';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -27,6 +28,41 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     </a>
   ),
 }));
+
+const { apiFetchEnvelope } = vi.hoisted(() => ({ apiFetchEnvelope: vi.fn() }));
+vi.mock('@/lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof ApiClient>()),
+  apiFetchEnvelope,
+}));
+
+/** Where one plan stands, as `GET …/plan-standings` answers. */
+function standing(over: Partial<PlanStanding>): PlanStanding {
+  return {
+    planId: 'pl1',
+    planName: 'Baseline',
+    projectId: 'p1',
+    projectName: 'Riverside',
+    clientName: 'Acme',
+    status: 'ACTIVE',
+    activityCount: 3,
+    projectFinish: '2027-03-12',
+    scheduleComputedAt: '2026-12-01T00:00:00Z',
+    editedSinceCalculated: false,
+    baselineMovement: {
+      kind: 'MOVED',
+      workingDays: 12,
+      baselineFinish: '2027-02-24',
+      baselineName: 'Contract',
+    },
+    flags: {},
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  // Unanswered unless a case says otherwise: the lists must read well while they wait.
+  apiFetchEnvelope.mockReset().mockReturnValue(new Promise(() => undefined));
+});
 
 const PROJECTS: ProjectSummary[] = [
   {
@@ -92,6 +128,38 @@ describe('ProjectsTable', () => {
       renderTable(true, [{ ...PROJECTS[0]!, id: 'p2', name: 'Bare', description: null }]);
       expect(screen.getByRole('link', { name: 'Bare' })).toBeInTheDocument();
       expect(screen.queryByText('—')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('where each project’s plans stand', () => {
+    const answer = (data: PlanStanding[], hasMore = false) =>
+      apiFetchEnvelope.mockResolvedValue({ data, meta: { hasMore } });
+
+    it('counts the plans, takes the latest finish, and says how many are later', async () => {
+      answer([
+        standing({}),
+        standing({
+          planId: 'pl2',
+          projectFinish: '2028-01-05',
+          baselineMovement: { kind: 'UNCHANGED', baselineFinish: '2028-01-05', baselineName: 'C' },
+        }),
+        standing({ planId: 'other', projectId: 'p9', projectFinish: '2031-01-01' }),
+      ]);
+      renderTable(false);
+      const row = (await screen.findByText('05 Jan 2028')).closest('tr')!;
+      expect(within(row).getByText('2')).toBeInTheDocument();
+      expect(within(row).getByText('1 of 2 plans later')).toBeInTheDocument();
+    });
+
+    it('leaves the columns out when there are more plans than it was told about', async () => {
+      answer([standing({})], true);
+      renderTable(false);
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('columnheader', { name: 'Latest finish' }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(screen.getByRole('link', { name: 'Riverside' })).toBeInTheDocument();
     });
   });
 });

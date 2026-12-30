@@ -500,6 +500,7 @@ describe('OverviewScreen — announcements', () => {
           {
             planId: 'p1',
             planName: 'Northgate — Phase 1',
+            projectId: 'pr1',
             projectName: 'Northgate',
             clientName: 'Bellway',
             status: 'ACTIVE',

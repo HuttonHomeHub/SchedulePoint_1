@@ -1,7 +1,7 @@
-import type { OrganisationOverview } from '@repo/types';
+import type { OrganisationOverview, PlanStanding } from '@repo/types';
 import { queryOptions, useQuery, type UseQueryResult } from '@tanstack/react-query';
 
-import { apiFetch } from '@/lib/api/client';
+import { apiFetch, apiFetchEnvelope } from '@/lib/api/client';
 
 export const overviewKeys = {
   all: ['overview'] as const,
@@ -45,5 +45,33 @@ export function useOrgOverview(
   return useQuery({
     ...overviewQueryOptions(orgSlug, recentPlanIds),
     enabled: orgSlug.length > 0,
+  });
+}
+
+/** Which list is asking: one project's plans, or every plan under one client. */
+export type StandingsParent = { projectId: string } | { clientId: string };
+
+/**
+ * Where each plan under one project or client stands: the figures behind the overview, for the lists
+ * that name every plan. `hasMore` means a total worked out from these rows would be wrong.
+ *
+ * Always asked for again on arrival: a plan is edited elsewhere, and nothing there can know which
+ * lists to refresh.
+ */
+export function usePlanStandings(
+  orgSlug: string,
+  parent: StandingsParent,
+): UseQueryResult<{ standings: PlanStanding[]; hasMore: boolean }> {
+  const query = new URLSearchParams(parent).toString();
+  return useQuery({
+    queryKey: ['plan-standings', orgSlug, query] as const,
+    queryFn: async () => {
+      const { data, meta } = await apiFetchEnvelope<PlanStanding[], { hasMore: boolean }>(
+        `/organizations/${orgSlug}/plan-standings?${query}`,
+      );
+      return { standings: data, hasMore: meta?.hasMore ?? false };
+    },
+    staleTime: 0,
+    retry: false,
   });
 }

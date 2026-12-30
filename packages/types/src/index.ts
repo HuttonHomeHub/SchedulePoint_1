@@ -3243,6 +3243,7 @@ export type BaselineMovement =
 export interface PlanStanding {
   planId: string;
   planName: string;
+  projectId: string;
   projectName: string;
   clientName: string;
   status: PlanStatus;

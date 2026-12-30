@@ -15,6 +15,7 @@ import { DataTable, type Column } from '@/components/ui/data-table';
 import { MenuItem } from '@/components/ui/menu';
 import { RowActionsMenu } from '@/components/ui/row-actions-menu';
 import { useDeleteRetention } from '@/features/organizations';
+import { movementCell, movementTone, usePlanStandings } from '@/features/overview';
 import { deleteCascadeWarning } from '@/lib/delete-copy';
 import { formatCalendarDate } from '@/lib/format-date';
 
@@ -34,6 +35,8 @@ export function PlansTable({
   canWrite: boolean;
 }): React.ReactElement {
   const plans = usePlans(orgSlug, projectId);
+  const standings = usePlanStandings(orgSlug, { projectId });
+  const standingOf = new Map(standings.data?.standings.map((s) => [s.planId, s]));
   const deletePlan = useDeletePlan(orgSlug, projectId);
   const retention = useDeleteRetention(orgSlug);
   const announce = useAnnounce();
@@ -72,6 +75,33 @@ export function PlansTable({
         <span className="text-muted-foreground">{formatCalendarDate(plan.plannedStart)}</span>
       ),
     },
+    // Read beside the list, never before it: blank until it answers, and left out if it cannot.
+    ...(standings.isError
+      ? []
+      : ([
+          {
+            header: 'Finish',
+            cellClassName: 'whitespace-nowrap',
+            cell: (plan) => {
+              const finish = standingOf.get(plan.id)?.projectFinish;
+              return finish ? formatCalendarDate(finish) : null;
+            },
+          },
+          {
+            header: 'Against baseline',
+            cell: (plan) => {
+              const standing = standingOf.get(plan.id);
+              if (!standing) return null;
+              const late = movementTone(standing.baselineMovement) === 'warning';
+              return (
+                <span className={late ? 'text-warning-text' : 'text-muted-foreground'}>
+                  {movementCell(standing.baselineMovement)}
+                  {standing.editedSinceCalculated ? ', edited since' : ''}
+                </span>
+              );
+            },
+          },
+        ] satisfies Column<PlanSummary>[])),
   ];
   if (canWrite) {
     columns.push({
