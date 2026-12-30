@@ -33,8 +33,11 @@ git merge --no-edit origin/<each dependabot branch>   # one at a time
 ```
 
 On a `pnpm-lock.yaml` conflict, take `dev`'s side (`git checkout --ours pnpm-lock.yaml`), finish the
-merge, and once every branch is in, regenerate the lockfile in a container:
-`pnpm install --lockfile-only --ignore-scripts`. Check each `package.json` change landed. Do not wait
+merge, and once every branch is in, regenerate the lockfile in a container, **at the versions Dependabot
+proposed**: a plain regenerate takes the newest release in range, which can be hours old, and the claims
+must then be re-read. So drop the `^` from each changed range, run
+`pnpm install --lockfile-only --ignore-scripts`, restore the ranges and run it again (the lockfile keeps
+the versions). Check each `package.json` change landed. Do not wait
 on `@dependabot rebase`: it can take longer than doing this.
 
 A major bump that needs more than a version change (a migration, an ADR) stays out of the combined
@@ -42,19 +45,26 @@ branch: leave its pull request open and tell the user what it needs.
 
 ## 3. Run the checks, and fix what fails
 
+CI's quality job stops at its first red step, so a Dependabot pull request's failure means "at least
+this": a red `check:claims` hides whatever the unit tests would say. Run the cheap finders first, and push
+once, when everything is green (each push costs a CI run of about 20 minutes):
+
+1. After a **jsdom, vitest or testing-library** bump: the web unit tests, before the claims.
+2. After an **eslint or typescript-eslint** bump: lint for every workspace, web included.
+3. Then the claims, then the full check.
+
 Run the repository's checks in a throwaway `node:22-bookworm` container on a copy of the tree,
 installed with `--frozen-lockfile --ignore-scripts` (CLAUDE.md §19.8 names `pnpm prepush`). On the
-owner's 3 GB development box the whole gate does not fit: run the `check:*` gates, then `typecheck`
-with `turbo --concurrency=1` and `NODE_OPTIONS=--max-old-space-size=1800`, then unit tests per
-workspace, and say in the pull request that web lint was left to CI.
+owner's 3 GB development box, run `scripts/box-check.sh`, which fits the whole gate in, web lint included.
 
 - **`check:claims` names a package:** run
-  `pnpm claims:reverify <package> --to <installed version> --write` for each one. It updates claims
-  that only moved and prints the ones whose cited code changed. For each changed claim, read the old
+  `pnpm claims:reverify <package> --to <installed version> --write` for each one. If every claim is
+  unchanged or only moved, it updates the register; otherwise it writes nothing and prints the ones
+  whose cited code changed. For each changed claim, read the old
   and new code it prints and the files that cite it (`citedBy`). If the claim still holds, re-point
   its `lines` and `anchor` at the new code. If the library's behaviour changed, reword the prose that
   cites it (a code comment, or a dated note in an ADR or spec, never a rewrite of what was decided),
-  then re-point it. Re-run with `--accept <ref>` for each. Never edit the register only to pass the gate.
+  then re-point it. Re-run with `--write --accept <ref>` for each. Never edit the register only to pass the gate.
 - **A moved claim** is unchanged text at new lines. When its prose describes behaviour beyond those
   lines ("never rethrows"), skim that package's changelog for the file too.
 - **Lint or format failures from a tool bump:** fix the code to the new rule.
@@ -68,6 +78,11 @@ If the batch updates runtime dependencies of `apps/api` or `apps/web`, add a pat
 those apps, or the next release publishes no new image and the updates never reach the live app.
 
 ## 4. Open, watch, merge
+
+**Do not merge another pull request that touches the same files while this one is in CI.** Every
+dependency change edits `pnpm-lock.yaml` and `scripts/dependency-claims.json`, so whichever lands second
+conflicts and needs a new check and CI run. If one update has to be tried on its own, merge the combined
+pull request first (2026-12-29: #1462 went in minutes before #1461 was green and cost it another run).
 
 Push the branch, and open one pull request into `dev` titled `chore(deps): update dependencies
 (<date>)`, listing every update, the claims re-read, what changed, and what was run. Then:

@@ -598,9 +598,7 @@ export function fakePlanServer(
     }),
     patchFields: vi.fn(
       (input: { activityId: string; version: number; patch: Record<string, unknown> }) =>
-        Promise.resolve(
-          write(input.activityId, input.version, input.patch as Partial<ActivitySummary>),
-        ),
+        Promise.resolve(write(input.activityId, input.version, input.patch)),
     ),
     repositionLane: vi.fn((input: { activityId: string; laneIndex: number; version: number }) =>
       Promise.resolve(write(input.activityId, input.version, { laneIndex: input.laneIndex })),

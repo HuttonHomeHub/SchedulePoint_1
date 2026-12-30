@@ -3,9 +3,10 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Written:** 2026-11-30, after a development-box session that moved the repository to `dev` and `main` and released
-nothing: it is still at **web 1.17.2 and api 1.6.0**. The product notes below are from the session of 2026-11-16
-(which opened at web 1.17.1 and api 1.5.0) and are unchanged except where marked. **Every problem runbook section 1 raised is built, merged and released**, and runbook section 2 is
+**Written:** 2026-12-09, after the development-box sessions of 2026-11-30 to 2026-12-09, which moved the repository to
+`dev` and `main`, took three Dependabot rounds through, sped up that work, and released **api 1.6.1 and web 1.17.3**
+(2026-12-08, #1437). **Updated 2026-12-10** after the two approved tasks merged (#1446, #1447). No product feature changed. The product notes further down are from the session of 2026-11-16
+and are unchanged except where marked. **Every problem runbook section 1 raised is built, merged and released**, and runbook section 2 is
 written on the page and clicked through against that release. The owner's **hard rule** still stands: nothing that
 needs the owner to run or check anything on their server or devices (a decision question is fine; a test is not).
 **P6 M5 and M6 still wait for a real P6 export**; do not offer them.
@@ -16,28 +17,43 @@ green after dedupe and the merge is pinned to a full commit ID from GitHub. It *
 is the owner's "Ship It" and nothing else (`CLAUDE.md` §11, `.claude/skills/ship-it/SKILL.md`). New features still need
 a spec and the owner's approval (ADR-0105).
 
-## The dev/main move (2026-11-30, #1410)
+## Done 2026-12-09/10: the two approved tasks
 
-Decision and reasons: `docs/DECISIONS.md`, 2026-11-30. Rules: `CLAUDE.md` §8 and §11.
+Both were approved by the owner on 2026-12-09 and squash-merged into `dev`. Neither needs a release.
 
-- **Done.** `dev` exists (created from `main` at `28eca1a7`). #1410 is squash-merged into `dev`: CI, CodeQL and the
-  PR-title check run for `dev`; `ci.yml` ends in a summary job named `build`; `release.yml` no longer opens a version
-  pull request on `main` and fails on a pending changeset there; Changesets and Dependabot target `dev`; the `ship-it`
-  skill exists. All 12 checks passed on #1410's head.
-- **The rulesets are in place** (imported by the owner, read back 2026-12-01): `protect-dev`, `protect-main` and
-  `protect-version-tags` (`v*`, `api-v*`, `web-v*`), all active, no bypass, requiring the check `build`. A direct push
-  to `dev` was tried that day and refused ("Changes must be made through a pull request").
-- **`main` does not have #1410 yet.** It arrives with the first release. Until then `main`'s own workflows are the old
-  ones, so nothing must be merged into `main` except by "Ship It".
-- **Untested until the first release:** the changed `release.yml` on `main`, and the `ship-it` skill end to end.
-- **Unchanged, the owner's later decision:** Watchtower on the live host still pulls `:latest`, so a release is live
-  within minutes of the merge into `main`.
-- **Web shard 1 took 27 min 52 s of its 30-minute limit** on #1410 (shards 2 to 5: 23 to 26 minutes). A timed-out
-  shard now fails `build`. Rebalancing is ADR-0138's question; nothing was changed.
-- **All branches except `main` were deleted on 2026-11-30** at the owner's request, which closed the ten open
-  Dependabot pull requests (#1395, #1397 to #1403, #1407, #1409). They are not to be restored: Dependabot opens fresh
-  ones against `dev`. ADR-0074's rule for a better-auth bump (re-run the reset e2e cases and `check:claims`) applies
-  to the new one when it arrives.
+1. **Local checks on CT 109 keep turbo's task cache (#1446).** `scripts/box-check.sh` is the one command (full run
+   before a push, `--quick` for changed workspaces); the shared rule in `~/projects/CLAUDE.md` ("Checks") now allows
+   one turbo-cache volume per project. Details and measurements are in the environment notes below.
+2. **A sixth web end-to-end shard (#1447, ADR-0138 amendment 2026-12-09).** Twelve suites moved to shard 6, none
+   between the other five; suite sums 980-988 s from the 2026-12-07 medians. Before: slowest web shard 1,358-1,587 s
+   and whole run 1,363-1,599 s (six green runs, 2026-12-09). On its own CI runs: first run 48421371911, shards
+   915-1,315 s and whole run 1,321 s (shard 3 was slow because the base suite took 638 s against its 499 s median;
+   that run is the one the ADR records); second run 48486089510, shards 895-1,146 s, `quality` 819 s, `e2e-api`
+   1,191 s and whole run 1,196 s. On the second run `e2e-api` was the slowest job, so the web shards no longer set
+   CI's time: a seventh shard would buy nothing (ADR-0138 D1). If the base suite stays near 640 s, re-harvest the
+   medians from several runs before re-packing.
+
+## The development-box sessions (2026-11-30 to 2026-12-09)
+
+- **dev/main (#1410, `docs/DECISIONS.md` 2026-11-30).** `dev` is the integration branch, `main` is released. Rulesets
+  `protect-dev`, `protect-main` and `protect-version-tags` (`v*`, `api-v*`, `web-v*`) are active with no bypass and
+  require the check `build`. A release is the owner's "Ship It" only; the `ship-it` skill was used end to end for
+  1.6.1 / 1.17.3 and works. Its version step needs `GITHUB_TOKEN` for `@changesets/changelog-github` (fixed in #1435)
+  and keeps pnpm's store in `/tmp` (#1441).
+- **Watchtower on the live host still pulls `:latest`**: a merge into `main` is live within minutes. The owner's
+  later decision.
+- **Dependabot.** Grouped since the release (#1432): one `minor-and-patch` pull request a week, majors separate. Take
+  them through with the `dependabot` skill (`.claude/skills/dependabot/SKILL.md`): combine, regenerate the lockfile
+  once, re-verify claims with `pnpm claims:reverify` (#1434; `--write` is all or nothing since #1442), fix what breaks,
+  merge into `dev`, close the Dependabot pull requests. Runtime updates to `apps/api` or `apps/web` need a patch
+  changeset or a release publishes nothing.
+- **Closed 2026-12-29: #1444, @playwright/test 1.65.2.** Its Firefox crashed six base-suite tests on CI. #1462 merged
+  1.66.1 instead (Firefox 162), and the whole base suite passes. Playwright 1.65+ also makes `fill` and `click` wait
+  for `non-inert`. The other updates of 2026-12-29 are #1461.
+- **`dev` is ahead of `main`** by #1441, #1442 and #1443 (this week's updates, with a patch changeset for api and web),
+  then #1445, #1446 and #1447 (hand-off, box checks and the sixth shard; no changeset, nothing under `apps/`).
+- **Not done from the 2026-12-01 list:** more memory and CPU for CT 109 (the owner's Proxmox change) and trimming this
+  repository's `CLAUDE.md` (122 KB, loaded every turn).
 
 ## What shipped (2026-11-16, #1404, released as web 1.17.2 / api 1.6.0 by #1405)
 
@@ -73,7 +89,10 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
    "Add your first client" opens the Clients page rather than the new-client box; the `Standard` calendar is 24 hours
    per day (whole days); the plan count on a project page does not refresh after activities change in the workspace
    (left to the default stale time).
-3. **Dependabot has no pull requests open** (2026-11-30; see "The dev/main move" above). New ones target `dev`.
+3. **Dependabot:** see "The development-box sessions" above; none is open after #1461 (2026-12-29).
+4. **A reconciliation pass is due** (`docs/RECONCILE.md`, ADR-0058): `check:reconcile-due` has warned since 2026-12-09
+   (8 ADRs since the last pass on 2026-11-09, threshold 8). It is advisory and blocks nothing; run it at the next epic
+   boundary.
 
 **Recorded, not started:** `docs/TECH_DEBT.md` #586, #587, #592, #593, #594 (as before). At actual size (zoomed
 readers, ADR-0222 D9), coarse 1024 × 600 is still under its floor with three deck rows. The Gantt wheel travels 0.75×
@@ -128,9 +147,24 @@ terminal that is **root inside a container** (no `sudo`). Do not write down the 
   **Where the notes below say `origin/main` as the base to branch from or reset to, read `origin/dev`.**
 - **The owner's development box (CT 109, 3 GB, Docker, no Node tooling installed)** is a second place sessions run.
   There `pnpm prepush` runs in a `node:22-bookworm` container on a copy of the repository, installed with
-  `--ignore-scripts`. Web lint runs out of Node heap there even at `--max-old-space-size=1800`, and `typecheck` and
-  `check:web-bundle` need that larger heap, so on that box CI is the first real run of web lint: say so in the pull
-  request. Browser tests are not run there. Its test stack is a git-excluded `compose.override.yaml` (database, api and
+  `--ignore-scripts`. Web lint as one process runs out of Node heap there, so since 2026-12-29 the script below lints
+  web in batches of 400 files (162 s uncached); `typecheck` and `check:web-bundle` need the 1,800 MB heap.
+  `check:playbook` and `check:browser-safe` need the workspace packages built first
+  (`turbo run build --filter="./packages/*"`), or they fail for that reason alone. Set `npm_config_store_dir` once for
+  every pnpm call rather than `--store-dir` on some. **All of that is now one command, `scripts/box-check.sh`**
+  (2026-12-09): it runs the container with turbo's task cache in the named volume `schedulepoint-turbo-cache`
+  (`TURBO_CACHE_DIR=/turbo-cache`; the shared rules allow one such volume per project, and it is safe to delete), sets
+  `npm_config_store_dir` and the 1,800 MB heap for every pnpm call, builds the packages, and copies the tree read-only
+  so `git status` stays clean. `scripts/box-check.sh --quick` runs lint, typecheck and test for
+  `turbo --filter=...[origin/dev]` (changed workspaces and their dependents) for quick re-checks; the full run (no
+  argument: what `pnpm prepush` runs) goes before every push. Measured 2026-12-09: cold full run 583 s (lint 54,
+  typecheck 47, unit tests 328, `check:*` gates 129); full run after a one-line web edit 494 s (lint 0, typecheck 31,
+  tests 322, gates 125), because a web edit re-runs every web unit test; `--quick` after a one-line API edit 101 s.
+  Web unit tests are most of any run that touches web, so `--quick` saves the most on API and package changes.
+  `apps/web/src/features/codes/components/CodesDialog.test.tsx` fails one or two focus assertions on most runs there
+  (a different test each time, also when run alone); it passes on CI, so read it as the box's speed, not the change.
+  The session's GitHub token cannot re-run a
+  workflow job: a job cancelled by its timeout needs a new commit or the owner's "Re-run failed jobs". Browser tests are not run there. Its test stack is a git-excluded `compose.override.yaml` (database, api and
   web, web on port 3003), with test data only.
 - **If lint reports hundreds of "cannot be resolved" or "unsafe member access" errors**, the Prisma client was
   generated after eslint cached its result: run `prisma generate`, then

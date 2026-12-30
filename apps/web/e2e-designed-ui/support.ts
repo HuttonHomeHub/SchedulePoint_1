@@ -29,10 +29,10 @@ const THEME_STORAGE_KEY = 'schedulepoint-theme';
  * against an empty store.
  */
 export async function setTheme(page: Page, theme: ThemeChoice): Promise<void> {
-  await page.addInitScript(
-    ([key, value]) => window.localStorage.setItem(key as string, value as string),
-    [THEME_STORAGE_KEY, theme] as const,
-  );
+  await page.addInitScript(([key, value]) => window.localStorage.setItem(key, value), [
+    THEME_STORAGE_KEY,
+    theme,
+  ] as const);
 }
 
 /** Sign up + create an organisation; returns the org slug. */
