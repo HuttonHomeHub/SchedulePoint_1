@@ -2459,9 +2459,13 @@ function GanttRowView({
         ) : (
           <>
             {geometry.floatWidth > 0 ? (
+              // Along the top of the row, with a tick where the float ends. It was centred on the
+              // bar, which is where the bar's name is, so the float struck the name through. The
+              // baseline ghost has the bottom of the row.
               <span
                 aria-hidden="true"
-                className="border-muted-foreground/40 absolute top-1/2 h-2 -translate-y-1/2 rounded-r-sm border border-l-0 border-dashed"
+                data-float-tail
+                className="border-muted-foreground/60 absolute top-1 h-1 border-t border-r border-dashed"
                 style={{ left: geometry.x + geometry.width, width: geometry.floatWidth }}
               />
             ) : null}

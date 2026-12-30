@@ -177,10 +177,11 @@
 
   .gantt-print-float {
     position: absolute;
-    top: 50%;
-    height: 0;
-    margin-top: -1px;
-    border-top: 1px dashed #9ca3af;
+    /* Above the bar's name, not through it (as on screen). */
+    top: 1px;
+    height: 2px;
+    border-top: 1px dashed #6b7280;
+    border-right: 1px solid #6b7280;
   }
 
   .gantt-print-ghost {

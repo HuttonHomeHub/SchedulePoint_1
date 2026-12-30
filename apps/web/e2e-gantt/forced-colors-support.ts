@@ -96,7 +96,7 @@ export function marksOf(page: Page, name: string) {
     bar,
     progress: bar.locator('span[class~="inset-y-0"]'),
     milestone: cell.locator('span[class~="rotate-45"]'),
-    floatTail: cell.locator('span[class~="border-l-0"]'),
+    floatTail: cell.locator('[data-float-tail]'),
     ghost: cell.locator('span[class~="bottom-0.5"]'),
   };
 }
