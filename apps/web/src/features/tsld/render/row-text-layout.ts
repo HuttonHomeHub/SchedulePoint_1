@@ -116,6 +116,11 @@ export interface NameStep {
   bold: boolean;
   line: PlacedText | null;
   wrap: WrapProposal | null;
+  /**
+   * How far this name may move sideways, as a range of centres: inside its own half of each gap, on
+   * screen, and never off its bar. The painter uses it to step a name clear of a link.
+   */
+  slide?: { min: number; max: number };
 }
 
 /** One activity with both dates, on the reserved-row path: the dates it draws, in draw order. */
@@ -172,6 +177,11 @@ export interface RowTextInput {
    * width table does not hold, and the search fails on any plan whose names would wrap.
    */
   oneLineOnly?: boolean;
+  /**
+   * Let a first-in-row name count the empty lane to its left, and keep a name inside the window. The
+   * painter sets it. Routing and Arrange do not, so a name's extra room never moves a link or a bar.
+   */
+  edgeRoom?: boolean;
 }
 
 /** The font px of `LABEL_FONT` and `MILESTONE_LABEL_FONT`: the ink box's height. */
@@ -231,6 +241,7 @@ export function layoutRowText({
   measure,
   labelOf,
   oneLineOnly = false,
+  edgeRoom = false,
 }: RowTextInput): RowTextLayout {
   // Layer 3.6: activity labels (`{code} {name} · {n}d`), so the diagram reads without selecting
   // (ADR-0026 D1). Gated by the toggle and, off the reserved-row path, a legibility zoom (LABEL_MIN_PX_PER_DAY). Placed inside
@@ -319,16 +330,22 @@ export function layoutRowText({
           // holds for overlapping rects too; a budget with no room left prints nothing.
           const halfGap = (raw: number): number =>
             raw === Infinity ? size.width : (raw - LABEL_GAP_PX) / 2;
-          const rightRoom = halfGap(nextLeftX - (rect.x + rect.w));
-          // **The left bound exists only where a previous name does.** With no neighbour behind
-          // it, a first-in-row name keeps today's free centring — it overhangs into empty lane,
-          // which is where the reference puts it and is nobody's room to lose. The room it may
-          // claim for WIDTH is still zero there, so this fix never makes a label longer than the
-          // rule it replaces; it only stops one reaching into another.
+          // The last in a row has what is left of the window, not a window's width past it: a name that
+          // needs more wraps or is cut, rather than running off the edge.
+          const lastOnScreen = nextLeftX === Infinity && rect.x + rect.w <= size.width;
+          const rightRoom =
+            edgeRoom && lastOnScreen
+              ? Math.max(0, size.width - (rect.x + rect.w) - LABEL_GAP_PX)
+              : halfGap(nextLeftX - (rect.x + rect.w));
+          // **With no neighbour behind it, a name has the empty lane to its left**, as far as the edge
+          // of the screen (`edgeRoom`). It used to be allowed to overhang there but not to count it as
+          // width, so the first milestone in a row was printed as "N…" beside the space for "NTP".
           const hasPrev = i > 0;
           const leftRoom = hasPrev
             ? halfGap(rect.x - (row[i - 1]!.rect.x + row[i - 1]!.rect.w))
-            : 0;
+            : edgeRoom
+              ? Math.max(0, rect.x - LABEL_GAP_PX)
+              : 0;
           const budget = rect.w + leftRoom + rightRoom;
           if (budget <= 0) continue;
           // A milestone's name is bold (spec §4.2 G7), measured under its own memo key so the bold
@@ -361,7 +378,8 @@ export function layoutRowText({
           // (`docs/TECH_DEBT.md` #380): a bar longer than the viewport had its name at its middle,
           // so panning along it showed a line with no name for most of its length.
           const centreFor = (textW: number): number => {
-            const minCx = hasPrev ? rect.x - leftRoom + textW / 2 : -Infinity;
+            const minCx =
+              hasPrev || (edgeRoom && rect.x >= 0) ? rect.x - leftRoom + textW / 2 : -Infinity;
             const maxCx = rect.x + rect.w + rightRoom - textW / 2;
             const visibleLeft = Math.max(rect.x, 0);
             const visibleRight = Math.min(rect.x + rect.w, size.width);
@@ -374,11 +392,21 @@ export function layoutRowText({
                 : rect.x + rect.w / 2;
             return minCx <= maxCx ? Math.min(Math.max(centreX, minCx), maxCx) : centreX;
           };
-          const cx = centreFor(upper === null ? fit(text) : Math.max(fit(text), fit(upper)));
+          const nameW = upper === null ? fit(text) : Math.max(fit(text), fit(upper));
+          const cx = centreFor(nameW);
+          const slide = {
+            min: Math.min(cx, Math.max(rect.x - leftRoom, rect.x - nameW / 2, 0) + nameW / 2),
+            max: Math.max(
+              cx,
+              Math.min(rect.x + rect.w + rightRoom, rect.x + rect.w + nameW / 2, size.width) -
+                nameW / 2,
+            ),
+          };
           if (upper === null) {
             steps.push({
               activityId: activity.id,
               bold,
+              slide,
               line: placed(
                 activity.id,
                 activity.laneIndex,
@@ -415,6 +443,7 @@ export function layoutRowText({
           steps.push({
             activityId: activity.id,
             bold,
+            slide,
             line: null,
             wrap: {
               upper: placed(

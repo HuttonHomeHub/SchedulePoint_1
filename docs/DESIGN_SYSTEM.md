@@ -1522,6 +1522,9 @@ Each diagram row is **60 px** and carries three things, each with one job:
   (WCAG 2.5.3). A name that would truncate wraps onto two lines sharing the pad above the bar
   (`WRAP_LINE_H`, so the pair stays in its row), but only where the upper line meets no routed link;
   otherwise it truncates. A milestone's name is bold.
+  The first name in a row may use the empty lane to its left, the last stays inside the window, and a name
+  steps sideways, within its own room, off a link that would run through it. None of that moves a link or a
+  bar: routing and Arrange read the name without it (`edgeRoom`, `row-text-layout.ts`).
 - **Under the bar's ends: its dates** (`View ▾ ▸ Dates`, **on by default**, withheld below 4 px a day):
   the start under the start node and the finish under the finish node, each clear of its node's disc.
   A milestone has one date, centred under the triangle.

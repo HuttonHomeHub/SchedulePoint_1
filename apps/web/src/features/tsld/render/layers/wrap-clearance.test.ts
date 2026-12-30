@@ -58,4 +58,30 @@ describe('the wrap clearance index (FC-G7)', () => {
     expect(wrap.clear(1, 500, 80, LANE + 30, 12.5)).toBe(false);
     expect(wrap.clear(1, 500, 80, LANE + 4, 12.5)).toBe(true);
   });
+
+  describe('stepping a name aside for a link', () => {
+    const down = (x: number): Point[] => [
+      { x, y: 0 },
+      { x, y: 200 },
+    ];
+    const at = (lines: Point[][], range = { min: 0, max: 1000 }): number =>
+      createWrapClearance(() => lines, laneOfY, 4).nudge(1, 500, 80, LANE + 10, 12.5, range);
+
+    it('leaves a name no link crosses where it is', () => {
+      expect(at([down(600)])).toBe(500);
+    });
+
+    it('takes the nearest side, 3 px clear', () => {
+      expect(at([down(510)])).toBe(467);
+      expect(at([down(490)])).toBe(533);
+    });
+
+    it('goes past a second link rather than onto it', () => {
+      expect(at([down(510), down(430)])).toBe(553);
+    });
+
+    it('stays put when its room has no clear place', () => {
+      expect(at([down(510)], { min: 480, max: 520 })).toBe(500);
+    });
+  });
 });

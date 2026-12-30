@@ -76,6 +76,7 @@ function paint(
   pxPerDay: number,
   toggles: Partial<TsldScene['view']> = {},
   edges: RenderEdge[] = [],
+  originX = VIEW12.originX,
 ): string[] {
   const { ctx, log } = recordingCtx();
   const scene: TsldScene = {
@@ -85,7 +86,7 @@ function paint(
     view: { ...DEFAULT_VIEW_TOGGLES, labels: true, ...toggles },
     isWorkingDay: () => true,
   };
-  const view: Viewport = { pxPerDay, originX: 40, originY: 40 };
+  const view: Viewport = { pxPerDay, originX, originY: 40 };
   paintScene(ctx, scene, view, SIZE, PALETTE);
   return log;
 }
@@ -154,17 +155,20 @@ describe('the wrap (M4-T2, spec §4.2 G7)', () => {
   const link: RenderEdge[] = [
     { id: 'e', predecessorId: 'p', successorId: 's', type: 'FS', isDriving: true },
   ];
+  // The window's edge beside the first milestone, so the lane to its left lends it no room (`edgeRoom`)
+  // and the name is still too long for what is left.
+  const EDGE = -61;
   const names = (log: string[]): string[] => texts(log).filter((t) => /^[A-J]/.test(t));
 
   it('breaks a name that would truncate onto two lines at a word, where nothing is routed', () => {
-    expect(names(paint(plan(6), 12))).toEqual(['ABCDE', 'FGHI…']);
+    expect(names(paint(plan(6), 12, {}, [], EDGE))).toEqual(['ABCDE', 'FGHI…']);
   });
 
   it('routes round the one-line name where it can, which leaves the first line room (#393)', () => {
     // Before links-and-labels M2 the router could not see the name, and P finishing on day 7 dropped
     // its link straight through it, so this case kept one truncated line. The text-aware router
     // takes the lane-0 horizontal and comes down at S instead: same length, clear of the name.
-    expect(names(paint(plan(7), 12, {}, link))).toEqual(['ABCDE', 'FGHI…']);
+    expect(names(paint(plan(7), 12, {}, link, EDGE))).toEqual(['ABCDE', 'FGHI…']);
   });
 
   it('keeps one truncated line where a routed link passes where the first line would go', () => {
@@ -175,11 +179,15 @@ describe('the wrap (M4-T2, spec §4.2 G7)', () => {
       ...plan(7),
       act({ id: 'q', laneIndex: 0, drawnStart: d(9), drawnFinish: d(30), label: 'Q' }),
     ];
-    expect(names(paint(blocked, 12, {}, link))).toEqual(['ABCD…']);
+    expect(names(paint(blocked, 12, {}, link, EDGE))).toEqual(['ABCD…']);
   });
 
   it('wraps beside a link that passes clear of the first line', () => {
-    expect(names(paint(plan(8), 12, {}, link))).toEqual(['ABCDE', 'FGHI…']);
+    expect(names(paint(plan(8), 12, {}, link, EDGE))).toEqual(['ABCDE', 'FGHI…']);
+  });
+
+  it('gives the first name in a row the empty lane to its left', () => {
+    expect(names(paint(plan(6), 12))).toEqual(['ABCDE FGHIJKLMNOP']);
   });
 
   it('fits a wrapped pair inside its own lane (spec §4.13 A4)', () => {
@@ -194,7 +202,7 @@ describe('the wrap (M4-T2, spec §4.2 G7)', () => {
   });
 
   it('puts the first line one wrapped line above the second', () => {
-    const log = paint(plan(6), 12);
+    const log = paint(plan(6), 12, {}, [], EDGE);
     const ys = log
       .filter((l) => l.startsWith('fillText(["ABCDE"') || l.startsWith('fillText(["FGHI'))
       .map((l) => (JSON.parse(l.slice('fillText('.length, -1)) as [string, number, number])[2]);
