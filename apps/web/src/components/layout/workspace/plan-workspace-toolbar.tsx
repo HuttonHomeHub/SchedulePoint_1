@@ -896,7 +896,8 @@ export function ToolbarPlanWorkspace({
 
   // Activities panel: collapsed by default on this surface (drag up / Expand to reveal). Collapse
   // is session-local here; the resizer still persists the height via the shared prefs.
-  const panel = useActivityPanelPrefs();
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const panel = useActivityPanelPrefs(bodyHeight);
   const [collapsed, setCollapsed] = useState(true);
   const [interacted, setInteracted] = useState(false);
   const collapse = useCallback(() => {
@@ -910,7 +911,6 @@ export function ToolbarPlanWorkspace({
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const canvasRowRef = useRef<HTMLDivElement>(null);
-  const [bodyHeight, setBodyHeight] = useState(0);
   const [bodyWidth, setBodyWidth] = useState(0);
   // `null` until the first observation: an unmeasured row is not a zero-high one, so nothing is made
   // `inert` for a height nobody has read (jsdom has no `ResizeObserver` and stays `null`).

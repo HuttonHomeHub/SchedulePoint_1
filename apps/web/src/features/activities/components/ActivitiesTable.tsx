@@ -808,6 +808,8 @@ export function ActivitiesTable({
       },
       {
         header: 'Name',
+        // Without a floor the one-line columns take the width and names stack three deep.
+        cellClassName: 'min-w-52',
         cell: (activity) => {
           // A mandatory pin that broke logic (engine-owned, ADR-0035 §7): surface it as a "Conflict"
           // pill beside the name — always visible (the Constraint column hides below `lg`), so a
@@ -882,7 +884,11 @@ export function ActivitiesTable({
           );
         },
       },
-      { header: 'Type', cell: (activity) => ACTIVITY_TYPE_LABELS[activity.type] },
+      {
+        header: 'Type',
+        cellClassName: 'whitespace-nowrap',
+        cell: (activity) => ACTIVITY_TYPE_LABELS[activity.type],
+      },
       {
         header: 'Duration',
         cellClassName: 'whitespace-nowrap tabular-nums',
@@ -900,7 +906,7 @@ export function ActivitiesTable({
       },
       {
         header: 'Progress',
-        cellClassName: 'tabular-nums',
+        cellClassName: 'whitespace-nowrap tabular-nums',
         cell: (activity) => (
           <span className="text-muted-foreground">{formatProgress(activity)}</span>
         ),
