@@ -6,6 +6,7 @@ import { useCreatePlan, useUpdatePlan } from '../api/use-plans';
 import {
   PLAN_STATUSES,
   PLAN_STATUS_LABELS,
+  defaultPlanStart,
   planFormSchema,
   type PlanFormValues,
 } from '../schemas/plan-schemas';
@@ -91,7 +92,7 @@ function PlanForm({
       name: plan?.name ?? '',
       description: plan?.description ?? '',
       status: plan?.status ?? 'DRAFT',
-      plannedStart: plan?.plannedStart ?? '',
+      plannedStart: plan ? (plan.plannedStart ?? '') : defaultPlanStart(),
     },
   });
 
