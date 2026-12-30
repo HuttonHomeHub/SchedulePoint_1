@@ -50,7 +50,7 @@ test('the landing shows what changed, who changed it, and what is waiting', asyn
   await expect(page.getByText('This organisation is empty')).toBeVisible();
   // An Org Admin may act, so the action is offered. The role-gated absence is a unit assertion —
   // this journey proves the writer half against the real role the API handed back.
-  await expect(page.getByRole('link', { name: 'Add your first client' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add your first client' })).toBeVisible();
   // The section headings are NOT rendered in this state: an empty organisation is one fact, not
   // three empty frames.
   await expect(page.getByRole('region', { name: 'Recently changed' })).toHaveCount(0);

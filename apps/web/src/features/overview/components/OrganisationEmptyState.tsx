@@ -1,8 +1,10 @@
-import { Link } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Building2, CalendarRange } from 'lucide-react';
+import { useState } from 'react';
 
-import { buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/page';
+import { ClientFormDialog } from '@/features/clients';
 
 /**
  * What the overview says when the organisation has nothing in it yet.
@@ -31,28 +33,44 @@ export function OrganisationEmptyState({
   isNewOrganisation: boolean;
   canAddClients: boolean;
 }): React.ReactElement {
+  const [addingClient, setAddingClient] = useState(false);
+  const navigate = useNavigate();
+
   if (isNewOrganisation) {
     return (
-      <EmptyState
-        icon={<Building2 aria-hidden="true" className="size-6" />}
-        title="This organisation is empty"
-        description={
-          canAddClients
-            ? 'Start with a client, then a project, then a plan.'
-            : 'Ask a Planner or Org Admin to add the first client.'
-        }
-        action={
-          canAddClients ? (
-            <Link
-              to="/orgs/$orgSlug/clients"
-              params={{ orgSlug }}
-              className={buttonVariants({ size: 'sm' })}
-            >
-              Add your first client
-            </Link>
-          ) : undefined
-        }
-      />
+      <>
+        <EmptyState
+          icon={<Building2 aria-hidden="true" className="size-6" />}
+          title="This organisation is empty"
+          description={
+            canAddClients
+              ? 'Start with a client, then a project, then a plan.'
+              : 'Ask a Planner or Org Admin to add the first client.'
+          }
+          action={
+            canAddClients ? (
+              // Opens New client here rather than linking to the Clients list, where the reader had to
+              // find and press a second button for the thing this one had already named.
+              <Button size="sm" onClick={() => setAddingClient(true)}>
+                Add your first client
+              </Button>
+            ) : undefined
+          }
+        />
+        {/* A sibling, not inside the action: the empty state centres its text and a dialog inherits
+          it. The new client's own page offers New project, which is the next step. */}
+        <ClientFormDialog
+          orgSlug={orgSlug}
+          open={addingClient}
+          onClose={() => setAddingClient(false)}
+          onCreated={(client) =>
+            void navigate({
+              to: '/orgs/$orgSlug/clients/$clientId',
+              params: { orgSlug, clientId: client.id },
+            })
+          }
+        />
+      </>
     );
   }
 
