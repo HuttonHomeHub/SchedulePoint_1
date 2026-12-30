@@ -666,6 +666,7 @@ export function useTsldToolbarContext({
       // Comments toggle pressed state (entry-route win 1) — the docked notes panel's open flag.
       notesOpen: model.notesOpen,
       canEditSchedule,
+      viewOnly: model.viewOnly,
       // The pen's own view (ADR-0028), so the `pen` registry item can lead the DO row it unlocks.
       // Spread rather than assigned, so the field is ABSENT (not `undefined`) when no pen is passed
       // — `exactOptionalPropertyTypes` requires that, and it keeps every existing caller that builds
@@ -1049,6 +1050,7 @@ export function useTsldToolbarContext({
     setShowHelp,
     canRecalc,
     canEditSchedule,
+    model.viewOnly,
     penLock,
     // External-Guest share links (ADR-0051 F-M4) — re-identify when the share permission flips.
     model.canShare,

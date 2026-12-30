@@ -1959,6 +1959,8 @@ export function TsldPanel({
    * `model/dock-strip.ts`, exported so the DECISION can be asserted rather than the DOM
    * (`docs/TECH_DEBT.md` #202(b)); this is the one call site.
    */
+  /** Neither a Planner nor a Contributor (see `omitForReaders`). */
+  const viewOnly = !editingEnabled && !canReportProgress && !canWriteNotes;
   const dockStrip = resolveDockStrip({
     hasConflict: conflict !== null,
     modeStatement,
@@ -3765,13 +3767,14 @@ export function TsldPanel({
               and the last thing they saw. Still ranked with those strips (`resolveDockStrip`), so an
               armed tool or a conflict replaces it and there is one instruction at a time.
 
-              Shaded with a reason rather than hidden without the pen (ADR-0062 M6's finding, twice): a
-              Viewer who cannot see the affordance cannot tell whether the plan is empty or they lack
-              the right. The box takes no pointer events, so the canvas around it still pans.
+              Shaded with a reason without the pen, and left out for a Viewer. The box takes no pointer events, so the canvas around it still pans.
             */}
             {dockStrip === 'empty' ? (
               <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
-                <div data-testid="canvas-empty-state" className="bg-background pointer-events-auto rounded-lg">
+                <div
+                  data-testid="canvas-empty-state"
+                  className="bg-background pointer-events-auto rounded-lg"
+                >
                   <EmptyState
                     className="py-8"
                     title={<>This plan has no activities yet. </>}
@@ -3787,33 +3790,36 @@ export function TsldPanel({
                       )
                     }
                     action={
-            <Button
-              type="button"
-              aria-disabled={!editingEnabled}
-              {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
-              onClick={(event) => {
-                if (!editingEnabled) {
-                  event.preventDefault();
-                  return;
-                }
-                // Arming REPLACES this notice with the mode band's instruction (above), which
-                // unmounts the button being pressed — and the band deliberately carries no focusable
-                // element for the `adding` statement. Without a destination, focus reverts to
-                // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
-                // one screen this notice exists to make self-explanatory. So the transition carries
-                // focus to the diagram's parallel listbox, which is both where drawing is operated
-                // from next and the existing pattern for a programmatic move here (the
-                // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
-                // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
-                // shortcut is not this planner asking to be moved, and a focus move with no gesture
-                // behind it is its own defect. The disarm direction needs nothing — focus is on the
-                // listbox by then, so restoring the notice strands no one.
-                listboxRef.current?.focus();
-                setMode('add-activity');
-              }}
-            >
-              Draw the first activity
-            </Button>
+                      // A Viewer is told who can add activities, not shown a button that will never work.
+                      viewOnly ? undefined : (
+                        <Button
+                          type="button"
+                          aria-disabled={!editingEnabled}
+                          {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
+                          onClick={(event) => {
+                            if (!editingEnabled) {
+                              event.preventDefault();
+                              return;
+                            }
+                            // Arming REPLACES this notice with the mode band's instruction (above), which
+                            // unmounts the button being pressed — and the band deliberately carries no focusable
+                            // element for the `adding` statement. Without a destination, focus reverts to
+                            // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
+                            // one screen this notice exists to make self-explanatory. So the transition carries
+                            // focus to the diagram's parallel listbox, which is both where drawing is operated
+                            // from next and the existing pattern for a programmatic move here (the
+                            // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
+                            // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
+                            // shortcut is not this planner asking to be moved, and a focus move with no gesture
+                            // behind it is its own defect. The disarm direction needs nothing — focus is on the
+                            // listbox by then, so restoring the notice strands no one.
+                            listboxRef.current?.focus();
+                            setMode('add-activity');
+                          }}
+                        >
+                          Draw the first activity
+                        </Button>
+                      )
                     }
                   />
                 </div>

@@ -366,6 +366,8 @@ export interface TsldToolbarContext {
    * mutating items. (**Follow logic** cited this until ADR-0094 M4-T1 moved it to the
    * selection bar; {@link lateOverlayActive} below is now read only by that surface's shared gate.) */
   canEditSchedule: boolean;
+  /** The reader's role is Viewer: editing commands are left out rather than shaded. */
+  viewOnly?: boolean;
   /**
    * The resolved pen (console epic M5) — **one `usePenLockView` call**, made by the plan workspace
    * and handed to both surfaces that show it: the deck's `Start editing` / `Stop editing` control

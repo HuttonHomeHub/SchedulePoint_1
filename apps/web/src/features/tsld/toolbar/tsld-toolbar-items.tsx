@@ -108,7 +108,11 @@ import type {
   ToolbarLabelVisibility,
   ToolbarRow,
 } from '@/components/ui/toolbar/toolbar-registry';
-import { defineToolbar, type ToolbarItem } from '@/components/ui/toolbar/toolbar-registry';
+import {
+  defineToolbar,
+  omitForReaders,
+  type ToolbarItem,
+} from '@/components/ui/toolbar/toolbar-registry';
 import {
   toolbarControlVariants,
   toolbarIconClass,
@@ -3568,10 +3572,13 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
   // menus read, after the triggers they sort behind are registered. Each is visible only while the
   // viewport has reached its stage, so below the first stage the registry resolves exactly as it did
   // before the ladder and every command is in its menu.
-  return defineToolbar<TsldToolbarContext>([
-    ...registered,
-    ...derivePromotedItems(ALL_PROMOTION_ENTRIES, registered, reachedStage),
-  ]);
+  return defineToolbar<TsldToolbarContext>(
+    omitForReaders(
+      [...registered, ...derivePromotedItems(ALL_PROMOTION_ENTRIES, registered, reachedStage)],
+      (ctx) => ctx.viewOnly === true,
+      ['pen', 'share'],
+    ),
+  );
 }
 
 /**

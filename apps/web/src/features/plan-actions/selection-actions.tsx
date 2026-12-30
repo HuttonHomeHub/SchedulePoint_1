@@ -30,6 +30,7 @@ import { ArrowKeysStayInPanel } from '@/components/ui/toolbar/ArrowKeysStayInPan
 import { Toolbar } from '@/components/ui/toolbar/Toolbar';
 import {
   defineToolbar,
+  omitForReaders,
   type ToolbarGroupId,
   type ToolbarItem,
   type ToolbarItemRenderApi,
@@ -883,526 +884,533 @@ export const SELECTION_BAR_GROUP_ORDER: readonly ToolbarGroupId[] = ['object', '
  *   lock feature itself going away mid-session, and any sentence about that would be a guess.
  */
 export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
-  defineToolbar<SelectionBarContext>([
-    // ── The conflict remedy (ADR-0094 M4) ───────────────────────────────────────────────────
-    //
-    // **Deliberately NOT gated on the Next-conflict navigation**, which is a way of FINDING a flagged
-    // activity; the flag on the activity is the
-    // engine's and is real whether or not that navigation exists. A planner who reaches a conflicted
-    // bar by clicking it, or by the Has-conflict filter, should be offered the remedy — gating it
-    // would make the fix reachable only through one route to the problem. Said here because the
-    // component gate asked whether it was an oversight, and every other flag interaction in these
-    // registries is annotated.
-    //
-    // FIRST, and conditional: it is present only when the selected activity is actually flagged, and
-    // when it is, it is the reason a planner is looking at this bar at all. Everything after it is
-    // what you can do to any activity; this is what is wrong with THIS one.
-    //
-    // **`order: -1` only ever ranked it within its group**, and until ADR-0187 the `find` group sorted
-    // ahead of `object`, so on the Diagram it was the FOURTH control, behind Zoom to selection, Isolate
-    // and Float paths, one or two lines under the sentence it answers (measured in
-    // `docs/specs/selection-bar-fit/m0-measurement.md`: line 2 of the bar in every cell but one).
-    // `SELECTION_BAR_GROUP_ORDER` below puts `object` first, which is what makes this comment true.
-    //
-    // One item, not one per conflict type. The `label` a `ToolbarItem` carries is a plain string, so
-    // three types would otherwise mean three registrations differing only in copy — and the registry
-    // has a precedent both ways (`duplicate`/`duplicate-band` are two items on inverse predicates).
-    // Here the types are mutually exclusive by construction (`leadingConflictKey` returns one), so
-    // one item reading its label from the remedy map keeps the map the single source rather than
-    // spreading it across three registry entries that could each drift.
-    {
-      id: 'conflict-remedy',
-      group: 'object',
-      labelVisibility: 'always',
-      order: -1,
-      // A placeholder: the live label comes from the remedy map via `render`. `defineToolbar`
-      // rejects an empty label, and the overflow menu reads `item.label` directly.
-      label: 'Fix this conflict',
-      icon: <TriangleAlert className="size-4" />,
-      // Visible only for a conflict whose remedy is a ROUTE. A `barAction` remedy is already on the
-      // bar as its own item, so registering a second control for it would duplicate it — and an
-      // item that renders `null` while claiming a roving stop is worse than one that is absent.
-      isVisible: (ctx) =>
-        ctx.conflictKey !== null && CONFLICT_REMEDIES[ctx.conflictKey].kind === 'openEditorAt',
-      lostReason: 'This appears only while the selected activity has a conflict to resolve.',
-      render: (ctx, api) => <ConflictRemedyControl ctx={ctx} api={api} />,
-    },
-    {
-      id: 'open-logic',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 0,
-      label: 'Logic',
-      icon: <Waypoints className="size-4" />,
-      onActivate: (ctx) => ctx.onOpenLogic(),
-    },
-    /**
-     * **Notes — moved here from the command surface** (`docs/specs/object-bar-defects/` M2).
-     *
-     * It lived on the command deck as `Add note`, and the Gantt hid it there on the stated ground
-     * that "the object bar is docked in the Gantt with a correctly-labelled route". **There was no
-     * such route**: this bar had no notes item, `Logic` opens the Logic tab, and the Gantt row menu
-     * mirrors this roster — so a planner working in the Gantt could not reach an activity's notes
-     * at all. The reasoning described a replacement that did not exist.
-     *
-     * It belongs here rather than in both places. `add-note`'s `isEnabled` consulted the selection,
-     * which is ADR-0093's discriminator verbatim: an action whose subject is the selected object
-     * belongs on the object's surface. That ADR deleted `Report progress` from the command surface
-     * for exactly this, so adding a second copy here would have re-created the defect it removed —
-     * and `selection-duplication.structural.test.ts` could not have caught it, because it compares
-     * ids and labels and `add-note`/"Add note" collides with neither `notes` nor "Notes".
-     *
-     * **Not pen-gated** (ADR-0046 — notes are a Contributor action, like progress), so it takes the
-     * role gate alone. The reason puts the permanent condition BEFORE the transient one, which is
-     * the wording `add-note` arrived at: a reader without the right is told that, not misleadingly
-     * told to select something first.
-     *
-     * Sits next to `Logic` because that is where a planner last reached it — `Add note` opened the
-     * Logic panel and scrolled to a Notes section until ADR-0062 gave notes a tab.
-     */
-    {
-      id: 'notes',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 0.5,
-      label: 'Notes',
-      description: 'Add or read notes on this activity.',
-      srDescription: () => 'Add or read notes on this activity.',
-      icon: <StickyNote className="size-4" />,
-      isEnabled: (ctx: SelectionActionContext) => ctx.canWriteNotes,
-      disabledReason: (ctx: SelectionActionContext) =>
-        ctx.canWriteNotes ? undefined : NOTES_REASON,
-      onActivate: (ctx: SelectionActionContext) => ctx.onNotes(),
-    } satisfies ToolbarItem<SelectionActionContext>,
-    {
-      id: 'progress',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 1,
-      /**
-       * **`Progress`, not `Report progress`, and renamed on BOTH surfaces in one commit.**
-       *
-       * The UX review declined this shortening on a specific ground rather than a stylistic
-       * one: `:423-425` requires this bar's labels to match the activities table's, "so the
-       * same operation reads the same on the canvas and in the table", and renaming here
-       * alone would have split that vocabulary across three surfaces and left the fourth.
-       * `ActivitiesTable.tsx` moved with it, which answers the objection instead of
-       * overriding it.
-       *
-       * It is here because it is worth a LINE: measured, the row was 32 px from fitting on
-       * one line at 1920 and this is 46 (`docs/specs/foot-row/m0-measurement.md`). A bare
-       * noun beside `Logic` / `Resources` / `Steps` also reads consistently — those are the
-       * same editor's tabs — and the verb survives below for anyone whose only channel is the
-       * accessible name.
-       *
-       * **It survives on `srDescription`, and `description` alone would NOT have carried it.**
-       * This first shipped with `description` only, whose docblock says in as many words that
-       * it is "appended to the native hover `title`" (`toolbar-registry.ts:298-303`) — so the
-       * verb reached a sighted mouse user hovering, and nobody else: not a screen-reader user,
-       * not a sighted keyboard user, which is precisely the audience the sentence above
-       * claimed to be covering. `srDescription` is the `aria-describedby` channel
-       * (`toolbar-registry.ts:342-362`). Both are set, because the two audiences are
-       * different and neither is served by the other's mechanism. The gate this fell through
-       * is the one `ToolbarSplitButton.tsx:47-52` records having caught four times.
-       */
-      label: 'Progress',
-      description: 'Report progress on this activity.',
-      srDescription: () => 'Report progress on this activity.',
-      icon: <ClipboardCheck className="size-4" />,
-      // Role-gated, NOT pen-gated — progress is a Contributor action (the notes/progress
-      // precedent), mirroring the toolbar's Update-progress command's `canProgress` gate.
-      isEnabled: (ctx: SelectionActionContext) => ctx.canReportProgress,
-      disabledReason: (ctx: SelectionActionContext) =>
-        ctx.canReportProgress ? undefined : PROGRESS_REASON,
-      onActivate: (ctx: SelectionActionContext) => ctx.onProgress(),
-    } satisfies ToolbarItem<SelectionActionContext>,
-    {
-      id: 'resources',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 2,
-      label: 'Resources',
-      icon: <Users className="size-4" />,
-      onActivate: (ctx: SelectionActionContext) => ctx.onResources(),
-    } satisfies ToolbarItem<SelectionActionContext>,
-    /*
-     * **`Steps` was here and is gone** (`docs/specs/object-bar-defects/` M1).
-     *
-     * It opened the SAME dialog on the SAME tab as `Progress`: `openActivityEditor` maps
-     * `progress → { tab: 'progress' }` and `steps → { tab: 'progress', focusSteps: true }`, and
-     * `focusSteps` feeds one prop — `autoFocusHeading` on the steps panel. Two controls differing
-     * only in scroll position, with the same subject, permission and effect, which is ADR-0093's
-     * discriminator failing inside one surface rather than between two.
-     *
-     * It was also the only item on this bar that HID rather than shaded without the pen, while
-     * `Edit`, `Duplicate` and `Delete` beside it shade with a reason (ADR-0082). Shading it would
-     * have fixed what a planner sees and kept what caused it.
-     *
-     * `focusSteps` and the `'steps'` purpose deliberately REMAIN: they are how the Progress tab
-     * knows to land focus on the steps panel, and deleting a mapping to remove a button is a wider
-     * change than the defect needs.
-     */
-    {
-      id: 'edit',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 4,
-      label: 'Edit',
-      icon: <SquarePen className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      onActivate: (ctx) => ctx.onEdit(),
-    },
-    // Duplicate — after Edit, and present for EVERY selection including a summary.
-    //
-    // It read `isVisible: (ctx) => !ctx.isSummary` until the M5 enablement pass, with a comment
-    // saying "copying a band with its subtree is M2" — M2 whose model, tests and measurement had
-    // all shipped, and whose only missing piece was this line. Three independent reviews found the
-    // capability unreachable and its unit tests validating dead code. A summary now gets the action
-    // under its own name, which is what US-1's acceptance criterion always said.
-    //
-    // TWO items on inverse `isSummary` predicates, which is this bar's established shape (Dissolve
-    // and Delete already do exactly that) rather than one item that branches. `ToolbarItem.label` is
-    // a plain string — only `icon` takes a context function, and deliberately so — so a single item
-    // could not rename itself without widening a shared primitive for one caller.
-    {
-      id: 'duplicate',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 4.5,
-      label: 'Duplicate',
-      icon: <Copy className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      isVisible: (ctx: SelectionActionContext) => !ctx.isSummary,
-      lostReason: 'This action does not apply to a WBS summary.',
-      onActivate: (ctx: SelectionActionContext) => {
-        ctx.onDuplicate();
-      },
-    } satisfies ToolbarItem<SelectionActionContext>,
-    {
-      id: 'duplicate-band',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 4.5,
-      label: 'Duplicate band',
-      description: 'Copies the summary and every activity in it',
-      icon: <Copy className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      isVisible: (ctx: SelectionActionContext) => ctx.isSummary,
-      lostReason: 'This action applies only to a WBS summary.',
-      onActivate: (ctx: SelectionActionContext) => {
-        ctx.onDuplicateBand();
-      },
-    } satisfies ToolbarItem<SelectionActionContext>,
-    /**
-     * **Make milestone… — icon-only, and only for a zero-duration task** (ADR-0162 decision 4).
-     *
-     * `labelVisibility: 'never'`, against this bar's every-item-carries-its-name rule, on a measurement:
-     * M0-T5 found no labelled candidate that keeps the foot row on one line at 1646 (the shortest,
-     * `Milestone…`, needs 116 px against 70 px of room), and a wrap costs the diagram 36 px on the
-     * product owner's own screen, which ADR-0115 exists to prevent. The name still reaches everyone:
-     * `ToolbarButton` pins it to `aria-label` and shows it in an ADR-0117 `name-echo` tooltip on
-     * hover, focus and long-press. The two menus render the same {@link MAKE_MILESTONE_LABEL} as
-     * text. Recorded in `docs/specs/zero-duration-task/agreement-round.md`.
-     *
-     * Pen-gated, and its reason comes from the derivation, whose pen or role branch reads the
-     * editor's own `general` gate — so the sentence on this control and on the table's row action
-     * is one string.
-     */
-    {
-      id: 'make-milestone',
-      group: 'object',
-      labelVisibility: 'never',
-      order: 4.7,
-      label: MAKE_MILESTONE_LABEL,
-      icon: <Diamond className="size-4" />,
-      penGated: true,
-      isVisible: (ctx) => ctx.makeMilestone.applies,
-      isEnabled: (ctx) => ctx.makeMilestone.applies && ctx.makeMilestone.enabled,
-      disabledReason: (ctx) =>
-        ctx.makeMilestone.applies && !ctx.makeMilestone.enabled
-          ? ctx.makeMilestone.reason
-          : undefined,
-      // True before and after: it leaves when a peer gives the task a duration, converts it, or
-      // changes its type — every one of which makes it no longer a task with no duration.
-      lostReason: 'This action applies only to a task with no duration.',
-      onActivate: (ctx) => ctx.onMakeMilestone(),
-    },
-    // Dissolve — only for a summary selection. Registered
-    // BEFORE Delete for the same reason the table's row menu orders them that way: the two are
-    // neighbours in intent ("get rid of this grouping") and opposites in effect, so the
-    // non-destructive one must be visible at the moment the destructive one is being chosen.
-    {
-      id: 'dissolve',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 5,
-      label: 'Dissolve',
-      icon: <Ungroup className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      // Registered for every selection but only VISIBLE on a summary: `isSummary` is a
-      // context fact, so a non-summary selection cannot reach an action that would 422.
-      isVisible: (ctx: SelectionActionContext) => ctx.isSummary,
-      lostReason: 'This action applies only to a WBS summary.',
-      onActivate: (ctx: SelectionActionContext) => ctx.onDissolve(),
-    } satisfies ToolbarItem<SelectionActionContext>,
-    // ── Move to swimlane… (swimlanes M2-T10, ui-architecture C10) ───────────────────────────
-    //
-    // A popover with the `SelectField` and a Move button, not a submenu: `Menu` has none and no
-    // typeahead, and a plan may hold a hundred swimlanes. Registered for every selection and VISIBLE
-    // only where the host offers swimlanes — omitted while the plan has none (the source is `NONE`),
-    // and shaded with the lens's way out while they are not drawn. Pen-gated as a set with Edit and Delete, so a reader without
-    // the pen is told once, here, and the panel is never opened onto a control that cannot act.
-    {
-      id: 'move-to-swimlane',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 5.7,
-      label: MOVE_TO_SWIMLANE_LABEL,
-      icon: <Layers className="size-4" />,
-      penGated: true,
-      // Shaded, never hidden, while swimlanes are off (ADR-0082, ADR-0204): the reason names the way
-      // out, which is the lens, and comes before the pen's because it is the one a reader can act on
-      // from here. Omitted only where the plan has no swimlanes to move to.
-      isEnabled: (ctx) => ctx.moveToSwimlane?.assignment.shown !== false,
-      disabledReason: (ctx) =>
-        ctx.moveToSwimlane?.assignment.shown === false
-          ? SWIMLANES_OFF_MOVE_REASON
-          : penRefusal(ctx),
-      isVisible: (ctx: SelectionActionContext) => ctx.moveToSwimlane != null,
-      lostReason: 'Not available here: the plan has no swimlanes to move to.',
-      render: (ctx, api) => <MoveToSwimlaneItem ctx={ctx} api={api} />,
-    },
-    // ── Set code… (P6 activity codes, M3-T4) ─────────────────────────────────────────────────
-    //
-    // The same popover-on-the-bar shape as Move to swimlane…, so the two read as siblings. Omitted
-    // while the plan has no code type (nothing to set), shaded with the pen's sentence otherwise.
-    {
-      id: 'set-code',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 5.75,
-      label: SET_CODE_LABEL,
-      icon: <Tag className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      isVisible: (ctx: SelectionActionContext) => ctx.setCode != null,
-      lostReason: 'Not available here: the plan has no code types yet.',
-      render: (ctx, api) => <SetCodeItem ctx={ctx} api={api} />,
-    },
-    {
-      id: 'delete',
-      group: 'object',
-      labelVisibility: 'always',
-      order: 6,
-      label: 'Delete',
-      icon: <Trash2 className="size-4" />,
-      penGated: true,
-      disabledReason: (ctx) => penRefusal(ctx),
-      onActivate: (ctx) => ctx.onDelete(),
-    },
-    // ── Follow logic (named Clear visual start until 2026-11-11) — MOVED here from the command surface (ADR-0094 M4-T1) ──────────
-    //
-    // Its `isEnabled` consulted `ctx.selectedActivity`, which is ADR-0093's discriminator verbatim:
-    // an action whose subject is the selected object belongs on the object's surface. It was one of
-    // the four selection-consulting command-surface items that ADR-0093 enumerated and left alone,
-    // because at the time only `update-progress` had a twin. This epic gives it one — the
-    // `visualConflict` remedy IS this action — so rather than duplicate it, it moves.
-    //
-    // `selection-duplication.structural.test.ts` was verified RED against the two-copy state before
-    // the command-surface item was deleted: the gate covers this by construction, which was the
-    // whole point of deriving both rosters from the registries rather than listing them.
-    //
-    // Order 6.5 — after Delete, so it demotes to the `⋯` FIRST under width pressure. It is the
-    // rarest action on the bar. The second half of that sentence said "and the only one that is
-    // inert outside Visual mode", which stopped being true with the mode (M-F-T6): there is one
-    // planning surface, so every plan can carry a placement and every plan can clear one.
-    {
-      id: 'clear-visual-placement',
-      group: 'object' as const,
-      labelVisibility: 'always' as const,
-      order: 6.5,
-      label: 'Follow logic',
-      // **The predicate moved from the PLAN to the ACTIVITY** (M-F-T6), and the measurement
-      // is what moved it.
-      //
-      // foot-row-and-deck M1 omitted this control outside Visual mode on ADR-0082's
-      // discriminator — the action did not APPLY to a plan scheduled Early, because such a
-      // plan had no hand-placed start anywhere in it. The collapse removes that condition:
-      // every plan can hold a placement. The first version of this change therefore made the
-      // item unconditional, and **`e2e-workspace-chrome/dock.spec.ts` went red on its
-      // equality**, which is precisely what that gate's docblock says the equality is for
-      // ("if a future milestone genuinely needs to spend canvas on a selection, this number
-      // is the conversation").
-      //
-      // Measured (`measure-toolbar/m-f-foot-row.spec.ts`, 2026-09-20): this control is
-      // **146 px** of a bar summing **989 px**, against 1038 px of room at 1920, **958 at
-      // 1646** and **752 at 1440** — so unconditionally it costs the diagram **0 / 36 / 76
-      // px**. The 1646 figure is the product owner's own screen.
-      //
-      // So the honest successor to the plan-level predicate is the activity-level one: an
-      // activity nobody has PLACED has no placement to clear, which is ADR-0082's omit clause
-      // stated about the object rather than about the plan. The row grows only when a placed
-      // activity is selected — exactly when this control is wanted.
-      //
-      // **`conflict-remedy.ts` rejected this refinement at T6 and its stated reason was
-      // wrong**, which is recorded there rather than quietly reversed: it cited ADR-0094
-      // refusing a per-context ORDER (because re-ordering moves controls under a planner's
-      // cursor) and applied it to per-context VISIBILITY, which this bar already does three
-      // times over — `isSummary` gates Dissolve, Duplicate and Duplicate band, with the
-      // `lostReason` machinery built for exactly that.
-      isVisible: (ctx: SelectionActionContext) => ctx.hasPlacement,
-      // The ADR-0135 handoff sentence. A peer holding the pen can clear this activity's
-      // placement, so the control really can leave under a reader's focus ring — the same
-      // hazard `docs/TECH_DEBT.md` #204(c) measured, now produced by an activity write rather
-      // than a plan one. Present tense, true before and after, which is what makes a static
-      // string honest here.
-      lostReason: 'This activity no longer has a hand-placed start to clear.',
-      /**
-       * **A `TriangleAlert` when this IS the conflict's remedy, an `Eraser` otherwise.**
-       *
-       * The ux gate's blocking finding, and it is the epic's own purpose failing on its
-       * commonest conflict type. The two route remedies render first, ahead of Logic, with a
-       * conflict icon; this one sits last, after Delete, with a neutral icon — so a planner
-       * who pressed Next conflict, read "visual placement conflict" and landed on the bar had
-       * to hunt nine controls for the one that answers it. The `barAction` decision (do not
-       * render a twin) is right and stays; what it left out was any signal at all.
-       *
-       * The icon rather than the position, because `order` is static and a per-context order
-       * would re-run the width ladder as the selection changes — moving controls under the
-       * planner's cursor, which is exactly what kept the count off the `next-conflict` label.
-       * `icon` already takes a ctx form for precisely this kind of state.
-       */
-      // The same two functions the render below calls, so the plain button and the split one cannot
-      // disagree about the glyph or the description (the registry still declares them: the
-      // structural tests and the overflow of any future surface read the item, not the control).
-      icon: followLogicIcon,
-      srDescription: followLogicDescription,
-      penGated: true,
-      // The shared `clearVisualPlacementGate`'s verdict, computed once by the host and passed
-      // in — never re-derived here. Two independent copies of a four-condition ladder is how
-      // the count and the filter came to disagree about the word "conflict" in the first place.
-      isEnabled: (ctx: SelectionActionContext) => ctx.clearPlacement.enabled,
-      disabledReason: (ctx: SelectionActionContext) => ctx.clearPlacement.reason ?? undefined,
-      render: (ctx: SelectionActionContext, api: ToolbarItemRenderApi) => (
-        <FollowLogicControl ctx={ctx} api={api} />
-      ),
-    },
-    // ---------------------------------------------------------------- canvas commands (M2-T1)
-    //
-    // A separate `find` group, so the primitive draws its rule between "what to do with this
-    // activity" and "how to look at it". Neither is pen-gated: looking is not editing. **It renders
-    // AFTER the activity's own actions** (`SELECTION_BAR_GROUP_ORDER`, ADR-0187): the bar's subject is
-    // the activity, so what you can do to it leads and how to look at it trails.
-    //
-    // `labelVisibility: 'always'` matches the object actions above rather than the Row-1 registrations
-    // these replace, and the reason is the surface: this is a compact bar of a handful of commands
-    // where the name IS the affordance, not a 25-item row rationing width.
-    //
-    // **This paragraph was here TWICE**, in near-identical copies, and the deleted one still said
-    // "none of the three" after `float-paths` left. A comment that disagrees with its neighbour
-    // about how many items it governs is the drift class this repository keeps filing, and it was
-    // sitting in the block being edited.
-    //
-    // **`zoom-to-selection` KEEPS its label, and the round trip is worth recording.** M1 made it
-    // `labelVisibility: 'never'`: at ten items the bar needed 1037.4 px against 775.6 px at 1646, so it
-    // wrapped and the diagram paid 36 px, and dropping this one label plus omitting
-    // `clear-visual-placement` was the measured fix.
-    //
-    // **M4 then widened the container by 231 px and nobody re-asked.** Bounding the plan's facts
-    // handed that width to the dock, so the arithmetic M1 chose against no longer held — the
-    // architecture review caught it, and it is the ADR-0113 rule (re-verify the PROBLEM, not only
-    // the design) applied inside one epic. Re-measured with the label restored: **41 px in both
-    // states at 1920 AND 1646**, the two widths the product owner actually uses, and 77 px at 1440
-    // with a selection. They chose the label, with that cost stated.
-    //
-    // So the surface rule this file states one paragraph up survives intact: every item on this
-    // bar carries its name, because the name IS the affordance here. The deck's `'never'` items
-    // exist for glyphs a stranger cannot guess wrong, and a crosshair is not one of them.
-    //
-    // Moving these two to the command deck instead was approved and then **withdrawn on its own
-    // measurement**: the deck goes two lines → three at 1646, costing 58 px to save 36. See
-    // `docs/specs/workspace-foot-and-deck/m0-measurement.md`.
-    //
-    // **Two things a future reader will reach for, and neither works here.**
-    //
-    // `'roomy'` — the label that goes below the deck's container width — is **not available on this
-    // bar**. `Toolbar` is not a container, so `resolveLabelVisibility` turns it into `'always'`
-    // here, and a label that looks width-conditional and is not would read as a promise. `'never'`
-    // is the only lever that exists on this surface.
-    //
-    // And this is **not** a reversal of ADR-0114 D7, which declined to shorten this item's label
-    // text on WCAG 2.4.6 grounds. The accessible name is unchanged — `ToolbarButton` pins it to
-    // `aria-label` exactly when the visible label is withheld. Only the painted text goes.
-    //
-    // Their Row-1 "Coming soon" placeholders are deliberately NOT
-    // reproduced: a placeholder earns its place on a persistent row a planner scans, and this is a
-    // transient contextual bar of live actions where an inert row is noise.
-    {
-      id: 'zoom-to-selection',
-      group: 'find',
-      labelVisibility: 'always',
-      order: 7,
-      // 'Zoom to selection', not the shorter 'Zoom to' this first shipped with. The bar is
-      // named "Actions for <activity>", so in context the short form reads fine — but an
-      // accessible name has to stand on its own in a screen reader's control list, where
-      // "Zoom to" is a sentence with its object missing (WCAG 2.4.6). The e2e journey caught
-      // it, which no unit test could: the suite was rewritten alongside the rename.
-      label: 'Zoom to selection',
-      icon: <Crosshair className="size-4" />,
-      isVisible: (ctx: SelectionBarContext) => ctx.canvas !== null,
-      onActivate: (ctx: SelectionBarContext) => ctx.canvas?.zoomToSelection(),
-    } satisfies ToolbarItem<SelectionBarContext>,
-    {
-      id: 'isolate-logic',
-      // The fourth MODAL tool (console epic M3-T2): while it is on, the canvas shows a
-      // subset and the diagram a planner reads is governed by it. `IsolateControl` paints
-      // its own armed state, and this declaration is what makes the set readable.
-      activeKind: 'armed' as const,
-      group: 'find',
-      labelVisibility: 'always',
-      order: 8,
-      label: 'Isolate logic path',
-      icon: <Route className="size-4" />,
-      isVisible: (ctx: SelectionBarContext) => ctx.canvas !== null,
-      isActive: (ctx: SelectionBarContext) => ctx.canvas?.isolateActive ?? false,
-      // `isVisible` above is the narrowing: an item that is not visible is not rendered, so
-      // `canvas` cannot be null here. The fallback is unreachable rather than defensive, and
-      // it is an empty fragment rather than a non-null assertion so a future change to
-      // `isVisible` degrades to nothing instead of throwing on a live surface.
-      render: (ctx: SelectionBarContext, api: ToolbarItemRenderApi) =>
-        ctx.canvas ? <IsolateControl canvas={ctx.canvas} api={api} /> : <></>,
-    } satisfies ToolbarItem<SelectionBarContext>,
-    // **Float paths — moved here from the command deck** (toolbar-redesign M2-T4, D-c). The ranked
-    // driving chains INTO the selected activity, in a docked right panel (audit F4). Its subject is the selected object, which is ADR-0093's discriminator, and
-    // on the deck it spent most of its life shaded with "Select an activity first".
-    //
-    // **View-agnostic, so it is NOT gated on `canvas`**: the analysis runs in the Gantt as well as
-    // the diagram (the ADR-0059 M6 lesson inverted — shade what only the canvas can do, never what
-    // both can). The gates the deck item carried carry over by construction rather than by copy: the
-    // deck required `activityCount > 0` and a selected activity, and this bar renders only for a
-    // selection, so both hold whenever the item exists. It is never pen-gated — looking is not
-    // editing.
-    {
-      id: 'float-paths',
-      group: 'find',
-      // **Icon-only, on a measurement** (`dock.spec.ts`, ADR-0115): with its label this bar
-      // wraps to a second line in the foot row and a selection then costs the diagram 36 px,
-      // which is the guarantee that spec asserts as an equality. The name and the tooltip
-      // carry the words, as they do for Make milestone… above.
-      labelVisibility: 'never',
-      order: 9,
-      label: 'Float paths',
-      description: 'Trace the chains of activities that drive this one',
-      icon: <Split className="size-4" />,
-      isVisible: (ctx: SelectionActionContext) => ctx.toggleFloatPaths !== null,
-      isActive: (ctx: SelectionActionContext) => ctx.floatPathsOpen,
-      onActivate: (ctx: SelectionActionContext) => ctx.toggleFloatPaths?.(),
-    } satisfies ToolbarItem<SelectionActionContext>,
-  ]);
+  defineToolbar<SelectionBarContext>(
+    omitForReaders<SelectionBarContext>(
+      [
+        // ── The conflict remedy (ADR-0094 M4) ───────────────────────────────────────────────────
+        //
+        // **Deliberately NOT gated on the Next-conflict navigation**, which is a way of FINDING a flagged
+        // activity; the flag on the activity is the
+        // engine's and is real whether or not that navigation exists. A planner who reaches a conflicted
+        // bar by clicking it, or by the Has-conflict filter, should be offered the remedy — gating it
+        // would make the fix reachable only through one route to the problem. Said here because the
+        // component gate asked whether it was an oversight, and every other flag interaction in these
+        // registries is annotated.
+        //
+        // FIRST, and conditional: it is present only when the selected activity is actually flagged, and
+        // when it is, it is the reason a planner is looking at this bar at all. Everything after it is
+        // what you can do to any activity; this is what is wrong with THIS one.
+        //
+        // **`order: -1` only ever ranked it within its group**, and until ADR-0187 the `find` group sorted
+        // ahead of `object`, so on the Diagram it was the FOURTH control, behind Zoom to selection, Isolate
+        // and Float paths, one or two lines under the sentence it answers (measured in
+        // `docs/specs/selection-bar-fit/m0-measurement.md`: line 2 of the bar in every cell but one).
+        // `SELECTION_BAR_GROUP_ORDER` below puts `object` first, which is what makes this comment true.
+        //
+        // One item, not one per conflict type. The `label` a `ToolbarItem` carries is a plain string, so
+        // three types would otherwise mean three registrations differing only in copy — and the registry
+        // has a precedent both ways (`duplicate`/`duplicate-band` are two items on inverse predicates).
+        // Here the types are mutually exclusive by construction (`leadingConflictKey` returns one), so
+        // one item reading its label from the remedy map keeps the map the single source rather than
+        // spreading it across three registry entries that could each drift.
+        {
+          id: 'conflict-remedy',
+          group: 'object',
+          labelVisibility: 'always',
+          order: -1,
+          // A placeholder: the live label comes from the remedy map via `render`. `defineToolbar`
+          // rejects an empty label, and the overflow menu reads `item.label` directly.
+          label: 'Fix this conflict',
+          icon: <TriangleAlert className="size-4" />,
+          // Visible only for a conflict whose remedy is a ROUTE. A `barAction` remedy is already on the
+          // bar as its own item, so registering a second control for it would duplicate it — and an
+          // item that renders `null` while claiming a roving stop is worse than one that is absent.
+          isVisible: (ctx) =>
+            ctx.conflictKey !== null && CONFLICT_REMEDIES[ctx.conflictKey].kind === 'openEditorAt',
+          lostReason: 'This appears only while the selected activity has a conflict to resolve.',
+          render: (ctx, api) => <ConflictRemedyControl ctx={ctx} api={api} />,
+        },
+        {
+          id: 'open-logic',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 0,
+          label: 'Logic',
+          icon: <Waypoints className="size-4" />,
+          onActivate: (ctx) => ctx.onOpenLogic(),
+        },
+        /**
+         * **Notes — moved here from the command surface** (`docs/specs/object-bar-defects/` M2).
+         *
+         * It lived on the command deck as `Add note`, and the Gantt hid it there on the stated ground
+         * that "the object bar is docked in the Gantt with a correctly-labelled route". **There was no
+         * such route**: this bar had no notes item, `Logic` opens the Logic tab, and the Gantt row menu
+         * mirrors this roster — so a planner working in the Gantt could not reach an activity's notes
+         * at all. The reasoning described a replacement that did not exist.
+         *
+         * It belongs here rather than in both places. `add-note`'s `isEnabled` consulted the selection,
+         * which is ADR-0093's discriminator verbatim: an action whose subject is the selected object
+         * belongs on the object's surface. That ADR deleted `Report progress` from the command surface
+         * for exactly this, so adding a second copy here would have re-created the defect it removed —
+         * and `selection-duplication.structural.test.ts` could not have caught it, because it compares
+         * ids and labels and `add-note`/"Add note" collides with neither `notes` nor "Notes".
+         *
+         * **Not pen-gated** (ADR-0046 — notes are a Contributor action, like progress), so it takes the
+         * role gate alone. The reason puts the permanent condition BEFORE the transient one, which is
+         * the wording `add-note` arrived at: a reader without the right is told that, not misleadingly
+         * told to select something first.
+         *
+         * Sits next to `Logic` because that is where a planner last reached it — `Add note` opened the
+         * Logic panel and scrolled to a Notes section until ADR-0062 gave notes a tab.
+         */
+        {
+          id: 'notes',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 0.5,
+          label: 'Notes',
+          description: 'Add or read notes on this activity.',
+          srDescription: () => 'Add or read notes on this activity.',
+          icon: <StickyNote className="size-4" />,
+          isEnabled: (ctx: SelectionActionContext) => ctx.canWriteNotes,
+          disabledReason: (ctx: SelectionActionContext) =>
+            ctx.canWriteNotes ? undefined : NOTES_REASON,
+          onActivate: (ctx: SelectionActionContext) => ctx.onNotes(),
+        } satisfies ToolbarItem<SelectionActionContext>,
+        {
+          id: 'progress',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 1,
+          /**
+           * **`Progress`, not `Report progress`, and renamed on BOTH surfaces in one commit.**
+           *
+           * The UX review declined this shortening on a specific ground rather than a stylistic
+           * one: `:423-425` requires this bar's labels to match the activities table's, "so the
+           * same operation reads the same on the canvas and in the table", and renaming here
+           * alone would have split that vocabulary across three surfaces and left the fourth.
+           * `ActivitiesTable.tsx` moved with it, which answers the objection instead of
+           * overriding it.
+           *
+           * It is here because it is worth a LINE: measured, the row was 32 px from fitting on
+           * one line at 1920 and this is 46 (`docs/specs/foot-row/m0-measurement.md`). A bare
+           * noun beside `Logic` / `Resources` / `Steps` also reads consistently — those are the
+           * same editor's tabs — and the verb survives below for anyone whose only channel is the
+           * accessible name.
+           *
+           * **It survives on `srDescription`, and `description` alone would NOT have carried it.**
+           * This first shipped with `description` only, whose docblock says in as many words that
+           * it is "appended to the native hover `title`" (`toolbar-registry.ts:298-303`) — so the
+           * verb reached a sighted mouse user hovering, and nobody else: not a screen-reader user,
+           * not a sighted keyboard user, which is precisely the audience the sentence above
+           * claimed to be covering. `srDescription` is the `aria-describedby` channel
+           * (`toolbar-registry.ts:342-362`). Both are set, because the two audiences are
+           * different and neither is served by the other's mechanism. The gate this fell through
+           * is the one `ToolbarSplitButton.tsx:47-52` records having caught four times.
+           */
+          label: 'Progress',
+          description: 'Report progress on this activity.',
+          srDescription: () => 'Report progress on this activity.',
+          icon: <ClipboardCheck className="size-4" />,
+          // Role-gated, NOT pen-gated — progress is a Contributor action (the notes/progress
+          // precedent), mirroring the toolbar's Update-progress command's `canProgress` gate.
+          isEnabled: (ctx: SelectionActionContext) => ctx.canReportProgress,
+          disabledReason: (ctx: SelectionActionContext) =>
+            ctx.canReportProgress ? undefined : PROGRESS_REASON,
+          onActivate: (ctx: SelectionActionContext) => ctx.onProgress(),
+        } satisfies ToolbarItem<SelectionActionContext>,
+        {
+          id: 'resources',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 2,
+          label: 'Resources',
+          icon: <Users className="size-4" />,
+          onActivate: (ctx: SelectionActionContext) => ctx.onResources(),
+        } satisfies ToolbarItem<SelectionActionContext>,
+        /*
+         * **`Steps` was here and is gone** (`docs/specs/object-bar-defects/` M1).
+         *
+         * It opened the SAME dialog on the SAME tab as `Progress`: `openActivityEditor` maps
+         * `progress → { tab: 'progress' }` and `steps → { tab: 'progress', focusSteps: true }`, and
+         * `focusSteps` feeds one prop — `autoFocusHeading` on the steps panel. Two controls differing
+         * only in scroll position, with the same subject, permission and effect, which is ADR-0093's
+         * discriminator failing inside one surface rather than between two.
+         *
+         * It was also the only item on this bar that HID rather than shaded without the pen, while
+         * `Edit`, `Duplicate` and `Delete` beside it shade with a reason (ADR-0082). Shading it would
+         * have fixed what a planner sees and kept what caused it.
+         *
+         * `focusSteps` and the `'steps'` purpose deliberately REMAIN: they are how the Progress tab
+         * knows to land focus on the steps panel, and deleting a mapping to remove a button is a wider
+         * change than the defect needs.
+         */
+        {
+          id: 'edit',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 4,
+          label: 'Edit',
+          icon: <SquarePen className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          onActivate: (ctx) => ctx.onEdit(),
+        },
+        // Duplicate — after Edit, and present for EVERY selection including a summary.
+        //
+        // It read `isVisible: (ctx) => !ctx.isSummary` until the M5 enablement pass, with a comment
+        // saying "copying a band with its subtree is M2" — M2 whose model, tests and measurement had
+        // all shipped, and whose only missing piece was this line. Three independent reviews found the
+        // capability unreachable and its unit tests validating dead code. A summary now gets the action
+        // under its own name, which is what US-1's acceptance criterion always said.
+        //
+        // TWO items on inverse `isSummary` predicates, which is this bar's established shape (Dissolve
+        // and Delete already do exactly that) rather than one item that branches. `ToolbarItem.label` is
+        // a plain string — only `icon` takes a context function, and deliberately so — so a single item
+        // could not rename itself without widening a shared primitive for one caller.
+        {
+          id: 'duplicate',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 4.5,
+          label: 'Duplicate',
+          icon: <Copy className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          isVisible: (ctx: SelectionActionContext) => !ctx.isSummary,
+          lostReason: 'This action does not apply to a WBS summary.',
+          onActivate: (ctx: SelectionActionContext) => {
+            ctx.onDuplicate();
+          },
+        } satisfies ToolbarItem<SelectionActionContext>,
+        {
+          id: 'duplicate-band',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 4.5,
+          label: 'Duplicate band',
+          description: 'Copies the summary and every activity in it',
+          icon: <Copy className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          isVisible: (ctx: SelectionActionContext) => ctx.isSummary,
+          lostReason: 'This action applies only to a WBS summary.',
+          onActivate: (ctx: SelectionActionContext) => {
+            ctx.onDuplicateBand();
+          },
+        } satisfies ToolbarItem<SelectionActionContext>,
+        /**
+         * **Make milestone… — icon-only, and only for a zero-duration task** (ADR-0162 decision 4).
+         *
+         * `labelVisibility: 'never'`, against this bar's every-item-carries-its-name rule, on a measurement:
+         * M0-T5 found no labelled candidate that keeps the foot row on one line at 1646 (the shortest,
+         * `Milestone…`, needs 116 px against 70 px of room), and a wrap costs the diagram 36 px on the
+         * product owner's own screen, which ADR-0115 exists to prevent. The name still reaches everyone:
+         * `ToolbarButton` pins it to `aria-label` and shows it in an ADR-0117 `name-echo` tooltip on
+         * hover, focus and long-press. The two menus render the same {@link MAKE_MILESTONE_LABEL} as
+         * text. Recorded in `docs/specs/zero-duration-task/agreement-round.md`.
+         *
+         * Pen-gated, and its reason comes from the derivation, whose pen or role branch reads the
+         * editor's own `general` gate — so the sentence on this control and on the table's row action
+         * is one string.
+         */
+        {
+          id: 'make-milestone',
+          group: 'object',
+          labelVisibility: 'never',
+          order: 4.7,
+          label: MAKE_MILESTONE_LABEL,
+          icon: <Diamond className="size-4" />,
+          penGated: true,
+          isVisible: (ctx) => ctx.makeMilestone.applies,
+          isEnabled: (ctx) => ctx.makeMilestone.applies && ctx.makeMilestone.enabled,
+          disabledReason: (ctx) =>
+            ctx.makeMilestone.applies && !ctx.makeMilestone.enabled
+              ? ctx.makeMilestone.reason
+              : undefined,
+          // True before and after: it leaves when a peer gives the task a duration, converts it, or
+          // changes its type — every one of which makes it no longer a task with no duration.
+          lostReason: 'This action applies only to a task with no duration.',
+          onActivate: (ctx) => ctx.onMakeMilestone(),
+        },
+        // Dissolve — only for a summary selection. Registered
+        // BEFORE Delete for the same reason the table's row menu orders them that way: the two are
+        // neighbours in intent ("get rid of this grouping") and opposites in effect, so the
+        // non-destructive one must be visible at the moment the destructive one is being chosen.
+        {
+          id: 'dissolve',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 5,
+          label: 'Dissolve',
+          icon: <Ungroup className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          // Registered for every selection but only VISIBLE on a summary: `isSummary` is a
+          // context fact, so a non-summary selection cannot reach an action that would 422.
+          isVisible: (ctx: SelectionActionContext) => ctx.isSummary,
+          lostReason: 'This action applies only to a WBS summary.',
+          onActivate: (ctx: SelectionActionContext) => ctx.onDissolve(),
+        } satisfies ToolbarItem<SelectionActionContext>,
+        // ── Move to swimlane… (swimlanes M2-T10, ui-architecture C10) ───────────────────────────
+        //
+        // A popover with the `SelectField` and a Move button, not a submenu: `Menu` has none and no
+        // typeahead, and a plan may hold a hundred swimlanes. Registered for every selection and VISIBLE
+        // only where the host offers swimlanes — omitted while the plan has none (the source is `NONE`),
+        // and shaded with the lens's way out while they are not drawn. Pen-gated as a set with Edit and Delete, so a reader without
+        // the pen is told once, here, and the panel is never opened onto a control that cannot act.
+        {
+          id: 'move-to-swimlane',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 5.7,
+          label: MOVE_TO_SWIMLANE_LABEL,
+          icon: <Layers className="size-4" />,
+          penGated: true,
+          // Shaded, never hidden, while swimlanes are off (ADR-0082, ADR-0204): the reason names the way
+          // out, which is the lens, and comes before the pen's because it is the one a reader can act on
+          // from here. Omitted only where the plan has no swimlanes to move to.
+          isEnabled: (ctx) => ctx.moveToSwimlane?.assignment.shown !== false,
+          disabledReason: (ctx) =>
+            ctx.moveToSwimlane?.assignment.shown === false
+              ? SWIMLANES_OFF_MOVE_REASON
+              : penRefusal(ctx),
+          isVisible: (ctx: SelectionActionContext) => ctx.moveToSwimlane != null,
+          lostReason: 'Not available here: the plan has no swimlanes to move to.',
+          render: (ctx, api) => <MoveToSwimlaneItem ctx={ctx} api={api} />,
+        },
+        // ── Set code… (P6 activity codes, M3-T4) ─────────────────────────────────────────────────
+        //
+        // The same popover-on-the-bar shape as Move to swimlane…, so the two read as siblings. Omitted
+        // while the plan has no code type (nothing to set), shaded with the pen's sentence otherwise.
+        {
+          id: 'set-code',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 5.75,
+          label: SET_CODE_LABEL,
+          icon: <Tag className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          isVisible: (ctx: SelectionActionContext) => ctx.setCode != null,
+          lostReason: 'Not available here: the plan has no code types yet.',
+          render: (ctx, api) => <SetCodeItem ctx={ctx} api={api} />,
+        },
+        {
+          id: 'delete',
+          group: 'object',
+          labelVisibility: 'always',
+          order: 6,
+          label: 'Delete',
+          icon: <Trash2 className="size-4" />,
+          penGated: true,
+          disabledReason: (ctx) => penRefusal(ctx),
+          onActivate: (ctx) => ctx.onDelete(),
+        },
+        // ── Follow logic (named Clear visual start until 2026-11-11) — MOVED here from the command surface (ADR-0094 M4-T1) ──────────
+        //
+        // Its `isEnabled` consulted `ctx.selectedActivity`, which is ADR-0093's discriminator verbatim:
+        // an action whose subject is the selected object belongs on the object's surface. It was one of
+        // the four selection-consulting command-surface items that ADR-0093 enumerated and left alone,
+        // because at the time only `update-progress` had a twin. This epic gives it one — the
+        // `visualConflict` remedy IS this action — so rather than duplicate it, it moves.
+        //
+        // `selection-duplication.structural.test.ts` was verified RED against the two-copy state before
+        // the command-surface item was deleted: the gate covers this by construction, which was the
+        // whole point of deriving both rosters from the registries rather than listing them.
+        //
+        // Order 6.5 — after Delete, so it demotes to the `⋯` FIRST under width pressure. It is the
+        // rarest action on the bar. The second half of that sentence said "and the only one that is
+        // inert outside Visual mode", which stopped being true with the mode (M-F-T6): there is one
+        // planning surface, so every plan can carry a placement and every plan can clear one.
+        {
+          id: 'clear-visual-placement',
+          group: 'object' as const,
+          labelVisibility: 'always' as const,
+          order: 6.5,
+          label: 'Follow logic',
+          // **The predicate moved from the PLAN to the ACTIVITY** (M-F-T6), and the measurement
+          // is what moved it.
+          //
+          // foot-row-and-deck M1 omitted this control outside Visual mode on ADR-0082's
+          // discriminator — the action did not APPLY to a plan scheduled Early, because such a
+          // plan had no hand-placed start anywhere in it. The collapse removes that condition:
+          // every plan can hold a placement. The first version of this change therefore made the
+          // item unconditional, and **`e2e-workspace-chrome/dock.spec.ts` went red on its
+          // equality**, which is precisely what that gate's docblock says the equality is for
+          // ("if a future milestone genuinely needs to spend canvas on a selection, this number
+          // is the conversation").
+          //
+          // Measured (`measure-toolbar/m-f-foot-row.spec.ts`, 2026-09-20): this control is
+          // **146 px** of a bar summing **989 px**, against 1038 px of room at 1920, **958 at
+          // 1646** and **752 at 1440** — so unconditionally it costs the diagram **0 / 36 / 76
+          // px**. The 1646 figure is the product owner's own screen.
+          //
+          // So the honest successor to the plan-level predicate is the activity-level one: an
+          // activity nobody has PLACED has no placement to clear, which is ADR-0082's omit clause
+          // stated about the object rather than about the plan. The row grows only when a placed
+          // activity is selected — exactly when this control is wanted.
+          //
+          // **`conflict-remedy.ts` rejected this refinement at T6 and its stated reason was
+          // wrong**, which is recorded there rather than quietly reversed: it cited ADR-0094
+          // refusing a per-context ORDER (because re-ordering moves controls under a planner's
+          // cursor) and applied it to per-context VISIBILITY, which this bar already does three
+          // times over — `isSummary` gates Dissolve, Duplicate and Duplicate band, with the
+          // `lostReason` machinery built for exactly that.
+          isVisible: (ctx: SelectionActionContext) => ctx.hasPlacement,
+          // The ADR-0135 handoff sentence. A peer holding the pen can clear this activity's
+          // placement, so the control really can leave under a reader's focus ring — the same
+          // hazard `docs/TECH_DEBT.md` #204(c) measured, now produced by an activity write rather
+          // than a plan one. Present tense, true before and after, which is what makes a static
+          // string honest here.
+          lostReason: 'This activity no longer has a hand-placed start to clear.',
+          /**
+           * **A `TriangleAlert` when this IS the conflict's remedy, an `Eraser` otherwise.**
+           *
+           * The ux gate's blocking finding, and it is the epic's own purpose failing on its
+           * commonest conflict type. The two route remedies render first, ahead of Logic, with a
+           * conflict icon; this one sits last, after Delete, with a neutral icon — so a planner
+           * who pressed Next conflict, read "visual placement conflict" and landed on the bar had
+           * to hunt nine controls for the one that answers it. The `barAction` decision (do not
+           * render a twin) is right and stays; what it left out was any signal at all.
+           *
+           * The icon rather than the position, because `order` is static and a per-context order
+           * would re-run the width ladder as the selection changes — moving controls under the
+           * planner's cursor, which is exactly what kept the count off the `next-conflict` label.
+           * `icon` already takes a ctx form for precisely this kind of state.
+           */
+          // The same two functions the render below calls, so the plain button and the split one cannot
+          // disagree about the glyph or the description (the registry still declares them: the
+          // structural tests and the overflow of any future surface read the item, not the control).
+          icon: followLogicIcon,
+          srDescription: followLogicDescription,
+          penGated: true,
+          // The shared `clearVisualPlacementGate`'s verdict, computed once by the host and passed
+          // in — never re-derived here. Two independent copies of a four-condition ladder is how
+          // the count and the filter came to disagree about the word "conflict" in the first place.
+          isEnabled: (ctx: SelectionActionContext) => ctx.clearPlacement.enabled,
+          disabledReason: (ctx: SelectionActionContext) => ctx.clearPlacement.reason ?? undefined,
+          render: (ctx: SelectionActionContext, api: ToolbarItemRenderApi) => (
+            <FollowLogicControl ctx={ctx} api={api} />
+          ),
+        },
+        // ---------------------------------------------------------------- canvas commands (M2-T1)
+        //
+        // A separate `find` group, so the primitive draws its rule between "what to do with this
+        // activity" and "how to look at it". Neither is pen-gated: looking is not editing. **It renders
+        // AFTER the activity's own actions** (`SELECTION_BAR_GROUP_ORDER`, ADR-0187): the bar's subject is
+        // the activity, so what you can do to it leads and how to look at it trails.
+        //
+        // `labelVisibility: 'always'` matches the object actions above rather than the Row-1 registrations
+        // these replace, and the reason is the surface: this is a compact bar of a handful of commands
+        // where the name IS the affordance, not a 25-item row rationing width.
+        //
+        // **This paragraph was here TWICE**, in near-identical copies, and the deleted one still said
+        // "none of the three" after `float-paths` left. A comment that disagrees with its neighbour
+        // about how many items it governs is the drift class this repository keeps filing, and it was
+        // sitting in the block being edited.
+        //
+        // **`zoom-to-selection` KEEPS its label, and the round trip is worth recording.** M1 made it
+        // `labelVisibility: 'never'`: at ten items the bar needed 1037.4 px against 775.6 px at 1646, so it
+        // wrapped and the diagram paid 36 px, and dropping this one label plus omitting
+        // `clear-visual-placement` was the measured fix.
+        //
+        // **M4 then widened the container by 231 px and nobody re-asked.** Bounding the plan's facts
+        // handed that width to the dock, so the arithmetic M1 chose against no longer held — the
+        // architecture review caught it, and it is the ADR-0113 rule (re-verify the PROBLEM, not only
+        // the design) applied inside one epic. Re-measured with the label restored: **41 px in both
+        // states at 1920 AND 1646**, the two widths the product owner actually uses, and 77 px at 1440
+        // with a selection. They chose the label, with that cost stated.
+        //
+        // So the surface rule this file states one paragraph up survives intact: every item on this
+        // bar carries its name, because the name IS the affordance here. The deck's `'never'` items
+        // exist for glyphs a stranger cannot guess wrong, and a crosshair is not one of them.
+        //
+        // Moving these two to the command deck instead was approved and then **withdrawn on its own
+        // measurement**: the deck goes two lines → three at 1646, costing 58 px to save 36. See
+        // `docs/specs/workspace-foot-and-deck/m0-measurement.md`.
+        //
+        // **Two things a future reader will reach for, and neither works here.**
+        //
+        // `'roomy'` — the label that goes below the deck's container width — is **not available on this
+        // bar**. `Toolbar` is not a container, so `resolveLabelVisibility` turns it into `'always'`
+        // here, and a label that looks width-conditional and is not would read as a promise. `'never'`
+        // is the only lever that exists on this surface.
+        //
+        // And this is **not** a reversal of ADR-0114 D7, which declined to shorten this item's label
+        // text on WCAG 2.4.6 grounds. The accessible name is unchanged — `ToolbarButton` pins it to
+        // `aria-label` exactly when the visible label is withheld. Only the painted text goes.
+        //
+        // Their Row-1 "Coming soon" placeholders are deliberately NOT
+        // reproduced: a placeholder earns its place on a persistent row a planner scans, and this is a
+        // transient contextual bar of live actions where an inert row is noise.
+        {
+          id: 'zoom-to-selection',
+          group: 'find',
+          labelVisibility: 'always',
+          order: 7,
+          // 'Zoom to selection', not the shorter 'Zoom to' this first shipped with. The bar is
+          // named "Actions for <activity>", so in context the short form reads fine — but an
+          // accessible name has to stand on its own in a screen reader's control list, where
+          // "Zoom to" is a sentence with its object missing (WCAG 2.4.6). The e2e journey caught
+          // it, which no unit test could: the suite was rewritten alongside the rename.
+          label: 'Zoom to selection',
+          icon: <Crosshair className="size-4" />,
+          isVisible: (ctx: SelectionBarContext) => ctx.canvas !== null,
+          onActivate: (ctx: SelectionBarContext) => ctx.canvas?.zoomToSelection(),
+        } satisfies ToolbarItem<SelectionBarContext>,
+        {
+          id: 'isolate-logic',
+          // The fourth MODAL tool (console epic M3-T2): while it is on, the canvas shows a
+          // subset and the diagram a planner reads is governed by it. `IsolateControl` paints
+          // its own armed state, and this declaration is what makes the set readable.
+          activeKind: 'armed' as const,
+          group: 'find',
+          labelVisibility: 'always',
+          order: 8,
+          label: 'Isolate logic path',
+          icon: <Route className="size-4" />,
+          isVisible: (ctx: SelectionBarContext) => ctx.canvas !== null,
+          isActive: (ctx: SelectionBarContext) => ctx.canvas?.isolateActive ?? false,
+          // `isVisible` above is the narrowing: an item that is not visible is not rendered, so
+          // `canvas` cannot be null here. The fallback is unreachable rather than defensive, and
+          // it is an empty fragment rather than a non-null assertion so a future change to
+          // `isVisible` degrades to nothing instead of throwing on a live surface.
+          render: (ctx: SelectionBarContext, api: ToolbarItemRenderApi) =>
+            ctx.canvas ? <IsolateControl canvas={ctx.canvas} api={api} /> : <></>,
+        } satisfies ToolbarItem<SelectionBarContext>,
+        // **Float paths — moved here from the command deck** (toolbar-redesign M2-T4, D-c). The ranked
+        // driving chains INTO the selected activity, in a docked right panel (audit F4). Its subject is the selected object, which is ADR-0093's discriminator, and
+        // on the deck it spent most of its life shaded with "Select an activity first".
+        //
+        // **View-agnostic, so it is NOT gated on `canvas`**: the analysis runs in the Gantt as well as
+        // the diagram (the ADR-0059 M6 lesson inverted — shade what only the canvas can do, never what
+        // both can). The gates the deck item carried carry over by construction rather than by copy: the
+        // deck required `activityCount > 0` and a selected activity, and this bar renders only for a
+        // selection, so both hold whenever the item exists. It is never pen-gated — looking is not
+        // editing.
+        {
+          id: 'float-paths',
+          group: 'find',
+          // **Icon-only, on a measurement** (`dock.spec.ts`, ADR-0115): with its label this bar
+          // wraps to a second line in the foot row and a selection then costs the diagram 36 px,
+          // which is the guarantee that spec asserts as an equality. The name and the tooltip
+          // carry the words, as they do for Make milestone… above.
+          labelVisibility: 'never',
+          order: 9,
+          label: 'Float paths',
+          description: 'Trace the chains of activities that drive this one',
+          icon: <Split className="size-4" />,
+          isVisible: (ctx: SelectionActionContext) => ctx.toggleFloatPaths !== null,
+          isActive: (ctx: SelectionActionContext) => ctx.floatPathsOpen,
+          onActivate: (ctx: SelectionActionContext) => ctx.toggleFloatPaths?.(),
+        } satisfies ToolbarItem<SelectionActionContext>,
+      ],
+      // Neither a Planner nor a Contributor: a Viewer.
+      (ctx) => !ctx.canEditSchedule && !ctx.canReportProgress && !ctx.canWriteNotes,
+      ['notes', 'progress'],
+    ),
+  );
 
 /**
  * **The way out of a selection, on the bar that a selection opens.** Escape clears it from the
