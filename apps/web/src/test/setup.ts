@@ -75,6 +75,15 @@ if (typeof Element !== 'undefined' && !Element.prototype.scrollTo) {
   Element.prototype.scrollTo = function scrollTo(): void {};
 }
 
+// jsdom 31.1 added pointer capture, but its simulated pointer is never pressed: capture is never set,
+// and set/releasePointerCapture throw NotFoundError for any pointer id but its mouse's. A browser has
+// an active pointer for every real press, so a synthetic drag (`fireEvent.pointerDown` with any
+// `pointerId`) must not throw here either. A test that asserts on capture still installs its own spies.
+if (typeof Element !== 'undefined') {
+  Element.prototype.setPointerCapture = function setPointerCapture(): void {};
+  Element.prototype.releasePointerCapture = function releasePointerCapture(): void {};
+}
+
 afterEach(() => {
   cleanup();
 });

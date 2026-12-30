@@ -267,7 +267,7 @@ describe.skipIf(!hasDatabase)('Activity history — batches and knock-ons (e2e)'
       const res = await move(
         admin,
         planId,
-        rows.map((r) => placement(r as unknown as Json, '2026-02-02')),
+        rows.map((r) => placement(r, '2026-02-02')),
       );
       expect(res.status).toBe(200);
       expect(await prisma.activityHistoryEntry.count()).toBe(2000);
