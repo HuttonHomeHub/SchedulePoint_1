@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { ApiFetchError } from '@/lib/api/client';
+import { localIsoDate } from '@/lib/format-date';
 
 /**
  * The furthest-out expiry the picker allows, in days (~1 year). ADR-0051 §5 / the F-M2 security
@@ -13,7 +14,7 @@ export const MAX_EXPIRY_DAYS = 365;
 
 /** A local `YYYY-MM-DD` (today) for the picker's `min`/`max` bounds and the schema's floor. */
 export function todayIso(now: Date = new Date()): string {
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return localIsoDate(now);
 }
 
 /** `today + days` as a local `YYYY-MM-DD` — the picker's `max` and the schema's ceiling. */

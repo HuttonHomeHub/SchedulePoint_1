@@ -4,6 +4,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { defaultPlanStart } from '../schemas/plan-schemas';
+
 import { PlanFormDialog } from './PlanFormDialog';
 
 import { apiFetch } from '@/lib/api/client';
@@ -70,10 +72,20 @@ describe('PlanFormDialog', () => {
     });
   });
 
+  it('offers a start date, so a name is enough to create a plan', async () => {
+    renderDialog();
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Kickoff' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
+
+    await waitFor(() => expect(apiFetch).toHaveBeenCalled());
+    const [, init] = vi.mocked(apiFetch).mock.calls[0]!;
+    expect(JSON.parse(init?.body as string)).toMatchObject({ plannedStart: defaultPlanStart() });
+  });
+
   it('rejects an empty start date with a friendly message and does not submit', async () => {
     renderDialog();
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Kickoff' } });
-    // Leave "Start date" empty (the field's default value).
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create plan' }));
 
     await waitFor(() =>
@@ -151,6 +163,6 @@ describe('PlanFormDialog', () => {
 
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Name')).toHaveValue('');
-    expect(screen.getByLabelText('Start date')).toHaveValue('');
+    expect(screen.getByLabelText('Start date')).toHaveValue(defaultPlanStart());
   });
 });

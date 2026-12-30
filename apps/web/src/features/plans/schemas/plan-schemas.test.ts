@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planFormSchema } from './plan-schemas';
+import { defaultPlanStart, planFormSchema } from './plan-schemas';
 
 /**
  * `planFormSchema.plannedStart` is required (ADR-0033 M1): the CPM data date
@@ -28,5 +28,17 @@ describe('planFormSchema', () => {
     if (result.success) {
       expect(result.data.plannedStart).toBe('2026-05-01');
     }
+  });
+});
+
+describe('defaultPlanStart', () => {
+  it.each([
+    ['a weekday', new Date(2026, 11, 30, 23, 59), '2026-12-30'],
+    ['a Friday', new Date(2027, 0, 1), '2027-01-01'],
+    ['a Saturday', new Date(2027, 0, 2), '2027-01-04'],
+    ['a Sunday', new Date(2027, 0, 3), '2027-01-04'],
+    ['a Saturday at the end of a month', new Date(2027, 0, 30), '2027-02-01'],
+  ])('offers a working day from %s', (_when, now, expected) => {
+    expect(defaultPlanStart(now)).toBe(expected);
   });
 });
