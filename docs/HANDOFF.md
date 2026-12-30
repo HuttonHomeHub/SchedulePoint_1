@@ -3,6 +3,113 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
+**Updated 2026-12-30** with the next session's brief (below) and the release of **api 1.6.2 and web 1.17.4** (#1467:
+dependency updates only, nothing a user should notice). Everything after the brief is from earlier sessions and is
+unchanged except where marked.
+
+## The next session: take the UI and UX to the next level
+
+### What the owner asked for (2026-12-30)
+
+> Next session should focus on ui/ux and ensuring the app is perfect for a user to use and looks amazing. We have done
+> good work but […] looking at it as a fresh set of eyes I think it can be taken to the next level. I don't just want a
+> review and fix stuff within the guidelines I want the session to make [significant] improvements even if that means
+> rewriting guidelines
+
+So a list of findings, a round of polish, or a change that only makes the app match its own documents better does not
+answer this. The result has to be an app that is visibly better to look at and easier to use. This is the priority
+ahead of runbook section 2, which picks up again afterwards.
+
+### Look before you read
+
+The design documents are long and they argue well for what exists (`DESIGN_SYSTEM.md` 1,609 lines, `UX_STANDARDS.md`
+594, `COMPONENT_LIBRARY.md` 1,119, 223 ADRs). Reading them first is how a fresh pair of eyes stops being one.
+
+1. Run the app with realistic data (the seed catalogue's `fixture` plan, 129 activities, plus some small plans).
+2. Use it as a planner would, from a new account to a finished plan: sign up, organisation, client, project, first
+   plan, draw and link activities, move them, read the critical path, record progress, compare a baseline, share,
+   export and print. Then as a Viewer and as a share-link guest. Screenshot every screen and its empty, loading, error
+   and crowded states at 1280 × 800, 1440 × 900 and 1920 × 1080.
+3. Write down what a first-time planner would feel, and what looks dated, cramped, noisy or uncertain, **before**
+   opening the documents. Compare with the best current tools, both scheduling tools and well-made web apps.
+4. Only then read the documents, to learn why something is as it is and what changing it would touch.
+
+### What may be rewritten, and what may not
+
+**Open to change, including the document that sets it:** layout, navigation and information architecture, the command
+surface and toolbar, colour, type, spacing, density, elevation, motion, icons, component design, the page archetypes,
+the look of the diagram and the Gantt, wording, onboarding and empty states. The rules most likely to be holding the
+app back are worth questioning on purpose:
+
+- "Consistency beats novelty" (`UX_STANDARDS.md`) and "purposeful only" motion.
+- No component library (ADR-0097) and hand-rolled primitives.
+- The bundle budget's 5 % headroom (`apps/web/bundle-budget.json`): a choice, its own note says, not a measurement.
+- The many ADRs that settle one row or one control of the plan workspace (0109 to 0119, 0133, 0180, 0185, 0216, 0219).
+  Together they may describe a surface that nobody would design from scratch.
+
+**The owner's own choices: show an alternative, do not just replace them.**
+
+- The **light** theme. The owner called the dark Graphite palette "awful in all respects" and "very hard on the eyes
+  over a long period" (ADR-0102). Do not bring a dark default back.
+- **IBM Plex Sans**, picked from three rendered options (2026-08-24). Any face must be self-hosted.
+- The **logo**, from the SchedulePoint_Website repository.
+- The 1280 × 800 design size (ADR-0222) and the milestone's shape on the diagram (ADR-0157).
+
+**Not guidelines, so not up for rewriting:**
+
+- The schedule's correctness: the engine, the conformance matrix, and what a date means.
+- "Never move a planner's work silently", and a computed value never looking hand-entered.
+- Security, permissions and tenancy.
+- WCAG 2.2 AA (ADR-0223: basics as you build, a sweep at the milestone). How it is met can change.
+- `~/projects/CLAUDE.md`: branches, checks, test data, and "Ship It" as the only release.
+
+### How to change a rule
+
+Changing a guideline is part of the work, not an exception to it. In the same pull request as the design it allows:
+write one ADR for the new direction that supersedes the old ones (never delete an ADR), rewrite the affected part of
+the document **shorter**, and update or remove the gate that enforced the old rule. There are 22 root `check:*`
+scripts and 114 `*.structural.test.*` files under `apps/web/src`, and many pin the present design. When one fails, ask
+which it is: a gate that found a real regression (fix the code) or one defending a rule you have replaced (change it,
+and say so in the pull request). Never weaken a gate only to go green.
+
+### Suggested shape
+
+This is a proposal. It is meant to keep `CLAUDE.md` §19.1 (approval before building) without a stop at every screen.
+
+1. **See it** (above). Output: the screenshots and a one-page honest verdict, ranked by what a user would notice.
+2. **Show the direction.** Two or three really different directions, drawn as working mock-ups of the real screens with
+   real plan data: at least the plan workspace, a list page and the overview. Include one that is bolder than feels
+   comfortable. Put them side by side with today's screens, recommend one, and ask the owner to choose. The owner has
+   settled this kind of question from rendered options before (the typeface, the milestone shape).
+3. **One spec and one approval** covering the whole programme (ADR-0105), then run to completion (§19.12).
+4. **Build in slices the owner can see**, the most visible first: the foundations (tokens, type, spacing, core
+   components), then the plan workspace, which is the product, then the pages around it, then first-run and empty
+   states. Each slice is a pull request into `dev` with before and after screenshots and a changeset.
+5. **Prove it by using it.** Repeat the journeys from step 2 of "Look before you read" and compare. A green build does
+   not show that a screen is beautiful or that a new planner can find the button.
+
+The owner's **hard rule** below still applies: ask for decisions, never for testing.
+
+### Practical notes for this work
+
+- **Where to run it.** The development box has 3 GB, browser tests there need the owner's yes each time, and a full
+  check takes 8 to 12 minutes. A cloud session has a browser and more memory, which suits design work; it has no Docker
+  and does not see `~/projects/CLAUDE.md`, so `CLAUDE.md` §8 and §11 are its rules. "How the walkthrough was run" below
+  has the set-up.
+- **The box's test stack on port 3003 is old**: its web image was built on 2026-11-30. Rebuild it from `dev` before
+  judging anything on it.
+- **Seed data:** `docs/TEST_PLAYBOOK.md`, "How to use it" (`--tier fixture`, `--tier capability`).
+- **Expect many browser tests to need rewriting.** About 50 web suites pin names, positions and sizes. Budget for it in each
+  slice, and drop a test that only pinned the old look.
+- **One CI run costs about 20 minutes.** Lint, types and unit tests first, one push when green, and never merge a pull
+  request that overlaps one still in CI (`.claude/skills/dependabot/SKILL.md` §4 has the 2026-12-29 lesson).
+- **Watch:** the exported-diagram browser suite hung once on CI on 2026-12-30 (#1466, shard 1) and passed on every run
+  since. If it hangs again, suspect Playwright 1.66 first.
+
+---
+
+# Earlier hand-off notes
+
 **Written:** 2026-12-09, after the development-box sessions of 2026-11-30 to 2026-12-09, which moved the repository to
 `dev` and `main`, took three Dependabot rounds through, sped up that work, and released **api 1.6.1 and web 1.17.3**
 (2026-12-08, #1437). **Updated 2026-12-10** after the two approved tasks merged (#1446, #1447). No product feature changed. The product notes further down are from the session of 2026-11-16
@@ -50,8 +157,8 @@ Both were approved by the owner on 2026-12-09 and squash-merged into `dev`. Neit
 - **Closed 2026-12-29: #1444, @playwright/test 1.65.2.** Its Firefox crashed six base-suite tests on CI. #1462 merged
   1.66.1 instead (Firefox 162), and the whole base suite passes. Playwright 1.65+ also makes `fill` and `click` wait
   for `non-inert`. The other updates of 2026-12-29 are #1461.
-- **`dev` is ahead of `main`** by #1441, #1442 and #1443 (this week's updates, with a patch changeset for api and web),
-  then #1445, #1446 and #1447 (hand-off, box checks and the sixth shard; no changeset, nothing under `apps/`).
+- **Everything up to #1466 is released** (#1467, 2026-12-30: api 1.6.2, web 1.17.4), including #1441 to #1443,
+  #1445 to #1448, #1461, #1462 and #1464. `dev` and `main` are in step.
 - **Not done from the 2026-12-01 list:** more memory and CPU for CT 109 (the owner's Proxmox change) and trimming this
   repository's `CLAUDE.md` (122 KB, loaded every turn).
 
@@ -77,7 +184,7 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
   refused "remove member" now shows inside its dialog; the empty-plan calendar hint no longer names a Recalculate
   button that is not there.
 
-## What is next
+## What is next after the UI and UX work
 
 1. **The owner is doing runbook section 2** ("Setting up", 14 steps: organisation, members and invitations, client,
    project, calendar, plan) on the same page. Answers save to `answers` as `2-01` … `2-14` and `2-overall`. **No parked
@@ -89,7 +196,7 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
    "Add your first client" opens the Clients page rather than the new-client box; the `Standard` calendar is 24 hours
    per day (whole days); the plan count on a project page does not refresh after activities change in the workspace
    (left to the default stale time).
-3. **Dependabot:** see "The development-box sessions" above; none is open after #1461 (2026-12-29).
+3. **Dependabot:** see "The development-box sessions" above; #1465 (three small updates) is open; take it with the next weekly batch.
 4. **A reconciliation pass is due** (`docs/RECONCILE.md`, ADR-0058): `check:reconcile-due` has warned since 2026-12-09
    (8 ADRs since the last pass on 2026-11-09, threshold 8). It is advisory and blocks nothing; run it at the next epic
    boundary.
