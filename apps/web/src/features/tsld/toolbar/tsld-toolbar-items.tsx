@@ -3160,12 +3160,9 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
         if (view.tone === 'neutral' && !penVerbs(ctx).canStart) return PEN_ROLE_REFUSAL;
         return view.message;
       },
-      // **`primary`, never `armed`** — the state the approved plan (M3-T2) named and M3 shipped
-      // without, so M5's first version reached for `armed` and made the pen and an armed tool one
-      // picture. That is the collision `toolbar-styles.ts` records having already fixed once, in
-      // the opposite direction. See that CVA's state-ladder docblock.
+      // Held is `selected`, the look of every other control that is on. It was `primary`, a solid amber
+      // slab, which made the way OUT of editing the loudest thing on the screen (owner, 2026-12-30).
       isActive: (ctx) => penVerbs(ctx).canStop,
-      activeKind: 'primary',
       render: (ctx, api) =>
         ctx.penLock ? (
           <PlanPenControl

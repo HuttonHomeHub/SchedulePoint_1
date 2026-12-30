@@ -452,8 +452,8 @@ no ring round Export and Share…** (M6 V1 and V4, deleted): five boxes were wha
 drop away — what says "shut" is that bare picture, no hover and the reachable reason (ADR-0082). **The Author group
 has no locked outline while the pen is not held** (CQ-2, toolbar-grid M1): the eleven shaded commands and the pen
 leading them are the whole message. A lens that is on but shaded keeps a quiet underline, and a shaded control takes
-`GrayText` in forced colours. **`Start editing` stays an ordinary control while the pen is not held** — the amber slab
-is the pen _held_ (ADR-0133 D3/D4). **A filter that is on says how many** (V4a): `Filter ▾` carries a
+`GrayText` in forced colours. **`Start editing` and `Stop editing` are ordinary controls**; the held pen
+looks like any other control that is on (ADR-0133, amended 2026-12-30). **A filter that is on says how many** (V4a): `Filter ▾` carries a
 count on its glyph and "2 filters on" for a screen reader.
 
 **The organisation switcher is a menu button, and a single organisation is a label** (V5, ADR-0104). The header

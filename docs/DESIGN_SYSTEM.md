@@ -314,8 +314,8 @@ So, for any command surface:
   with its reason, never hidden. **The Author group no longer wears a locked outline while the pen is not
   held** (toolbar-grid M1, owner decision CQ-2): the shaded ink is the channel, and the pen leading the group
   says why.
-  **`Start editing` is not given the pen's amber fill while the pen is not held**: `primary` is the held
-  state (ADR-0133 D3/D4), and a fill for the other half would need a new prop on `ToolbarButton`.
+  **No control on the deck is louder than the rest at rest**: the held pen (`Stop editing`) takes the ordinary
+  `selected` look (ADR-0133, amended 2026-12-30), and amber on the deck means an armed tool.
 - **`Filter ▾` shows how many attributes are on** (M6 V4a): `ToolbarPopover`'s `badge` draws a count on the
   glyph's corner (`h-3.5`, out past the funnel at `-top-2.5 -right-2`, capped at `9+`) — no width — with the
   sentence ("2 filters on") as its `aria-describedby`.
