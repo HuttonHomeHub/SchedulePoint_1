@@ -29,9 +29,7 @@ describe('the plan shortcuts sheet', () => {
   it('lists double-click on a bar in the diagram sheet, as a pointer row and not a touch gesture', () => {
     render(<PlanShortcutsHelp open onClose={() => {}} editingEnabled view="tsld" />);
     expect(screen.getByText('Double-click (a bar)')).toBeInTheDocument();
-    expect(
-      screen.getByText(/General where you can edit, Progress where you can only report/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Edit its duration and progress beside the bar/)).toBeInTheDocument();
     // Not verified on a device, so never claimed as a touch gesture (the Gantt's "Double-tap a cell" precedent).
     expect(screen.queryByText(/double-tap/i)).not.toBeInTheDocument();
   });

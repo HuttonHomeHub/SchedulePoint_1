@@ -185,6 +185,7 @@ test.describe('A zero-duration task converted in the editor', () => {
     await findBarWide(page, z.id);
     const dock = page.getByRole('toolbar', { name: /^Actions for / });
     await dock.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'All details…' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
 

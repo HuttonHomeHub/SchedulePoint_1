@@ -147,6 +147,7 @@ test.describe('Progress refusal', () => {
 
     const dock = page.getByRole('toolbar', { name: /^Actions for / });
     await dock.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('button', { name: 'All details…' }).click();
     const editor = page.getByRole('dialog');
     await expect(editor.getByRole('tab', { name: /General/, selected: true })).toBeVisible();
 

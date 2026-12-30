@@ -89,6 +89,7 @@ import type { CompareGhost, CompareLink } from '../render/paint';
 import { resolveLensPalette } from '../render/palette';
 import { swimlaneMarksOf, type SwimlaneInput } from '../render/project-swimlanes';
 import {
+  activityRect,
   addCalendarDays,
   daysBetween,
   isMilestone,
@@ -444,6 +445,15 @@ export interface TsldPanelProps {
    * The host owns the dialog, which lives in `features/activities` (ADR-0026 §8); its presence
    * (with {@link onDeleteActivity}) mounts the bar over the selected bar. */
   onEditActivity?: (activity: ActivitySummary) => void;
+  /**
+   * The card beside the bar for duration and progress. With it, Edit and a double-click open the card
+   * for a task, and the editor is its "All details…". Absent ⇒ they open the editor, as in the Gantt.
+   */
+  quickEdit?: {
+    /** Whether the card can edit this activity. Stable: the selection context is memoised on it. */
+    applies: (activity: ActivitySummary) => boolean;
+    render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  };
   /** Delete an activity (host-owned confirm) — the docked selection bar's Delete action (ADR-0031). */
   onDeleteActivity?: (activity: ActivitySummary) => void;
   /**
@@ -680,6 +690,25 @@ interface PendingCreate {
   error: string | null;
 }
 
+/** The box the host's quick-edit card is drawn in; `place` puts it beside its bar. */
+function QuickCardPlace({
+  activity,
+  place,
+  render,
+  onClose,
+}: {
+  activity: ActivitySummary;
+  place: (card: HTMLDivElement | null) => void;
+  render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  onClose: () => void;
+}): React.ReactElement {
+  return (
+    <div ref={place} className="absolute z-20 w-80 max-w-full">
+      {render(activity, onClose)}
+    </div>
+  );
+}
+
 /**
  * The Time-Scaled Logic Diagram (TSLD) panel (ADR-0026). Renders the plan's computed schedule
  * on a Canvas 2D surface paired with a **parallel focusable listbox** (the canvas is
@@ -728,6 +757,7 @@ export function TsldPanel({
   onAutoArrange,
   onOpenLogic,
   onEditActivity,
+  quickEdit,
   onDeleteActivity,
   bulk,
   onDissolveSummary,
@@ -1990,6 +2020,37 @@ export function TsldPanel({
   // whole of the difference and is passed as one prop.
   // The memo depends on the render function, not the host object that carries `action` as well.
   const setCodePanel = setCode?.panel;
+  const [quickCardId, setQuickCardId] = useState<string | null>(null);
+  // Closed for good when the selection leaves its bar, so coming back does not reopen it.
+  if (quickCardId !== null && (quickCardId !== selectedId || selection.ids.length !== 1)) {
+    setQuickCardId(null);
+  }
+  const quickApplies = quickEdit?.applies;
+  const quickActivity =
+    quickCardId === null ? undefined : activities.find((a) => a.id === quickCardId);
+  const closeQuickCard = (): void => {
+    setQuickCardId(null);
+    listboxRef.current?.focus();
+  };
+  /** Put the card under the visible middle of its bar, once; above it where there is no room. */
+  const placeQuickCard = (card: HTMLDivElement | null): void => {
+    if (card === null || card.style.left !== '') return;
+    const drawn = renderActivities.find((row) => row.id === quickCardId);
+    const viewport = canvasControlRef.current?.getViewport();
+    const rect =
+      drawn && viewport && dataDate
+        ? activityRect(drawn, viewport.view, dataDate, new Map())
+        : null;
+    const origin = sceneOrigin(wbsBandHeightPx, gutterWidthPx);
+    const { width, height } = viewport?.size ?? { width: 0, height: 0 };
+    const clamp = (value: number, max: number): number => Math.max(8, Math.min(value, max - 8));
+    const middle = rect ? (Math.max(rect.x, 0) + Math.min(rect.x + rect.w, width)) / 2 : 0;
+    const below = rect ? rect.y + rect.h + 14 : 0;
+    const fits = below + card.offsetHeight + 8 <= height;
+    const top = fits || !rect ? below : rect.y - card.offsetHeight - 26;
+    card.style.left = `${String(origin.left + clamp(middle - card.offsetWidth / 2, width - card.offsetWidth))}px`;
+    card.style.top = `${String(origin.top + clamp(top, height - card.offsetHeight))}px`;
+  };
   const selectionCtx = useMemo<SelectionBarContext | null>(
     () =>
       buildSelectionBarContext({
@@ -2004,7 +2065,7 @@ export function TsldPanel({
         clearPlacement,
         onOpenLogic: (a) => onOpenLogic?.(a),
         onNotes,
-        onEdit: (a) => onEditActivity?.(a),
+        onEdit: (a) => (quickApplies?.(a) ? setQuickCardId(a.id) : onEditActivity?.(a)),
         onDelete: (a) => onDeleteActivity?.(a),
         onDissolve: onDissolveSummary,
         onDuplicate: onDuplicateActivity,
@@ -2034,6 +2095,7 @@ export function TsldPanel({
       clearPlacement,
       onOpenLogic,
       onEditActivity,
+      quickApplies,
       onDeleteActivity,
       onDissolveSummary,
       onDuplicateActivity,
@@ -2199,9 +2261,12 @@ export function TsldPanel({
   const activateBar = (id: string): void => {
     if (selectionCtx === null || selectedId !== id) return;
     const route = doubleClickRoute(selectionCtx);
+    const target = activities.find((a) => a.id === id);
     if (route.kind === 'edit') selectionCtx.onEdit();
-    else if (route.kind === 'progress') selectionCtx.onProgress();
-    else announce(route.reason);
+    else if (route.kind === 'progress') {
+      if (target && quickApplies?.(target)) setQuickCardId(id);
+      else selectionCtx.onProgress();
+    } else announce(route.reason);
   };
 
   /**
@@ -3899,6 +3964,16 @@ export function TsldPanel({
               writeGhost={pendingReposition}
               writeBusy={pendingReposition !== null}
             />
+
+            {quickEdit && quickActivity ? (
+              <QuickCardPlace
+                key={quickActivity.id}
+                activity={quickActivity}
+                place={placeQuickCard}
+                render={quickEdit.render}
+                onClose={closeQuickCard}
+              />
+            ) : null}
 
             {pendingCreate ? (
               <CreateActivityPopover

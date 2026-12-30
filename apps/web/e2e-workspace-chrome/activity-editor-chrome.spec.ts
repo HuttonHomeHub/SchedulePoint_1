@@ -1,3 +1,5 @@
+import type { Locator, Page } from '@playwright/test';
+
 import { activityEditor } from '../e2e-support/activity-editor';
 import { holdThePen } from '../e2e-support/pen';
 import { expect, test } from '../e2e-support/test';
@@ -37,6 +39,10 @@ test.describe.configure({ mode: 'serial' });
 
 const STAMP = Date.now() + 2500;
 
+/** The small card an Edit or a double-click on the diagram opens beside the bar. */
+const quickCard = (page: Page, name: string): Locator =>
+  page.getByRole('group', { name: `Edit ${name}` });
+
 test.describe('The activity editor chrome', () => {
   test('opens as an xl dialog with its section rail, and leaves the Explorer in place', async ({
     page,
@@ -59,11 +65,12 @@ test.describe('The activity editor chrome', () => {
     const explorerTree = page.getByRole('navigation', { name: 'Project Explorer' });
     await expect(explorerTree).toBeVisible();
 
-    // ── Edit on a selected bar opens the DIALOG. ──────────────────────────────────────────────
+    // ── Edit on a selected bar opens the quick card; "All details…" opens the DIALOG. ─────────
     await findBar(page, dig.id);
     const dock = page.getByRole('toolbar', { name: /^Actions for / });
     await expect(dock).toBeVisible();
     await dock.getByRole('button', { name: 'Edit', exact: true }).click();
+    await quickCard(page, dig.name).getByRole('button', { name: 'All details…' }).click();
 
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -104,14 +111,15 @@ test.describe('The activity editor chrome', () => {
   });
 
   /**
-   * **Double-click a bar opens its editor** (ADR-0218 D4, `docs/specs/diagram-keys-and-selection/` M3).
+   * **Double-click a bar opens its quick card** (ADR-0218 D4, amended 2026-12-30: the two edits made most,
+   * beside the bar; the editor is its "All details…").
    *
-   * The canvas had no `dblclick` at all. What the journey pins is where it lands (General for someone
-   * who can edit now), that focus is inside the dialog it opened, and the four places it must do
+   * The canvas had no `dblclick` at all. What the journey pins is where it lands (the duration for
+   * someone who can edit now), that a save is reported there with the plan's finish, and the four places it must do
    * nothing: empty ground, the Link tool, and (in the unit tier) a drag. The negatives sit in the same
    * test as the positive that precedes them, so a build that never opened anything could not pass them.
    */
-  test('double-clicking a bar with the pen opens its editor on General, and not in the Link tool or on empty ground', async ({
+  test('double-clicking a bar with the pen opens its quick card, and not in the Link tool or on empty ground', async ({
     page,
   }) => {
     test.setTimeout(180_000);
@@ -129,9 +137,22 @@ test.describe('The activity editor chrome', () => {
     await recalculate(page, orgSlug);
     await holdThePen(page);
 
-    // ── The bar's editor opens on General, for that activity. ─────────────────────────────────
+    // ── The card opens on the duration, saves it, and says what that did to the plan. ─────────
     const at = await findBar(page, dig.id);
     await canvas(page).dblclick({ position: at });
+    const card = quickCard(page, dig.name);
+    const duration = card.getByLabel('Duration', { exact: true });
+    await expect(duration).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await duration.fill('30d');
+    await duration.press('Enter');
+    await expect(card.getByRole('status')).toHaveText(/^Plan now finishes .+, was .+\.$/);
+    await card.getByRole('button', { name: 'Undo' }).click();
+    await expect(duration).not.toHaveValue(/^30/);
+
+    // ── "All details…" opens the editor on General, for that activity. ────────────────────────
+    await card.getByRole('button', { name: 'All details…' }).click();
+    await expect(card).toHaveCount(0);
     const editor = activityEditor(page);
     await expect(editor).toBeVisible();
     await expect(editor.getByRole('heading', { name: dig.name })).toBeVisible();
@@ -148,6 +169,7 @@ test.describe('The activity editor chrome', () => {
     await canvas(page).dblclick({ position: { x: Math.floor(box.width / 2), y: box.height - 30 } });
     await expect(canvas(page)).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(quickCard(page, dig.name)).toHaveCount(0);
 
     // ── The Link tool owns its two clicks. ────────────────────────────────────────────────────
     const commands = page.getByRole('toolbar', { name: 'Plan commands' });
@@ -156,9 +178,10 @@ test.describe('The activity editor chrome', () => {
     await canvas(page).dblclick({ position: at });
     await expect(commands.getByRole('button', { name: /^Linking/ })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(quickCard(page, dig.name)).toHaveCount(0);
   });
 
-  test('double-clicking a bar as a Contributor opens Progress, which is all they can report', async ({
+  test('double-clicking a bar as a Contributor opens the card on Progress, which is all they can report', async ({
     browser,
     page,
   }) => {
@@ -208,6 +231,10 @@ test.describe('The activity editor chrome', () => {
     await mate.goto(planPath);
     const at = await findBar(mate, dig.id);
     await canvas(mate).dblclick({ position: at });
+    const card = quickCard(mate, dig.name);
+    await expect(card.getByLabel('Progress, %')).toBeFocused();
+    await expect(card.getByLabel('Duration', { exact: true })).toHaveAttribute('readonly');
+    await card.getByRole('button', { name: 'All details…' }).click();
     const editor = activityEditor(mate);
     await expect(editor).toBeVisible();
     await expect(editor.getByRole('heading', { name: dig.name })).toBeVisible();
