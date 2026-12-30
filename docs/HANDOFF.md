@@ -147,9 +147,9 @@ terminal that is **root inside a container** (no `sudo`). Do not write down the 
   **Where the notes below say `origin/main` as the base to branch from or reset to, read `origin/dev`.**
 - **The owner's development box (CT 109, 3 GB, Docker, no Node tooling installed)** is a second place sessions run.
   There `pnpm prepush` runs in a `node:22-bookworm` container on a copy of the repository, installed with
-  `--ignore-scripts`. Web lint runs out of Node heap there even at `--max-old-space-size=1800`, and `typecheck` and
-  `check:web-bundle` need that larger heap, so on that box CI is the first real run of web lint: say so in the pull
-  request. `check:playbook` and `check:browser-safe` need the workspace packages built first
+  `--ignore-scripts`. Web lint as one process runs out of Node heap there, so since 2026-12-29 the script below lints
+  web in batches of 400 files (162 s uncached); `typecheck` and `check:web-bundle` need the 1,800 MB heap.
+  `check:playbook` and `check:browser-safe` need the workspace packages built first
   (`turbo run build --filter="./packages/*"`), or they fail for that reason alone. Set `npm_config_store_dir` once for
   every pnpm call rather than `--store-dir` on some. **All of that is now one command, `scripts/box-check.sh`**
   (2026-12-09): it runs the container with turbo's task cache in the named volume `schedulepoint-turbo-cache`
@@ -157,7 +157,7 @@ terminal that is **root inside a container** (no `sudo`). Do not write down the 
   `npm_config_store_dir` and the 1,800 MB heap for every pnpm call, builds the packages, and copies the tree read-only
   so `git status` stays clean. `scripts/box-check.sh --quick` runs lint, typecheck and test for
   `turbo --filter=...[origin/dev]` (changed workspaces and their dependents) for quick re-checks; the full run (no
-  argument: `pnpm prepush` minus web lint) goes before every push. Measured 2026-12-09: cold full run 583 s (lint 54,
+  argument: what `pnpm prepush` runs) goes before every push. Measured 2026-12-09: cold full run 583 s (lint 54,
   typecheck 47, unit tests 328, `check:*` gates 129); full run after a one-line web edit 494 s (lint 0, typecheck 31,
   tests 322, gates 125), because a web edit re-runs every web unit test; `--quick` after a one-line API edit 101 s.
   Web unit tests are most of any run that touches web, so `--quick` saves the most on API and package changes.
