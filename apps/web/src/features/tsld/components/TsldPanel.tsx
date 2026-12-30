@@ -131,6 +131,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Disclosure } from '@/components/ui/disclosure';
 import { NoticeStrip } from '@/components/ui/notice-strip';
+import { EmptyState } from '@/components/ui/page';
 import { Surface } from '@/components/ui/surface';
 import {
   buildSelectionBarContext,
@@ -3650,79 +3651,6 @@ export function TsldPanel({
           />
         ) : null}
 
-        {/*
-          **The empty-plan state** (ADR-0064 T9). A brand-new plan opens on a correct, draw-ready but
-          completely blank canvas, and nothing on it says what the first gesture is — the surface is
-          at its least self-explanatory exactly when the planner knows least.
-
-          Shaded with a reason rather than hidden without the pen (ADR-0062 M6's finding, twice): a
-          Viewer who cannot see the affordance cannot tell whether the plan is empty or they lack the
-          right. Any activity at all ⇒ nothing renders and the paint is byte-for-byte today's.
-        */}
-        {/*
-          …and only while nothing is armed. Arming a tool replaces this notice with the mode band's
-          instruction: two strips stacked above the same empty canvas told the planner to press a
-          button they had already pressed and to draw, at the same time, in different words. One
-          instruction at a time, and the armed tool's is the one that describes what the next click
-          does.
-        */}
-        {dockStrip === 'empty' ? (
-          <NoticeStrip
-            data-testid="canvas-empty-state"
-            emphasis="dashed"
-            // Without the pen the reason is part of the visible sentence (docs/TECH_DEBT.md #462):
-            // `sr-only`, a sighted pointer user pressing the shaded button got a silent no-op. It
-            // sits in the message so it wraps under reflow — a third flex child beside a truncating
-            // message and a no-wrap button would squeeze both to an ellipsis on a narrow canvas.
-            {...(editingEnabled
-              ? { message: 'This plan has no activities yet.' }
-              : {
-                  messageFit: 'grow' as const,
-                  density: 'comfortable' as const,
-                  message: (
-                    <>
-                      This plan has no activities yet.{' '}
-                      {/* The host's sentence, not a fixed one: this is shown mostly to people for whom
-                          "Start editing" is wrong — a colleague is editing, or the role cannot. */}
-                      <span id={emptyStateReasonId}>
-                        {scheduleRefusal('add activities', 'ask')}
-                      </span>
-                    </>
-                  ),
-                })}
-          >
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-disabled={!editingEnabled}
-              {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
-              onClick={(event) => {
-                if (!editingEnabled) {
-                  event.preventDefault();
-                  return;
-                }
-                // Arming REPLACES this notice with the mode band's instruction (above), which
-                // unmounts the button being pressed — and the band deliberately carries no focusable
-                // element for the `adding` statement. Without a destination, focus reverts to
-                // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
-                // one screen this notice exists to make self-explanatory. So the transition carries
-                // focus to the diagram's parallel listbox, which is both where drawing is operated
-                // from next and the existing pattern for a programmatic move here (the
-                // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
-                // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
-                // shortcut is not this planner asking to be moved, and a focus move with no gesture
-                // behind it is its own defect. The disarm direction needs nothing — focus is on the
-                // listbox by then, so restoring the notice strands no one.
-                listboxRef.current?.focus();
-                setMode('add-activity');
-              }}
-            >
-              Draw the first activity
-            </Button>
-          </NoticeStrip>
-        ) : null}
-
         {dockStrip === 'history' ? historyResultNotice?.node : null}
 
         {/*
@@ -3830,6 +3758,67 @@ export function TsldPanel({
       >
         {showDiagram && dataDate ? (
           <>
+            {/*
+              **The empty-plan state** (ADR-0064 T9): what the first gesture is, on the surface it is
+              made on. In the middle of the diagram, not in the foot row with the other strips: there
+              is nothing here to cover, and in the corner it was the one thing a new planner needed
+              and the last thing they saw. Still ranked with those strips (`resolveDockStrip`), so an
+              armed tool or a conflict replaces it and there is one instruction at a time.
+
+              Shaded with a reason rather than hidden without the pen (ADR-0062 M6's finding, twice): a
+              Viewer who cannot see the affordance cannot tell whether the plan is empty or they lack
+              the right. The box takes no pointer events, so the canvas around it still pans.
+            */}
+            {dockStrip === 'empty' ? (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+                <div data-testid="canvas-empty-state" className="bg-background pointer-events-auto rounded-lg">
+                  <EmptyState
+                    className="py-8"
+                    title={<>This plan has no activities yet. </>}
+                    description={
+                      editingEnabled ? (
+                        'Press the button, then drag across the diagram and type a name.'
+                      ) : (
+                        // The host's sentence, not a fixed one: this is shown mostly to people for whom
+                        // "Start editing" is wrong, because a colleague is editing or the role cannot.
+                        <span id={emptyStateReasonId}>
+                          {scheduleRefusal('add activities', 'ask')}
+                        </span>
+                      )
+                    }
+                    action={
+            <Button
+              type="button"
+              aria-disabled={!editingEnabled}
+              {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
+              onClick={(event) => {
+                if (!editingEnabled) {
+                  event.preventDefault();
+                  return;
+                }
+                // Arming REPLACES this notice with the mode band's instruction (above), which
+                // unmounts the button being pressed — and the band deliberately carries no focusable
+                // element for the `adding` statement. Without a destination, focus reverts to
+                // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
+                // one screen this notice exists to make self-explanatory. So the transition carries
+                // focus to the diagram's parallel listbox, which is both where drawing is operated
+                // from next and the existing pattern for a programmatic move here (the
+                // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
+                // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
+                // shortcut is not this planner asking to be moved, and a focus move with no gesture
+                // behind it is its own defect. The disarm direction needs nothing — focus is on the
+                // listbox by then, so restoring the notice strands no one.
+                listboxRef.current?.focus();
+                setMode('add-activity');
+              }}
+            >
+              Draw the first activity
+            </Button>
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
             <TsldCanvas
               onLinkPickStep={handleLinkPickStep}
               dropLinkPickSignal={dropLinkPickSignal}
