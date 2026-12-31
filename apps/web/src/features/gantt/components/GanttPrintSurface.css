@@ -121,8 +121,8 @@
   }
 
   .gantt-print-stage-top td {
-    background: var(--chrome);
-    color: var(--chrome-foreground);
+    background: var(--secondary);
+    color: var(--secondary-foreground);
     border-right-color: transparent;
   }
 
