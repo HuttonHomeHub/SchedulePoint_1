@@ -3,108 +3,73 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Updated 2026-12-30** with the next session's brief (below) and the release of **api 1.6.2 and web 1.17.4** (#1467:
-dependency updates only, nothing a user should notice). Everything after the brief is from earlier sessions and is
-unchanged except where marked.
+**Updated 2026-12-31** after the release of **api 1.7.0 and web 1.18.0** (#1472). Everything after this brief is from
+earlier sessions and is unchanged except where marked.
 
-## The next session: take the UI and UX to the next level
+## How UI and UX work goes now (the owner, 2026-12-30)
 
-### What the owner asked for (2026-12-30)
+**Fix the problems found by using the app, a few at a time. No whole-app redesign.** The previous brief asked for one.
+The owner chose a direction, then stopped it as the first slice was being built and had it discarded: "rather than a
+massive app redesign in one go we should pick through the issues you picked up when using the app and fix them one by
+one". On the way they said "Hide less buttons", and that they did not want to go backwards or look generic.
 
-> Next session should focus on ui/ux and ensuring the app is perfect for a user to use and looks amazing. We have done
-> good work but […] looking at it as a fresh set of eyes I think it can be taken to the next level. I don't just want a
-> review and fix stuff within the guidelines I want the session to make [significant] improvements even if that means
-> rewriting guidelines
+- **Keep toolbar commands visible.** Keep the green bars and violet links (ADR-0157).
+- **One pull request for a batch**, one commit per fix, not a pull request each.
+- **Where a fix has real alternatives, draw two or three on the real app and ask.** That settled the quick card.
+- **The owner's own choices, not to be replaced without showing an alternative:** the light theme (ADR-0102; no dark
+  default), IBM Plex Sans, the logo, the 1280 × 800 design size (ADR-0222), the milestone's shape (ADR-0157).
 
-So a list of findings, a round of polish, or a change that only makes the app match its own documents better does not
-answer this. The result has to be an app that is visibly better to look at and easier to use. This is the priority
-ahead of runbook section 2, which picks up again afterwards.
+## What shipped (#1470, released by #1472)
 
-### Look before you read
+1. A new plan's start date is filled in (today, or Monday at a weekend).
+2. "Add your first client" opens the new client box.
+3. An empty plan's first step is in the middle of the diagram.
+4. "Stop editing" is as quiet as other active buttons (ADR-0133 amended).
+5. The Gantt's float line is clear of activity names.
+6. Diagram names use the room beside them and links keep off them. Drawing only: routing and Arrange are unchanged.
+7. Viewers do not see switched-off editing buttons (`omitForReaders`). Everybody else sees what they saw.
+8. The activities panel opens at up to 400 px, less in a short window (`defaultPanelHeight`). A dragged height is kept.
+9. Project and client lists show finish and movement against the baseline (`docs/specs/list-standings/`, a new read
+   endpoint, `plan-standings`).
+10. Edit, or a double-click on a task in the diagram, opens a two-field quick card beside the bar; "All details…" opens
+    the editor (ADR-0101 and ADR-0218 amended). A third field needs a new decision.
 
-The design documents are long and they argue well for what exists (`DESIGN_SYSTEM.md` 1,609 lines, `UX_STANDARDS.md`
-594, `COMPONENT_LIBRARY.md` 1,119, 223 ADRs). Reading them first is how a fresh pair of eyes stops being one.
+#1471 also fixed the race in `CodesDialog.test.tsx` that failed on the development box and once on CI.
 
-1. Run the app with realistic data (the seed catalogue's `fixture` plan, 129 activities, plus some small plans).
-2. Use it as a planner would, from a new account to a finished plan: sign up, organisation, client, project, first
-   plan, draw and link activities, move them, read the critical path, record progress, compare a baseline, share,
-   export and print. Then as a Viewer and as a share-link guest. Screenshot every screen and its empty, loading, error
-   and crowded states at 1280 × 800, 1440 × 900 and 1920 × 1080.
-3. Write down what a first-time planner would feel, and what looks dated, cramped, noisy or uncertain, **before**
-   opening the documents. Compare with the best current tools, both scheduling tools and well-made web apps.
-4. Only then read the documents, to learn why something is as it is and what changing it would touch.
+## What is next
 
-### What may be rewritten, and what may not
+**Offered to the owner, no answer yet. Ask before starting:**
 
-**Open to change, including the document that sets it:** layout, navigation and information architecture, the command
-surface and toolbar, colour, type, spacing, density, elevation, motion, icons, component design, the page archetypes,
-the look of the diagram and the Gantt, wording, onboarding and empty states. The rules most likely to be holding the
-app back are worth questioning on purpose:
+- **In the Gantt view, Escape does not switch off the Add tool** (it does on the diagram). Small. Found by CI: a test
+  left Add armed. `e2e-workspace-fit/command-surface.spec.ts` works round it and says so.
+- **Click through the runbook page.** The owner asked for this. The development-box session could not open the artifact
+  (access denied); it needs the page saved to the box or pasted in, or a session that can open it.
 
-- "Consistency beats novelty" (`UX_STANDARDS.md`) and "purposeful only" motion.
-- No component library (ADR-0097) and hand-rolled primitives.
-- The bundle budget's 5 % headroom (`apps/web/bundle-budget.json`): a choice, its own note says, not a measurement.
-- The many ADRs that settle one row or one control of the plan workspace (0109 to 0119, 0133, 0180, 0185, 0216, 0219).
-  Together they may describe a surface that nobody would design from scratch.
+**Found by using the app and not fixed.** These are findings, not approved work; offer them a few at a time:
 
-**The owner's own choices: show an alternative, do not just replace them.**
+- With an activity selected at 1440 × 900 the bars above and below leave the diagram under half the screen.
+- A plan whose activities share one lane opens as an unreadable pile until Arrange is found. Seen with seeded data;
+  whether an imported plan does the same was not checked.
+- Logic, Progress and Notes still open over the plan. The quick card covers only duration and percentage.
+- The overview is four text cards that list the same few plans, with nothing about shape or progress.
+- First run is still client, project, plan, one box at a time, with no sample plan and no import until a project exists.
+- Dated details: the sign-in photograph, page gradients, browser-native select boxes and date fields.
 
-- The **light** theme. The owner called the dark Graphite palette "awful in all respects" and "very hard on the eyes
-  over a long period" (ADR-0102). Do not bring a dark default back.
-- **IBM Plex Sans**, picked from three rendered options (2026-08-24). Any face must be self-hosted.
-- The **logo**, from the SchedulePoint_Website repository.
-- The 1280 × 800 design size (ADR-0222) and the milestone's shape on the diagram (ADR-0157).
+**Then** the list under "What is next after the UI and UX work" below, which starts with runbook section 2.
 
-**Not guidelines, so not up for rewriting:**
+## Notes for the development box (CT 109)
 
-- The schedule's correctness: the engine, the conformance matrix, and what a date means.
-- "Never move a planner's work silently", and a computed value never looking hand-entered.
-- Security, permissions and tenancy.
-- WCAG 2.2 AA (ADR-0223: basics as you build, a sweep at the milestone). How it is met can change.
-- `~/projects/CLAUDE.md`: branches, checks, test data, and "Ship It" as the only release.
-
-### How to change a rule
-
-Changing a guideline is part of the work, not an exception to it. In the same pull request as the design it allows:
-write one ADR for the new direction that supersedes the old ones (never delete an ADR), rewrite the affected part of
-the document **shorter**, and update or remove the gate that enforced the old rule. There are 22 root `check:*`
-scripts and 114 `*.structural.test.*` files under `apps/web/src`, and many pin the present design. When one fails, ask
-which it is: a gate that found a real regression (fix the code) or one defending a rule you have replaced (change it,
-and say so in the pull request). Never weaken a gate only to go green.
-
-### Suggested shape
-
-This is a proposal. It is meant to keep `CLAUDE.md` §19.1 (approval before building) without a stop at every screen.
-
-1. **See it** (above). Output: the screenshots and a one-page honest verdict, ranked by what a user would notice.
-2. **Show the direction.** Two or three really different directions, drawn as working mock-ups of the real screens with
-   real plan data: at least the plan workspace, a list page and the overview. Include one that is bolder than feels
-   comfortable. Put them side by side with today's screens, recommend one, and ask the owner to choose. The owner has
-   settled this kind of question from rendered options before (the typeface, the milestone shape).
-3. **One spec and one approval** covering the whole programme (ADR-0105), then run to completion (§19.12).
-4. **Build in slices the owner can see**, the most visible first: the foundations (tokens, type, spacing, core
-   components), then the plan workspace, which is the product, then the pages around it, then first-run and empty
-   states. Each slice is a pull request into `dev` with before and after screenshots and a changeset.
-5. **Prove it by using it.** Repeat the journeys from step 2 of "Look before you read" and compare. A green build does
-   not show that a screen is beautiful or that a new planner can find the button.
-
-The owner's **hard rule** below still applies: ask for decisions, never for testing.
-
-### Practical notes for this work
-
-- **Where to run it.** The development box has 3 GB, browser tests there need the owner's yes each time, and a full
-  check takes 8 to 12 minutes. A cloud session has a browser and more memory, which suits design work; it has no Docker
-  and does not see `~/projects/CLAUDE.md`, so `CLAUDE.md` §8 and §11 are its rules. "How the walkthrough was run" below
-  has the set-up.
-- **The box's test stack on port 3003 is old**: its web image was built on 2026-11-30. Rebuild it from `dev` before
-  judging anything on it.
-- **Seed data:** `docs/TEST_PLAYBOOK.md`, "How to use it" (`--tier fixture`, `--tier capability`).
-- **Expect many browser tests to need rewriting.** About 50 web suites pin names, positions and sizes. Budget for it in each
-  slice, and drop a test that only pinned the old look.
-- **One CI run costs about 20 minutes.** Lint, types and unit tests first, one push when green, and never merge a pull
-  request that overlaps one still in CI (`.claude/skills/dependabot/SKILL.md` §4 has the 2026-12-29 lesson).
-- **Watch:** the exported-diagram browser suite hung once on CI on 2026-12-30 (#1466, shard 1) and passed on every run
-  since. If it hangs again, suspect Playwright 1.66 first.
+- **`~/sp-ux` holds the screenshot rig**, outside the repository: `run.sh <script.js>` drives a browser against the test
+  stack on port 3003, `push.sh` puts the working tree's web build into that stack, `quick.sh <vitest paths>` lints,
+  typechecks and tests the changed web files, `check.sh <branch>` runs the full check in its own clone, `gate.sh <pr>`
+  prints GREEN only when every check on the current head passed and the pull request is clean. `verdict.md` has the
+  findings, `shots/` the pictures, `shelved/` the discarded redesign spec.
+- **One heavy job at a time.** Two at once ran the box out of memory. `quick.sh` refuses to run while a check does.
+- The test stack's web and api images were rebuilt on 2026-12-30/31, so port 3003 matches this release's code.
+- **A default size is a layout change.** The taller panel took the diagram under its 240 px minimum at 1280 × 800 and
+  only the browser suites saw it. Measure the designed window sizes, mouse and touch, before pushing one.
+- **A failed browser suite stops the rest of its shard**: 12 suites never ran in #1470's first round. Compare the
+  skipped steps across shards before calling the remaining failures complete.
 
 ---
 
@@ -193,7 +158,7 @@ From the owner's section 1 answers (artifact `https://claude.ai/artifact/Xqj9p8c
    in a real browser first. Edit the page by reading it back (`Artifact` `read` with `path: index.html`) and adding to
    its `SECTIONS` array.
 2. **Things section 2 may raise, already seen:** signing up from an invitation does not fill in the invited address;
-   "Add your first client" opens the Clients page rather than the new-client box; the `Standard` calendar is 24 hours
+   the `Standard` calendar is 24 hours
    per day (whole days); the plan count on a project page does not refresh after activities change in the workspace
    (left to the default stale time).
 3. **Dependabot:** see "The development-box sessions" above; #1465 (three small updates) is open; take it with the next weekly batch.
