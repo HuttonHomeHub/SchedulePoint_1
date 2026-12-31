@@ -115,5 +115,27 @@ describe('GanttRuler', () => {
       const measured = render(<GanttRuler {...props} />);
       expect(labelCount(measured.container)).toBeLessThan(before);
     });
+
+    it('drops the week numbers, not their lines, once the text would not fit two rows', () => {
+      const props = { anchorIso: '2026-02-02', widthPx: 700, pxPerDay: 6 };
+      const numbers = (container: HTMLElement): number =>
+        container.querySelectorAll('[data-gantt-week] > span').length;
+      const unmeasured = render(<GanttRuler {...props} />);
+      expect(numbers(unmeasured.container)).toBeGreaterThan(0);
+      unmeasured.unmount();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(): void {}
+          disconnect(): void {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: 99,
+      } as DOMRect);
+      const { container } = render(<GanttRuler {...props} />);
+      expect(numbers(container)).toBe(0);
+      expect(container.querySelectorAll('[data-gantt-week]').length).toBeGreaterThan(0);
+    });
   });
 });

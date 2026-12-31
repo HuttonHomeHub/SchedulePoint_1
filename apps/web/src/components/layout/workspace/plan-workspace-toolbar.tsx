@@ -2177,6 +2177,9 @@ export function ToolbarPlanWorkspace({
           // One zoom control for both projections (ADR-0056 presets, ADR-0059 §2): the toolbar's
           // preset drives the diagram and the chart alike, so switching view keeps the scale.
           zoomLevel={ctx.zoomPreset}
+          // Its own scale on top: the whole plan until a reader zooms or picks a preset.
+          scale={canvasUi.ganttScale}
+          zoom={{ stepZoom: ctx.stepZoom, fit: ctx.fit }}
           // Which persisted dates draw each bar — the SAME expression the canvas below receives, for
           // the same reason the float-path set above is shared: two derivations of "where does this
           // bar go" would drift, and the drift would be invisible because each view stays internally

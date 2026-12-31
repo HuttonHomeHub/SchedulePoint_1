@@ -97,6 +97,8 @@ function makeModel(): PlanWorkspaceModel {
 function makeCanvasUi(): TsldCanvasUiState {
   return {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     canvasControlRef: {
       current: {
         getViewport: () => ({

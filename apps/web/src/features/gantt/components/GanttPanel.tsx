@@ -34,6 +34,7 @@ import {
   startDayAtChartX,
   startEdgePlacement,
 } from '../layout/drag-day';
+import { ganttPxPerDay, PRESET_GANTT_SCALE, type GanttScale } from '../layout/gantt-scale';
 import { varianceText, type GanttColumn } from '../layout/grid-columns';
 import {
   ganttLinkPaths,
@@ -89,6 +90,7 @@ import type { GanttRowStructureActions } from './GanttRowMenu';
 import { GanttRowMenu, type GanttRowMenuHandle } from './GanttRowMenu';
 import { GanttRuler, RULER_HEIGHT } from './GanttRuler';
 import { GanttSwimlaneCell } from './GanttSwimlaneCell';
+import { GanttZoomControls } from './GanttZoomControls';
 
 import { CodeColumnsNotice } from '@/components/layout/code-columns-notice';
 import { pointInLayout, workspaceScaleOf } from '@/components/layout/workspace/workspace-scale';
@@ -110,7 +112,6 @@ import { OFF_FLOAT_PATH_LABEL } from '@/features/float-paths';
 import type { SelectionBarContext } from '@/features/plan-actions/selection-actions';
 import { joinConflictReasons, matchingConflictFlags } from '@/features/tsld/render/conflicts';
 import type { ZoomLevel } from '@/features/tsld/render/render-model';
-import { pxPerDayForPreset } from '@/features/tsld/render/time-scale';
 import { addCalendarDays, daysBetween } from '@/features/tsld/render/working-time';
 import { wbsGroupAccessibleName } from '@/features/wbs';
 import { barDatesFor, type BarDateSource } from '@/lib/bar-dates';
@@ -251,6 +252,10 @@ export interface GanttPanelProps {
    * much schedule a screen holds.
    */
   zoomLevel?: ZoomLevel;
+  /** Fitted to the plan, or stepped from the preset. Absent, the chart is at the preset. */
+  scale?: GanttScale | undefined;
+  /** The corner's zoom buttons. Absent, there are none. */
+  zoom?: { stepZoom: (factor: number) => void; fit: () => void } | undefined;
   /**
    * Which persisted dates draw each bar (ADR-0033) — the same value, from the same resolver, that
    * the canvas receives. Absent ⇒ `early`, which is what this panel did unconditionally until
@@ -452,6 +457,8 @@ function GanttPanelBody({
   activities,
   varianceByActivityId,
   zoomLevel = DEFAULT_ZOOM,
+  scale = PRESET_GANTT_SCALE,
+  zoom,
   barDateSource,
   dataDateIso,
   hoursPerDayFor,
@@ -681,9 +688,6 @@ function GanttPanelBody({
   // and the WBS bucket rows cannot disagree about where the Timeline column starts.
   const actionColumns = rowMenuContextFor === undefined ? 0 : 1;
 
-  const pxPerDay =
-    barRegionWidth > 0 ? pxPerDayForPreset(zoomLevel, barRegionWidth) : FALLBACK_PX_PER_DAY;
-
   const rows = useMemo(
     // The derived Unassigned bucket (WBS improvements M3). `buildRows` additionally requires at
     // least one real summary before it emits the bucket — heading a flat plan "Unassigned" would
@@ -700,6 +704,11 @@ function GanttPanelBody({
     [activities, sort, collapsed, barDateSource],
   );
   const span = useMemo(() => rowsDateSpan(rows, barDateSource), [rows, barDateSource]);
+  // One scale for bars, ruler and lines. The fallback stands until the region has been measured.
+  const pxPerDay =
+    barRegionWidth > 0
+      ? ganttPxPerDay(scale, { widthPx: barRegionWidth, preset: zoomLevel, span })
+      : FALLBACK_PX_PER_DAY;
 
   /**
    * The arrows for the rows currently mounted.
@@ -731,7 +740,13 @@ function GanttPanelBody({
     [dependencies, rowIndexById, showAllLinks, selectedActivityId],
   );
   const anchor = span === null ? null : chartAnchor(span);
-  const chartPx = span === null ? 0 : chartWidth(span, pxPerDay);
+  const chartPx =
+    span === null
+      ? 0
+      : scale.base === 'fit'
+        ? // Fitted, the chart fills its region: the room past the last bar is for that bar's name.
+          Math.max(chartWidth(span, pxPerDay), barRegionWidth)
+        : chartWidth(span, pxPerDay);
 
   // `useVirtualizer` returns functions the compiler's analysis cannot prove are safe to memoize, so
   // it skips this WHOLE component's analysis (the `react-hooks/refs`/`set-state-*` diagnostics
@@ -1578,6 +1593,9 @@ function GanttPanelBody({
         >
           {shownTouchNote}
         </div>
+      )}
+      {zoom === undefined || notCalculated ? null : (
+        <GanttZoomControls {...zoom} fitted={scale.base === 'fit' && scale.factor === 1} />
       )}
       {/* The divider itself. `PanelResizer` is the APG window splitter this app already uses for the
           Explorer rail and the Graphite drawer — `role="separator"`, `aria-valuenow`, arrow-key

@@ -36,10 +36,12 @@ export interface TsldToolbarContext {
   /** The active zoom preset (drives the segmented control's pressed state). */
   zoomPreset: ZoomLevel;
   setZoomPreset: (level: ZoomLevel) => void;
+  /** The Gantt is at the preset exactly: false while it is fitted to the plan or stepped away. */
+  ganttFramesPreset: boolean;
   /**
    * True when the TSLD canvas is the mounted surface. The zoom **preset** is shared state that both
-   * views read (ADR-0059 §2), but stepping, fitting and go-to-date are canvas *viewport* commands
-   * with no Gantt equivalent — they shade with a reason there rather than sitting enabled and inert.
+   * views read (ADR-0059 §2), and stepping and fitting act on either; go-to-date is a canvas *viewport*
+   * command with no Gantt equivalent, so it shades with a reason there rather than sitting inert.
    */
   canvasActive: boolean;
   stepZoom: (factor: number) => void;

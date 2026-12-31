@@ -19,8 +19,9 @@
  * Caught by the deferred ux gate, and it is the defect class #158 exists to close, committed while
  * closing it.
  *
- * Every mark is distinguishable WITHOUT colour: critical is a darker fill AND a solid outline,
- * baseline is a dashed outline with no fill, float is a dashed line. A greyscale photocopy of a
+ * It wears the screen's colours: blue done, green to do, red critical, stages on a band. Every mark is
+ * still distinguishable WITHOUT them: critical has a heavy black outline, done work ends at a white
+ * edge, baseline is a thin bar beneath, float is a dashed line. A greyscale photocopy of a
  * programme is the normal case, not the edge case.
  */
 
@@ -42,6 +43,9 @@
     background: var(--background);
     color: var(--foreground);
     color-scheme: light;
+    /* Browsers leave fills off paper unless they are told the fill is the content. Here it is. */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     /* No `font-family` here, deliberately. The product's face is declared once on
        `.tsld-print-container` (`styles/print-document.css`) and inherits into this root.
        This sheet used to override it to `'Inter'` — a face with no `@font-face` and no
@@ -79,6 +83,8 @@
 
   .gantt-print-table th {
     padding: 0 4px 3px;
+    background: var(--muted);
+    border-right: 1px solid #d1d5db;
     border-bottom: 1px solid var(--foreground);
     font-weight: 600;
     text-align: left;
@@ -87,6 +93,7 @@
 
   .gantt-print-table td {
     padding: 0 4px;
+    border-right: 1px solid #e5e7eb;
     border-bottom: 1px solid #e5e7eb;
     overflow: hidden;
     white-space: nowrap;
@@ -106,6 +113,28 @@
 
   .gantt-print-summary {
     font-weight: 600;
+  }
+
+  .gantt-print-stage td {
+    background: var(--canvas-stage-sub);
+    border-right-color: transparent;
+  }
+
+  .gantt-print-stage-top td {
+    background: var(--chrome);
+    color: var(--chrome-foreground);
+    border-right-color: transparent;
+  }
+
+  /* The band stops at the chart, where a dark row would hide its own bar. */
+  .gantt-print-stage td.gantt-print-chart,
+  .gantt-print-stage-top td.gantt-print-chart {
+    background: var(--canvas-stage-row);
+    color: var(--foreground);
+  }
+
+  .gantt-print-critical-row td:first-child {
+    box-shadow: inset 2px 0 0 var(--destructive);
   }
 
   /* ----- the time ruler, repeated per page inside `thead` ----- */
@@ -128,14 +157,40 @@
     border-left: 1px solid #d1d5db;
   }
 
+  .gantt-print-tick-week {
+    position: absolute;
+    bottom: 0;
+    height: 9px;
+    border-left: 1px solid #d1d5db;
+    padding-left: 1px;
+    font-size: 6.5px;
+    font-weight: 400;
+    line-height: 9px;
+    color: var(--muted-foreground);
+  }
+
+  .gantt-print-gridline {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid #e5e7eb;
+  }
+
+  .gantt-print-data-date {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-left: 1.5px solid var(--canvas-bar-done);
+  }
+
   .gantt-print-tick-label {
     position: absolute;
     top: 1px;
     left: 2px;
     font-size: 8px;
-    font-weight: 400;
+    font-weight: 600;
     white-space: nowrap;
-    color: var(--muted-foreground);
+    color: var(--foreground);
   }
 
   /* ----- the bars ----- */
@@ -151,20 +206,22 @@
     top: 50%;
     height: 8px;
     margin-top: -4px;
-    background: #d1d5db;
-    border: 1px solid var(--muted-foreground);
+    background: var(--canvas-bar);
+    border: 1px solid var(--canvas-bar);
     overflow: hidden;
   }
 
   /* Criticality is carried by BOTH a darker fill and a heavier outline, so it survives greyscale. */
   .gantt-print-critical {
-    background: #9ca3af;
+    background: var(--destructive);
     border: 1.5px solid var(--foreground);
   }
 
   .gantt-print-summary-bar {
-    background: var(--muted-foreground);
-    border-color: var(--foreground);
+    height: 6px;
+    margin-top: -3px;
+    background: var(--secondary);
+    border-color: var(--secondary);
   }
 
   .gantt-print-progress {
@@ -172,7 +229,8 @@
     top: 0;
     bottom: 0;
     left: 0;
-    background: #4b5563;
+    background: var(--canvas-bar-done);
+    border-right: 1px solid #fff;
   }
 
   .gantt-print-float {
@@ -187,8 +245,9 @@
   .gantt-print-ghost {
     position: absolute;
     bottom: 1px;
-    height: 4px;
-    border: 1px dashed var(--muted-foreground);
+    height: 3px;
+    background: #9ca3af;
+    border: 1px solid #6b7280;
   }
 
   .gantt-print-diamond {
@@ -200,6 +259,10 @@
     margin-left: -3.5px;
     background: var(--foreground);
     transform: rotate(45deg);
+  }
+
+  .gantt-print-diamond-critical {
+    background: var(--destructive);
   }
 
   /* ----- legend ----- */

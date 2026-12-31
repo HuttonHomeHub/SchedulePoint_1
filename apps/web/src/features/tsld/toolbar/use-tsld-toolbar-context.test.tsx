@@ -78,6 +78,8 @@ function makeModel(): PlanWorkspaceModel {
 function makeCanvasUi(lateOverlay = false): TsldCanvasUiState {
   return {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     canvasControlRef: createRef(),
     requestFit: vi.fn(),
     viewToggles: { ...DEFAULT_VIEW_TOGGLES, lateOverlay },

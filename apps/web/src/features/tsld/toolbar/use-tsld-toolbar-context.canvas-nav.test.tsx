@@ -87,6 +87,8 @@ function makeModel(activities: ActivitySummary[]): PlanWorkspaceModel {
 function makeCanvasUi(navState: Partial<NavState>): TsldCanvasUiState {
   return {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     canvasControlRef: { current: { centerOnDate: spies.centerOnDate } },
     requestFit: vi.fn(),
     viewToggles: DEFAULT_VIEW_TOGGLES,

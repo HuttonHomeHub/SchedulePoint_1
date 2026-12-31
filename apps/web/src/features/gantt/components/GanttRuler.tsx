@@ -27,6 +27,12 @@ const LABEL_GAP_PX = 14;
 
 const MONTH_LABEL_SAMPLES = monthLabelSamples();
 
+/**
+ * The two rows of labels share a band of fixed height, so once the reader's text is much larger than
+ * the default they would overprint. The months stay; the weeks keep their lines and lose their numbers.
+ */
+const WEEK_LABEL_MAX_MONTH_PITCH_PX = MONTH_LABEL_MIN_PITCH_PX * 1.35;
+
 /** The month's type, on the label and on the probe that measures it. */
 const MONTH_LABEL_CLASS = 'text-micro font-semibold whitespace-nowrap';
 
@@ -137,7 +143,7 @@ export function GanttRuler({
             className="border-border absolute bottom-0 h-4 border-l"
             style={{ left: week.x }}
           >
-            {week.label === '' ? null : (
+            {week.label === '' || labelPitchPx > WEEK_LABEL_MAX_MONTH_PITCH_PX ? null : (
               <span className="text-muted-foreground text-micro pointer-events-none absolute bottom-1 left-1 leading-none">
                 {week.label}
               </span>

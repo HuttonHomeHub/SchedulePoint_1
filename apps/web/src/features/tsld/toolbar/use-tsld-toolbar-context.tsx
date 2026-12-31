@@ -303,6 +303,8 @@ export function useTsldToolbarContext({
   const {
     zoomPreset,
     setZoomPreset: setCanvasZoomPreset,
+    ganttScale,
+    setGanttScale,
     canvasControlRef,
     requestFit,
     viewToggles,
@@ -478,9 +480,12 @@ export function useTsldToolbarContext({
   // freed enough of the `react-hooks/refs` analysis budget that the rule reached a THIRD ref read it
   // had never flagged — see `commands/use-viewport-commands` for why that is #85's diagnosis landing
   // rather than a new defect.
-  const { setZoomPreset, stepZoom, goToDate, zoomToSelection } = useViewportCommands({
+  const { setZoomPreset, stepZoom, fit, goToDate, zoomToSelection } = useViewportCommands({
     canvasControlRef,
     setCanvasZoomPreset,
+    setGanttScale,
+    ganttShown: planView === 'gantt',
+    requestFit,
     selectedActivityId,
     selectedActivityName: selectedActivity?.name ?? null,
   });
@@ -521,19 +526,19 @@ export function useTsldToolbarContext({
     return {
       // Frame — the canvas is commanded imperatively via the shared control handle.
       zoomPreset,
+      ganttFramesPreset: ganttScale.base === 'preset' && ganttScale.factor === 1,
       // The three imperative viewport commands live in `commands/use-viewport-commands`
       // (ADR-0078 S11) — see that module for why they had to move.
       setZoomPreset: withDiagram(setZoomPreset),
-      // Stepping, fitting and go-to-date are canvas VIEWPORT commands with no Gantt equivalent (its
-      // scale comes from the preset and its chart already spans the plan). `canvasActive` shades
-      // them with a reason in the Gantt rather than leaving dead buttons.
+      // Go-to-date is a canvas VIEWPORT command with no Gantt equivalent. `canvasActive` shades it with
+      // a reason in the Gantt rather than leaving a dead button. Stepping and fitting work in both.
       canvasActive: planView === 'tsld',
       // One seam for every pen-gated refusal on this toolbar (`docs/TECH_DEBT.md` #114.1). The
       // model owns it because only the model knows whether the missing thing is the role or the
       // pen, and who is holding the pen if so.
       scheduleRefusal: model.scheduleRefusal,
       stepZoom: withDiagram(stepZoom),
-      fit: withDiagram(requestFit),
+      fit: withDiagram(fit),
       // The plan's data date (`plannedStart`) is read-only here: it gates Go-to-date visibility and is
       // the canvas day-zero origin. Its persisted value is edited off-toolbar (plan creation / Edit
       // plan), so there's no write seam here (ADR-0031 two-row amendment).
@@ -872,6 +877,7 @@ export function useTsldToolbarContext({
                 // from the effective-Visual ones — and paper is where that is hardest to notice and
                 // most expensive, because the reader has nothing to compare it against.
                 ...(barDateSource ? { barDateSource } : {}),
+                dataDateIso: plan.plannedStart,
                 ...(hoursPerDayFor ? { hoursPerDayFor } : {}),
                 // **Paper follows the reader's column choice** (`docs/TECH_DEBT.md` #217) — ADR-0103
                 // /#167's "the export is MY picture" one artefact along.
@@ -1027,9 +1033,10 @@ export function useTsldToolbarContext({
     // listed rather than silenced, because an omitted dependency is unverifiable by inspection.
     setZoomPreset,
     model.scheduleRefusal,
+    ganttScale,
     stepZoom,
     goToDate,
-    requestFit,
+    fit,
     plan.plannedStart,
     planView,
     setPlanView,

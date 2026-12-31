@@ -16,6 +16,10 @@
   and Finish. A stated `ghide`, `none` included, is used as written at every width and the width is never
   consulted; the address keeps a stated value even when it equals the standard set. Paper prints the stated
   set, else the standard one. `docs/specs/gantt-narrow-default-columns/`.
+- **Amended:** 2026-12-31 — the Gantt opens on the whole plan and keeps a scale of its own, stepped from that or from
+  the shared zoom preset, so Zoom out, Zoom in and Fit to plan work here as well as in the diagram. Stage rows are bands,
+  done work is blue (`--canvas-bar-done`), and a cell that may not be edited is no longer filled.
+  `docs/specs/gantt-polish/`.
 - **Amends:** ADR-0059 (its §4 "read-only, no dependency arrows" first ship, and its §2 shared time
   axis extended to the inverse direction), ADR-0093 (discharges the promise it left outstanding)
 - **Builds on:** ADR-0022/0023/0033 (recalculation, dates, scheduling modes), ADR-0028 (the pen),

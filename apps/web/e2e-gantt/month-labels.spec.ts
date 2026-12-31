@@ -46,7 +46,7 @@ function readMonthLabels(): { labels: number; overlaps: number; clearance: numbe
   const header = document.querySelector<HTMLElement>('[role="row"][aria-rowindex="1"]');
   const ruler = document.querySelector<HTMLElement>('[data-testid="gantt-ruler"]');
   if (!header || !ruler) throw new Error('no Gantt ruler');
-  const boxes = [...ruler.querySelectorAll<HTMLElement>('span')].map((s) => {
+  const boxes = [...ruler.querySelectorAll<HTMLElement>('[data-gantt-month-label]')].map((s) => {
     const range = document.createRange();
     range.selectNodeContents(s);
     const g = range.getBoundingClientRect();
@@ -138,7 +138,7 @@ test.describe('the Gantt ruler at 200 % text', () => {
         expect(facts.labels, `${framing}: the ruler is not left bare`).toBeGreaterThan(0);
         expect(
           facts.clearance,
-          `${framing}: label bottom sits inside the 34 px ruler`,
+          `${framing}: label bottom sits inside the 40 px ruler`,
         ).toBeGreaterThanOrEqual(0);
       }
     } finally {

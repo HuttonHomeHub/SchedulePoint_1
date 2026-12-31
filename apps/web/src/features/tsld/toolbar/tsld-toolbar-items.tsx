@@ -2232,7 +2232,10 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
               <input
                 type="radio"
                 name="tsld-zoom-preset"
-                checked={ctx.zoomPreset === level}
+                // Unchecked while the Gantt is fitted, so choosing the level it last had is a change.
+                checked={
+                  ctx.zoomPreset === level && (ctx.planView !== 'gantt' || ctx.ganttFramesPreset)
+                }
                 onChange={() => ctx.setZoomPreset(level)}
                 className="accent-primary size-4"
               />
@@ -2248,8 +2251,7 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
     // the deck's Fit did before the cluster existed (`docs/TECH_DEBT.md` #480).
     // **One reason for the group.** Zoom out, Zoom in and Fit to plan are shaded for the same cause, so
     // the panel says it once and all three point at it; the cluster keeps its per-button strings.
-    const zoomReason =
-      id === 'zoom' ? canvasViewportReason(ctx, PANEL_ZOOM_NO_DIAGRAM_REASON) : undefined;
+    const zoomReason = id === 'zoom' && !ctx.hasDiagram ? PANEL_ZOOM_NO_DIAGRAM_REASON : undefined;
     // **Zoom out, Zoom in and Fit to plan in ONE row**, like the cluster (minus, plus, fit): the steps
     // were the part of #480 with no route while a dock squeezes the stage, and stacked as three rows
     // they took View ▾ past its 420 px budget at the floor. `ctx.stepZoom` is wrapped like `ctx.fit`,

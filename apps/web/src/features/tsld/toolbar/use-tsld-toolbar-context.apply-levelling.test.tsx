@@ -95,6 +95,8 @@ function build({
   } as unknown as PlanWorkspaceModel;
   const canvasUi = {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     canvasControlRef: createRef(),
     requestFit: vi.fn(),
     viewToggles: { ...DEFAULT_VIEW_TOGGLES },
