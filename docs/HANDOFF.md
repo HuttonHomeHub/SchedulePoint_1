@@ -268,8 +268,6 @@ terminal that is **root inside a container** (no `sudo`). Do not write down the 
   typecheck 47, unit tests 328, `check:*` gates 129); full run after a one-line web edit 494 s (lint 0, typecheck 31,
   tests 322, gates 125), because a web edit re-runs every web unit test; `--quick` after a one-line API edit 101 s.
   Web unit tests are most of any run that touches web, so `--quick` saves the most on API and package changes.
-  `apps/web/src/features/codes/components/CodesDialog.test.tsx` fails one or two focus assertions on most runs there
-  (a different test each time, also when run alone); it passes on CI, so read it as the box's speed, not the change.
   The session's GitHub token cannot re-run a
   workflow job: a job cancelled by its timeout needs a new commit or the owner's "Re-run failed jobs". Browser tests are not run there. Its test stack is a git-excluded `compose.override.yaml` (database, api and
   web, web on port 3003), with test data only.
