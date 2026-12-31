@@ -1,5 +1,31 @@
 # @repo/web
 
+## 1.18.0
+
+### Minor Changes
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - A project's list of plans now shows when each one finishes and how that compares with its baseline. A client's list of projects shows how many plans each has, their latest finish, and how many are running later than their baseline.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - Editing an activity on the diagram no longer covers the plan. Edit, or a double-click on a bar, opens a small card beside it for the duration and progress, and the card says how the plan's finish moved, with an Undo. "All details…" on the card opens the full editor as before.
+
+### Patch Changes
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - Names on the diagram are cut short less often: the first in a row can use the space to its left, and one at the edge moves inside the window. Where there is room, a name also moves along its bar so a link does not run through it.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - An empty plan now shows "Draw the first activity" in the middle of the diagram, with a line saying what to do next, instead of in the bottom corner.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - "Add your first client" on an empty organisation opens the new client box straight away and takes you to the client you create.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - In the Gantt, the dashed float line now runs above an activity's name instead of through it, on screen and in print.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - New plan now has its start date filled in: today, or the following Monday at a weekend. You can still change it before you create the plan.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - "Stop editing" no longer stands out as the brightest button on the toolbar. It looks like the other buttons that are switched on, in the same place.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - The activities panel under a plan opens taller, so it shows several rows straight away. Its headings stay on one line and names have more room. A height you have set yourself is kept.
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - Viewers no longer see switched-off editing buttons on a plan. They keep everything they can use: finding, filtering, looking, analysing and exporting. Planners and Contributors see what they saw before.
+
 ## 1.17.4
 
 ### Patch Changes

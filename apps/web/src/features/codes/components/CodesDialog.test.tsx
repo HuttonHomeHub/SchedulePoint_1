@@ -102,6 +102,9 @@ const dialog = (): HTMLElement => screen.getByRole('dialog', { name: 'Codes' });
 const settled = async (typeName = 'Area'): Promise<void> => {
   await screen.findByRole('heading', { name: new RegExp(`^${typeName} · `) });
   await screen.findByRole('table', { name: `${typeName} values` });
+  // Opening focuses the selected tab one frame after the types arrive. On a slow machine that frame
+  // could land after a test had begun and take the focus it was about to assert.
+  await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 };
 /**
  * Focus an element the way a browser does: `focus()` and the `focusin` that follows it. This jsdom
