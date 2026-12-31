@@ -31,7 +31,7 @@ import type { PlanPen } from '@/features/plan-lock/api/use-plan-edit-lock';
  *
  * | condition                  | label         | `aria-pressed` | shaded | fill            |
  * | -------------------------- | ------------- | -------------- | ------ | --------------- |
- * | the view's tone is editing | Stop editing  | `true`         | no     | `bg-primary`    |
+ * | the view's tone is editing | Stop editing  | `true`         | no     | `bg-secondary`  |
  * | `actions` contains `start` | Start editing | `false`        | no     | none (the band) |
  * | neither                    | Start editing | `false`        | yes    | none (the band) |
  *
@@ -228,16 +228,16 @@ describe('the pen toolbar item, across every lock branch', () => {
       // was wired to `armed` and every gate here stayed green, including the structural one built
       // for exactly this class (it enumerates registry declarations, and the pen declared none).
       //
-      // `bg-primary` is what makes the pen the row's one amber slab; bare `text-primary` with no
+      // `bg-secondary` is what makes the pen the row's one amber slab; bare `text-primary` with no
       // fill is what an ARMED tool takes. Asserting the absence of the second is the half that
       // discriminates: both class strings contain `primary`, so a fill-only assertion passes
       // against a control wearing both.
       if (want === 'stop') {
-        expect(control.className).toContain('bg-primary');
-        expect(control.className).toContain('text-primary-foreground');
+        expect(control.className).toContain('bg-secondary');
+        expect(control.className).toContain('text-secondary-foreground');
         expect(control.className.split(/\s+/)).not.toContain('text-primary');
       } else {
-        expect(control.className).not.toContain('bg-primary');
+        expect(control.className).not.toContain('bg-secondary');
       }
     },
   );

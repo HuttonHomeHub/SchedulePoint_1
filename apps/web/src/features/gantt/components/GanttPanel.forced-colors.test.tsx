@@ -129,6 +129,8 @@ describe('GanttPanel, forced colours', () => {
     render(<GanttPanel activities={[anActivity({ totalFloat: 5 })]} />);
     const tail = barCell(rows()[0]!).querySelectorAll('span')[0]!;
     expect(tail.className).toContain('border-dashed');
+    // Clear of the centre line, where the bar's name is.
+    expect(tail.className).not.toContain('top-1/2');
     expect(tail.className).not.toContain('forced-colors:');
   });
 

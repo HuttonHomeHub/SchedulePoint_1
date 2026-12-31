@@ -775,6 +775,26 @@ function compareCanonical(
 }
 
 /**
+ * Leave out, for a reader `isReader` describes, every pen-gated item and those in `alsoIds`.
+ *
+ * ADR-0082 shades a control the reader could reach by changing something. A Viewer can change
+ * nothing about their role, so a row of shaded editing commands tells them the same thing a dozen
+ * times and buries what they can use (owner, 2026-12-30). A Contributor, and a Planner without the
+ * pen, still see them shaded with the reason.
+ */
+export function omitForReaders<Ctx>(
+  items: readonly ToolbarItem<Ctx>[],
+  isReader: (ctx: Ctx) => boolean,
+  alsoIds: readonly string[] = [],
+): ToolbarItem<Ctx>[] {
+  return items.map((item) =>
+    item.penGated === true || alsoIds.includes(item.id)
+      ? { ...item, isVisible: (ctx) => !isReader(ctx) && (item.isVisible?.(ctx) ?? true) }
+      : item,
+  );
+}
+
+/**
  * Split an already-ordered list of entries into **runs**: consecutive entries that share a
  * {@link ToolbarItem.cluster} id become one run carrying the cluster, and every other entry is a run
  * of its own with none. Pure and order-preserving, so wrapping a run can never reorder the row or the

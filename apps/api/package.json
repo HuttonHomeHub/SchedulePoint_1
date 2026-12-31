@@ -1,6 +1,6 @@
 {
   "name": "@repo/api",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "private": true,
   "description": "SchedulePoint REST API — NestJS + Prisma + PostgreSQL, documented with OpenAPI.",
   "license": "MIT",

@@ -7,6 +7,18 @@ import type {
 } from '@repo/types';
 import { z } from 'zod';
 
+import { localIsoDate } from '@/lib/format-date';
+
+/**
+ * The start date a new plan is offered: today, or the following Monday at a weekend, because an
+ * organisation's `Standard` calendar works Monday to Friday. Only a suggestion, in a field the
+ * planner sees and can change.
+ */
+export function defaultPlanStart(now: Date = new Date()): string {
+  const daysToMonday = { 6: 2, 0: 1 }[now.getDay()] ?? 0;
+  return localIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysToMonday));
+}
+
 /**
  * Human labels for the plan lifecycle states — the exhaustive source of truth
  * for the web (a `Record<PlanStatus, …>`, so a new `PlanStatus` fails to

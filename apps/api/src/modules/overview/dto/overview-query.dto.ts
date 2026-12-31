@@ -1,6 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsOptional, IsUUID } from 'class-validator';
+import { ArrayMaxSize, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 
 import { toArray } from '../../../common/dto/to-array';
 
@@ -47,4 +47,17 @@ export class OverviewQueryDto {
   @ArrayMaxSize(MAX_RECENT_PLAN_IDS)
   @IsUUID('all', { each: true, message: 'recentPlanIds must each be a UUID.' })
   recentPlanIds?: string[];
+}
+
+/** Which list is asking: **exactly one** parent. The controller refuses both, or neither, with a 422. */
+export class PlanStandingsQueryDto {
+  @ApiPropertyOptional({ format: 'uuid', description: 'Every active plan in this project.' })
+  @ValidateIf((query: PlanStandingsQueryDto) => query.projectId !== undefined)
+  @IsUUID('all', { message: 'projectId must be a UUID.' })
+  projectId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Every active plan under this client.' })
+  @ValidateIf((query: PlanStandingsQueryDto) => query.clientId !== undefined)
+  @IsUUID('all', { message: 'clientId must be a UUID.' })
+  clientId?: string;
 }

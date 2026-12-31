@@ -146,6 +146,17 @@ describe("persist: 'on-change'", () => {
     expect(localStorage.getItem('test-panel')).toBeNull();
   });
 
+  it('reads a stored former default as nobody’s choice, and keeps any other stored size', () => {
+    const former = { ...ON_CHANGE, formerDefault: 260 };
+    localStorage.setItem(former.storageKey, JSON.stringify({ collapsed: true, size: 260 }));
+    const { result } = renderHook(() => useResizablePanelPrefs(former));
+    expect(result.current.size).toBe(former.defaultSize);
+    expect(result.current.collapsed).toBe(true);
+
+    localStorage.setItem(former.storageKey, JSON.stringify({ collapsed: false, size: 270 }));
+    expect(renderHook(() => useResizablePanelPrefs(former)).result.current.size).toBe(270);
+  });
+
   it('stores once the size is set, and then stands against a changed defaultSize', () => {
     const { result, rerender } = renderHook(
       ({ defaultSize }) => useResizablePanelPrefs({ ...ON_CHANGE, defaultSize }),

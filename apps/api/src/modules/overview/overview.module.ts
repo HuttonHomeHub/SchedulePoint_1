@@ -3,7 +3,7 @@ import { Module } from '@nestjs/common';
 import { BaselinesModule } from '../baselines/baselines.module';
 import { OrganizationsModule } from '../organizations/organizations.module';
 
-import { OverviewController } from './overview.controller';
+import { OverviewController, PlanStandingsController } from './overview.controller';
 import { OverviewRepository } from './overview.repository';
 import { OverviewService } from './overview.service';
 
@@ -18,7 +18,7 @@ import { OverviewService } from './overview.service';
   // projection is the ADR-0065/ADR-0121 rule (two implementations drift, and the drift is
   // invisible because each looks right alone).
   imports: [OrganizationsModule, BaselinesModule],
-  controllers: [OverviewController],
+  controllers: [OverviewController, PlanStandingsController],
   providers: [OverviewService, OverviewRepository],
 })
 export class OverviewModule {}

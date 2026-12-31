@@ -14,6 +14,18 @@ import type { Point } from '../geometry';
 export interface WrapClearance {
   /** True where a first line of width `w`, centred at (`cx`, `y`) with line height `lineH`, meets no routed segment. */
   clear(lane: number, cx: number, w: number, y: number, lineH: number): boolean;
+  /**
+   * The centre nearest `cx`, within `[min, max]`, where the box is `gap` clear of every link crossing
+   * its line, or `cx` itself where there is none (or nothing crosses it).
+   */
+  nudge(
+    lane: number,
+    cx: number,
+    w: number,
+    y: number,
+    lineH: number,
+    range: { min: number; max: number },
+  ): number;
   /** How many times the segment index was built (at most once) and how many segments were tested. */
   readonly stats: { builds: number; tests: number };
 }
@@ -45,6 +57,33 @@ export function createWrapClearance(
   };
   return {
     stats,
+    nudge(lane, cx, w, y, lineH, { min, max }) {
+      const GAP = 3;
+      const y0 = y - lineH / 2;
+      const y1 = y + lineH / 2;
+      const reach = w / 2 + GAP;
+      const blocked: [number, number][] = [];
+      // The lane above too: a leg down to this row can end inside the name's own line.
+      for (const l of [lane - 1, lane]) {
+        for (const [a, b] of near(l)) {
+          stats.tests += 1;
+          if (Math.max(a.y, b.y) < y0 || Math.min(a.y, b.y) > y1) continue;
+          const left = Math.min(a.x, b.x) - reach;
+          const right = Math.max(a.x, b.x) + reach;
+          if (right > min && left < max) blocked.push([left, right]);
+        }
+      }
+      const free = (x: number): boolean => blocked.every(([l, r]) => x <= l || x >= r);
+      if (free(cx)) return cx;
+      let best = cx;
+      let cost = Infinity;
+      for (const x of blocked.flat()) {
+        if (x < min || x > max || Math.abs(x - cx) >= cost || !free(x)) continue;
+        best = x;
+        cost = Math.abs(x - cx);
+      }
+      return best;
+    },
     clear(lane, cx, w, y, lineH) {
       const x0 = cx - w / 2;
       const x1 = cx + w / 2;

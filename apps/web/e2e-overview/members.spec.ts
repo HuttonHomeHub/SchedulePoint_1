@@ -187,15 +187,23 @@ test('the Remove button is not clipped at 1024 wide', async ({ page }) => {
   expect(sideways).toBe(false);
 });
 
-/**
- * **"Add your first client" used to end at an empty list with no button of its own.** The link still
- * goes to Clients (opening the dialog from the link would need a new route search param, a decision
- * of its own), but the empty list now holds the action, so the first client is two presses.
- */
+/** The first client is one press from the overview, and creating it lands where the first project is. */
+test('"Add your first client" opens New client and goes to the client it makes', async ({
+  page,
+}) => {
+  await onboard(page, Date.now());
+  await page.getByRole('button', { name: 'Add your first client' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New client' });
+  await dialog.getByLabel('Name').fill('Northgate');
+  await dialog.getByRole('button', { name: 'Create client' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Northgate', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'New project' })).toBeVisible();
+});
+
 test('the empty Clients list holds a button that opens New client', async ({ page }) => {
   const orgSlug = await onboard(page, Date.now());
-  await page.getByRole('link', { name: 'Add your first client' }).click();
-  await expect(page).toHaveURL(new RegExp(`/orgs/${orgSlug}/clients$`));
+  await page.goto(`/orgs/${orgSlug}/clients`);
 
   await page.getByRole('button', { name: 'Create your first client' }).click();
   await expect(page.getByRole('dialog', { name: 'New client' })).toBeVisible();

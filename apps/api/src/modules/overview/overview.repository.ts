@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { PlanStatus } from '@prisma/client';
+import { PlanStatus } from '@prisma/client';
 
 import { isEditedSinceCalculated } from '../../common/schedule-inputs/edited-since-calculated';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -89,6 +89,7 @@ export interface HeldLockRow {
 export interface PlanStandingRow {
   planId: string;
   planName: string;
+  projectId: string;
   projectName: string;
   clientName: string;
   status: PlanStatus;
@@ -273,6 +274,7 @@ export class OverviewRepository {
       Array<{
         plan_id: string;
         plan_name: string;
+        project_id: string;
         project_name: string;
         client_name: string;
         status: PlanStatus;
@@ -292,6 +294,7 @@ export class OverviewRepository {
     >`
       SELECT p.id                   AS plan_id,
              p.name                 AS plan_name,
+             p.project_id           AS project_id,
              pr.name                AS project_name,
              cl.name                AS client_name,
              p.status               AS status,
@@ -345,6 +348,7 @@ export class OverviewRepository {
     return rows.map((row) => ({
       planId: row.plan_id,
       planName: row.plan_name,
+      projectId: row.project_id,
       projectName: row.project_name,
       clientName: row.client_name,
       status: row.status,
@@ -364,6 +368,43 @@ export class OverviewRepository {
       resourceDriverMissingCount: Number(row.resource_driver_missing_count),
       visualConflictCount: Number(row.visual_conflict_count),
     }));
+  }
+
+  /**
+   * The active, unarchived plans under one project or client, newest first, up to `take`; `null` where
+   * the parent is not this organisation's or is not active. The ids {@link findPlanStanding} is asked
+   * for by the project and client lists.
+   */
+  async findPlanIdsUnder(params: {
+    organizationId: string;
+    parent: { projectId: string } | { clientId: string };
+    take: number;
+  }): Promise<string[] | null> {
+    const { organizationId, parent, take } = params;
+    const active = { organizationId, deletedAt: null };
+    const found =
+      'projectId' in parent
+        ? await this.prisma.project.findFirst({
+            where: { ...active, id: parent.projectId },
+            select: { id: true },
+          })
+        : await this.prisma.client.findFirst({
+            where: { ...active, id: parent.clientId },
+            select: { id: true },
+          });
+    if (found === null) return null;
+
+    const plans = await this.prisma.plan.findMany({
+      where: {
+        ...active,
+        status: { not: PlanStatus.ARCHIVED },
+        project: 'projectId' in parent ? { id: found.id } : { clientId: found.id, deletedAt: null },
+      },
+      select: { id: true },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take,
+    });
+    return plans.map((plan) => plan.id);
   }
 
   async findHeldLocks(params: {

@@ -1321,4 +1321,88 @@ describe.skipIf(!hasDatabase)('Organisation overview API (e2e)', () => {
       }
     });
   });
+
+  /** The project and client lists' read (`docs/specs/list-standings/feature-spec.md`). */
+  describe('plan standings under one parent', () => {
+    const STANDINGS = '/api/v1/organizations/acme/plan-standings';
+
+    async function parentsOf(planId: string): Promise<{ projectId: string; clientId: string }> {
+      const plan = await prisma.plan.findUniqueOrThrow({
+        where: { id: planId },
+        select: { projectId: true, project: { select: { clientId: true } } },
+      });
+      return { projectId: plan.projectId, clientId: plan.project.clientId };
+    }
+
+    it('answers for a project and for a client with what the overview says', async () => {
+      const { actor, orgId } = await adminWithOrg();
+      const planId = await createPlan(actor, 'Tower A', 'Client A');
+      await createPlan(actor, 'Elsewhere', 'Client B');
+      await prisma.activity.createMany({
+        data: [{ organizationId: orgId, planId, name: 'Piling', laneIndex: 0 }],
+      });
+      const { projectId, clientId } = await parentsOf(planId);
+
+      const byProject = await actor.agent.get(`${STANDINGS}?projectId=${projectId}`).expect(200);
+      const byClient = await actor.agent.get(`${STANDINGS}?clientId=${clientId}`).expect(200);
+
+      const overview = await fetchOverview(actor);
+      const expected = overview.planStanding?.filter((row) => row.planId === planId);
+      expect(expected).toHaveLength(1);
+      expect(byProject.body.data).toEqual(expected);
+      expect(byClient.body.data).toEqual(expected);
+      expect(byProject.body.meta).toEqual({ hasMore: false });
+    });
+
+    it('leaves out archived and deleted plans, and serves every role', async () => {
+      const { actor, orgId } = await adminWithOrg();
+      const planId = await createPlan(actor, 'Kept');
+      const { projectId } = await parentsOf(planId);
+      const add = async (name: string): Promise<string> =>
+        (
+          await actor.agent
+            .post(`/api/v1/organizations/acme/projects/${projectId}/plans`)
+            .send({ name, plannedStart: '2026-01-01' })
+            .expect(201)
+        ).body.data.id as string;
+      await prisma.plan.update({ where: { id: await add('Old') }, data: { status: 'ARCHIVED' } });
+      await actor.agent.delete(`/api/v1/organizations/acme/plans/${await add('Gone')}`).expect(204);
+
+      for (const role of ['PLANNER', 'CONTRIBUTOR', 'VIEWER'] as const) {
+        const member = await memberWith(orgId, role, `${role.toLowerCase()}@example.com`);
+        const res = await member.agent.get(`${STANDINGS}?projectId=${projectId}`).expect(200);
+        expect((res.body.data as { planId: string }[]).map((row) => row.planId)).toEqual([planId]);
+      }
+    });
+
+    it('answers another organisation’s parent exactly as one that never existed', async () => {
+      const { actor } = await adminWithOrg();
+      const { projectId, clientId } = await parentsOf(await createPlan(actor, 'Private'));
+      const outsider = await signUp('outsider@example.com');
+      await outsider.agent.post('/api/v1/organizations').send({ name: 'Other' }).expect(201);
+      const theirs = '/api/v1/organizations/other/plan-standings';
+      const nowhere = '018f2c1e-0000-7000-8000-000000000001';
+
+      const body = async (query: string): Promise<unknown> => {
+        const res = await outsider.agent.get(`${theirs}?${query}`).expect(404);
+        return (res.body as { error: { code: string; message: string } }).error.message;
+      };
+      expect(await body(`projectId=${projectId}`)).toEqual(await body(`projectId=${nowhere}`));
+      expect(await body(`clientId=${clientId}`)).toEqual(await body(`clientId=${nowhere}`));
+      await outsider.agent.get(`${STANDINGS}?projectId=${projectId}`).expect(404);
+    });
+
+    it('refuses neither parent, both, and a malformed id', async () => {
+      const { actor } = await adminWithOrg();
+      const id = '018f2c1e-0000-7000-8000-000000000001';
+      for (const query of [
+        '',
+        `?projectId=${id}&clientId=${id}`,
+        '?projectId=nope',
+        '?projectId=',
+      ]) {
+        await actor.agent.get(`${STANDINGS}${query}`).expect(422);
+      }
+    });
+  });
 });

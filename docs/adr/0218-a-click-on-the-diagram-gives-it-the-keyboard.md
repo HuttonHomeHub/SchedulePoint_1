@@ -97,6 +97,10 @@ Double-clicking a bar or milestone on the diagram, in the Select tool, opens the
 someone who can edit right now, on **Progress** for someone who cannot edit but can report progress (a Contributor),
 and for anyone else it opens nothing and **announces why**, in the words the Edit button shades itself with.
 
+**Amended 2026-12-30:** for a task, the place it lands is the quick card beside the bar, starting in the first field the
+reader may change; its "All details…" opens the editor as described here
+([ADR-0101](0101-an-editor-is-a-dialog-not-a-drawer.md), amended). The routing and the refusals are unchanged.
+
 - **One routing rule, the buttons' own gates.** `doubleClickRoute` (in `selection-actions.tsx`, beside `deleteRefusal`)
   reads `canEditSchedule` for Edit and `canReportProgress` for Progress and takes the refusal from `penRefusal`, so the
   gesture and the two buttons cannot disagree. Progress is chosen by the role gate alone: a Planner who has not taken

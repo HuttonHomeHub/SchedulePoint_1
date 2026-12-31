@@ -2239,12 +2239,13 @@ test.describe('The plan command surface', () => {
   });
 
   /**
-   * **The pen is the only saturated thing at rest** (toolbar-grid M3, SC-12). With the pen held and
+   * **Nothing on the deck is saturated at rest** (toolbar-grid M3, SC-12; the held pen was the one
+   * exception until 2026-12-30). With the pen held and
    * nothing armed, at the owner's 1912 × 1080, every colour a deck control paints (its ink, the ink of
-   * each glyph and label inside it, and any fill) has OKLCH chroma at most 0.06, except the pen. The
+   * each glyph and label inside it, and any fill) has OKLCH chroma at most 0.06. The
    * chroma is computed in the page from the real computed colours, through a canvas so any colour
-   * syntax the browser keeps is read as the pixels it paints. The pen is also asserted to BE saturated,
-   * so a reading that found nothing cannot pass.
+   * syntax the browser keeps is read as the pixels it paints. An armed tool is then asserted to BE
+   * saturated, so a reading that found nothing cannot pass.
    *
    * A chosen member (Colour by Criticality) is a state and not rest: it is read as well, because the
    * raised fill is the existing `--secondary` and this is what proves the track did not introduce a
@@ -2253,67 +2254,74 @@ test.describe('The plan command surface', () => {
    * **Verified red** by giving the quiet glyph class an amber ink (`text-primary` in
    * `toolbarIconClass`): every labelled control's glyph then reads chroma above the bound.
    */
-  test('the pen is the only saturated control at rest at 1912', async () => {
+  test('no deck control is saturated at rest at 1912, the held pen included', async () => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1912, height: 1080 });
     await page.waitForTimeout(450);
     await holdThePen(page);
     await page.mouse.move(2, 2);
-    const reading = await page.evaluate(() => {
-      const deck = document.querySelector('[role="toolbar"][aria-label="Plan commands"]');
-      if (!deck) throw new Error('the deck was not found');
-      const canvas = document.createElement('canvas');
-      canvas.width = 1;
-      canvas.height = 1;
-      const g = canvas.getContext('2d', { willReadFrequently: true })!;
-      const lin = (v: number): number => {
-        const c = v / 255;
-        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-      };
-      /** OKLCH chroma of a CSS colour, or null when it paints nothing. */
-      const chroma = (css: string): number | null => {
-        g.clearRect(0, 0, 1, 1);
-        g.fillStyle = '#000';
-        g.fillStyle = css;
-        g.fillRect(0, 0, 1, 1);
-        const px = g.getImageData(0, 0, 1, 1).data;
-        if (px[3] === 0) return null;
-        const lr = lin(px[0]!);
-        const lg = lin(px[1]!);
-        const lb = lin(px[2]!);
-        const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
-        const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
-        const sCone = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
-        const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * sCone;
-        const b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * sCone;
-        return Math.hypot(a, b);
-      };
-      const painted: { id: string; part: string; chroma: number }[] = [];
-      for (const control of deck.querySelectorAll('[data-toolbar-focusable]')) {
-        const id = control.getAttribute('data-toolbar-item') ?? '(unnamed)';
-        for (const el of [control, ...control.querySelectorAll('*')]) {
-          if (el.getBoundingClientRect().width < 1) continue;
-          const style = getComputedStyle(el);
-          const ink = chroma(style.color);
-          if (ink !== null)
-            painted.push({ id, part: `${el.tagName.toLowerCase()} ink`, chroma: ink });
-          const fill = chroma(style.backgroundColor);
-          if (fill !== null)
-            painted.push({ id, part: `${el.tagName.toLowerCase()} fill`, chroma: fill });
+    const read = () =>
+      page.evaluate(() => {
+        const deck = document.querySelector('[role="toolbar"][aria-label="Plan commands"]');
+        if (!deck) throw new Error('the deck was not found');
+        const canvas = document.createElement('canvas');
+        canvas.width = 1;
+        canvas.height = 1;
+        const g = canvas.getContext('2d', { willReadFrequently: true })!;
+        const lin = (v: number): number => {
+          const c = v / 255;
+          return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        };
+        /** OKLCH chroma of a CSS colour, or null when it paints nothing. */
+        const chroma = (css: string): number | null => {
+          g.clearRect(0, 0, 1, 1);
+          g.fillStyle = '#000';
+          g.fillStyle = css;
+          g.fillRect(0, 0, 1, 1);
+          const px = g.getImageData(0, 0, 1, 1).data;
+          if (px[3] === 0) return null;
+          const lr = lin(px[0]!);
+          const lg = lin(px[1]!);
+          const lb = lin(px[2]!);
+          const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+          const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+          const sCone = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+          const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * sCone;
+          const b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * sCone;
+          return Math.hypot(a, b);
+        };
+        const painted: { id: string; part: string; chroma: number }[] = [];
+        for (const control of deck.querySelectorAll('[data-toolbar-focusable]')) {
+          const id = control.getAttribute('data-toolbar-item') ?? '(unnamed)';
+          for (const el of [control, ...control.querySelectorAll('*')]) {
+            if (el.getBoundingClientRect().width < 1) continue;
+            const style = getComputedStyle(el);
+            const ink = chroma(style.color);
+            if (ink !== null)
+              painted.push({ id, part: `${el.tagName.toLowerCase()} ink`, chroma: ink });
+            const fill = chroma(style.backgroundColor);
+            if (fill !== null)
+              painted.push({ id, part: `${el.tagName.toLowerCase()} fill`, chroma: fill });
+          }
         }
-      }
-      return painted;
-    });
+        return painted;
+      });
+    const reading = await read();
     expect(reading.length, 'the reading found no painted colour at all').toBeGreaterThan(50);
-    const loud = reading.filter((r) => r.chroma > 0.06 && r.id !== 'pen');
+    const loud = reading.filter((r) => r.chroma > 0.06);
     expect(
       loud,
-      `a deck control other than the pen is saturated at rest: ${JSON.stringify(loud.slice(0, 6))}`,
+      `a deck control is saturated at rest: ${JSON.stringify(loud.slice(0, 6))}`,
     ).toEqual([]);
-    expect(
-      Math.max(...reading.filter((r) => r.id === 'pen').map((r) => r.chroma)),
-      'the pen is not saturated: the reading is about nothing',
-    ).toBeGreaterThan(0.06);
+    // The pinned positive: an armed tool IS saturated, so the reading can find it.
+    await page.locator('[data-toolbar-item="add-activity"]').click();
+    await page.mouse.move(2, 2);
+    const armed = (await read()).filter((r) => r.id === 'add-activity').map((r) => r.chroma);
+    expect(Math.max(...armed), 'the reading cannot find a saturated control').toBeGreaterThan(0.06);
+    // Pressed again, not Escape: an earlier test leaves the Gantt on screen, where Escape does not
+    // disarm Add, and the next test presses it.
+    await page.locator('[data-toolbar-item="add-activity"]').click();
+    await expect(page.locator('[data-toolbar-item="add-activity"]')).toHaveText(/^Add$/);
   });
 
   // Last in the describe: its conflict state mutates the shared plan.

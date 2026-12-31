@@ -60,7 +60,15 @@ import { SheetHeader } from '@/components/ui/sheet';
 import { PanelSurface } from '@/components/ui/surface';
 import { Deck, Toolbar, splitByRow } from '@/components/ui/toolbar';
 import { clampSize } from '@/components/ui/use-resizable-panel-prefs';
-import { type ActivitiesTableCodeBulk, type ActivitiesTableSwimlanes } from '@/features/activities';
+import {
+  ActivityQuickCard,
+  isQuickEditable,
+  seedProgress,
+  useUpdateActivityProgress,
+  type ActivitiesTableCodeBulk,
+  type ActivitiesTableSwimlanes,
+  type ActivityQuickEdit,
+} from '@/features/activities';
 import { useUpdateActivityFields } from '@/features/activities/api/use-activities';
 import { useBaselines, useBaselineVariance } from '@/features/baselines/api/use-baselines';
 import { baselineSlipDays } from '@/features/baselines/model/baseline-slip';
@@ -90,6 +98,7 @@ import {
 } from '@/features/gantt/layout/column-widths';
 import { narrowThreshold } from '@/features/gantt/layout/narrow-default';
 import { settleBarWrite, type GanttBarDrag } from '@/features/gantt/model/bar-drag';
+import { commitCell } from '@/features/gantt/model/cell-commit';
 import type { ParsedHiddenColumns } from '@/features/gantt/model/gantt-view-state';
 import { useGanttColumnWidths } from '@/features/gantt/model/use-gantt-column-widths';
 import { useGanttGridEditing } from '@/features/gantt/model/use-gantt-grid-editing';
@@ -896,7 +905,8 @@ export function ToolbarPlanWorkspace({
 
   // Activities panel: collapsed by default on this surface (drag up / Expand to reveal). Collapse
   // is session-local here; the resizer still persists the height via the shared prefs.
-  const panel = useActivityPanelPrefs();
+  const [bodyHeight, setBodyHeight] = useState(0);
+  const panel = useActivityPanelPrefs(bodyHeight);
   const [collapsed, setCollapsed] = useState(true);
   const [interacted, setInteracted] = useState(false);
   const collapse = useCallback(() => {
@@ -910,7 +920,6 @@ export function ToolbarPlanWorkspace({
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const canvasRowRef = useRef<HTMLDivElement>(null);
-  const [bodyHeight, setBodyHeight] = useState(0);
   const [bodyWidth, setBodyWidth] = useState(0);
   // `null` until the first observation: an unmeasured row is not a zero-high one, so nothing is made
   // `inert` for a height nobody has read (jsdom has no `ResizeObserver` and stays `null`).
@@ -1640,6 +1649,63 @@ export function ToolbarPlanWorkspace({
    * the same reason: the rule there is about a fact BOTH projections must agree on, and a cell
    * editor is a property of one surface.
    */
+  /**
+   * The diagram's quick card. Duration goes through the grid's own `commitCell`, so a value typed on
+   * either surface is read, refused, saved and recorded for undo in one way; progress is the editor's
+   * own report with one number changed.
+   */
+  const reportProgress = useUpdateActivityProgress(model.orgSlug, model.planId);
+  const quickEdit: ActivityQuickEdit = {
+    hoursPerDayFor,
+    duration: canEdit
+      ? model.activityEditorGating.general
+      : {
+          ...model.activityEditorGating.general,
+          writable: false,
+          reason:
+            model.activityEditorGating.general.reason ??
+            'Late dates are a read-only overlay. Turn it off to edit.',
+        },
+    progress: model.activityEditorGating.progress,
+    saveDuration: async (activity, text) => {
+      const result = await commitCell({
+        activity,
+        key: 'duration',
+        text,
+        hoursPerDay: hoursPerDayFor(activity),
+        barDateSource: barDateSource ?? 'early',
+        plannedStartIso: plan.plannedStart ?? null,
+        isWorkingDay: ganttWorkingDay,
+        update: updateActivityFields.mutateAsync,
+      });
+      if (!result.ok) return { ok: false, message: result.failure.message };
+      model.recordActivityUpdate(activity, result.activity);
+      // Asked for outright, as the canvas's own edits do: an hours-only change and a progress report
+      // are not in the signature that recalculates by itself, and the card reports what came of it.
+      model.autoRecalc.notify();
+      return { ok: true };
+    },
+    saveProgress: async (activity, percentComplete) => {
+      const hoursPerDay = hoursPerDayFor(activity);
+      try {
+        await reportProgress.mutateAsync({
+          activityId: activity.id,
+          version: activity.version,
+          hoursPerDay,
+          ...seedProgress(activity, hoursPerDay),
+          percentComplete,
+        });
+        model.autoRecalc.notify();
+        return { ok: true };
+      } catch (error) {
+        return {
+          ok: false,
+          message: error instanceof Error ? error.message : 'Progress could not be saved.',
+        };
+      }
+    },
+  };
+
   const ganttEditing = useGanttGridEditing({
     activities: model.activities.data ?? [],
     gating: model.activityEditorGating,
@@ -1779,6 +1845,26 @@ export function ToolbarPlanWorkspace({
       onAutoArrange={model.onTsldAutoArrange}
       onOpenLogic={model.onOpenLogic}
       onEditActivity={model.onEditActivity}
+      quickEdit={{
+        applies: isQuickEditable,
+        render: (activity, onClose) => (
+          <ActivityQuickCard
+            activity={activity}
+            edit={quickEdit}
+            dates={barDatesFor(activity, barDateSource)}
+            projectFinish={scheduleSummary.data?.projectFinish ?? null}
+            recalc={model.autoRecalc}
+            recalculates={model.canRecalc && plan.plannedStart != null}
+            onUndo={model.undoRedo.canUndo ? model.undoRedo.undo : undefined}
+            onAllDetails={() => {
+              onClose();
+              if (quickEdit.duration.writable) model.onEditActivity(activity);
+              else model.onProgressActivity(activity);
+            }}
+            onClose={onClose}
+          />
+        ),
+      }}
       onDeleteActivity={model.onDeleteActivity}
       // The plural selection's three operations (`docs/specs/canvas-multi-select/` M4). This is the
       // layout the toolbar flag selects, i.e. the one a planner actually gets — wiring only its

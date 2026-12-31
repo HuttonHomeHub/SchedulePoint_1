@@ -1,4 +1,4 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -7,6 +7,9 @@ import {
   PANEL_BODY_PAD_PX,
   PANEL_FOOT_PX,
   PANEL_HEADER_PX,
+  PANEL_DEFAULT_HEIGHT,
+  PANEL_FORMER_DEFAULT_HEIGHT,
+  defaultPanelHeight,
   PANEL_MIN_OPEN,
   PANEL_USEFUL_MIN,
   ROW_PX,
@@ -90,15 +93,34 @@ describe('useActivityPanelPrefs', () => {
     expect(result.current.size).toBe(PANEL_MIN_OPEN);
   });
 
-  it('rewrites a stored 140 as the clamped value (the hook persists its state on mount)', () => {
+  it('opens lower in a short window, so the drawing keeps its minimum under the ruler', () => {
+    expect(defaultPanelHeight(0)).toBe(PANEL_DEFAULT_HEIGHT);
+    expect(defaultPanelHeight(950)).toBe(PANEL_DEFAULT_HEIGHT);
+    // 1280 x 800 and the scaled 1024 x 600, measured.
+    for (const body of [653, 636]) {
+      expect(body - 1 - defaultPanelHeight(body) - 40).toBeGreaterThanOrEqual(CANVAS_MIN_HEIGHT);
+    }
+    expect(defaultPanelHeight(400)).toBe(PANEL_FORMER_DEFAULT_HEIGHT);
+  });
+
+  it('follows the window until it is dragged, and then keeps what was chosen', () => {
+    const { result, rerender } = renderHook(({ body }) => useActivityPanelPrefs(body), {
+      initialProps: { body: 950 },
+    });
+    expect(result.current.size).toBe(PANEL_DEFAULT_HEIGHT);
+    rerender({ body: 653 });
+    expect(result.current.size).toBe(371);
+    act(() => result.current.setSize(390));
+    rerender({ body: 636 });
+    expect(result.current.size).toBe(390);
+  });
+
+  it('opens on several rows for a reader whose browser stored the old default', () => {
     localStorage.setItem(
       'schedulepoint-activity-panel',
-      JSON.stringify({ collapsed: false, size: 140 }),
+      JSON.stringify({ collapsed: false, size: 280 }),
     );
-    renderHook(() => useActivityPanelPrefs());
-    const stored = JSON.parse(localStorage.getItem('schedulepoint-activity-panel') ?? '{}') as {
-      size?: number;
-    };
-    expect(stored.size).toBe(PANEL_MIN_OPEN);
+    const { result } = renderHook(() => useActivityPanelPrefs());
+    expect(result.current.size).toBe(PANEL_DEFAULT_HEIGHT);
   });
 });

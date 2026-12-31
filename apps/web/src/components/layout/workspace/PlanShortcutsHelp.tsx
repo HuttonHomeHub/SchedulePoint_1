@@ -15,7 +15,7 @@ const READ_SHORTCUTS: readonly Shortcut[] = [
   {
     keys: 'Double-click (a bar)',
     action:
-      'Open its editor: General where you can edit, Progress where you can only report progress',
+      'Edit its duration and progress beside the bar; “All details…” there opens the full editor',
   },
   { keys: '?', action: 'Show this help' },
   { keys: 'Esc', action: 'Disarm the current tool, cancel a gesture, or close a popover' },

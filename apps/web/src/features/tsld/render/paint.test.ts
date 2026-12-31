@@ -818,7 +818,7 @@ describe('paintScene — activity labels (Layer 3.6)', () => {
     // Two one-day bars one day apart at 1 px/day: the first's budget is its 2 px plus half of a
     // 1 px gap, which holds no character. The per-bar room test, not the zoom, is what refuses it.
     const ctx = mockCtx();
-    const zoomedOut: Viewport = { ...VIEW, pxPerDay: 1 };
+    const zoomedOut: Viewport = { ...VIEW, pxPerDay: 1, originX: 0 };
     paintNames(
       ctx,
       {
@@ -882,7 +882,7 @@ describe('paintScene — activity labels (Layer 3.6)', () => {
     paintNames(
       ctx,
       { activities: [narrow, neighbour], edges: [], dataDate: DATA_DATE },
-      VIEW,
+      { ...VIEW, originX: -10 }, // against the window's edge, so there is no room to its left
       SIZE,
       PALETTE,
     );
@@ -983,7 +983,7 @@ describe('paintScene — activity labels (Layer 3.6)', () => {
     paintNames(
       ctx,
       { activities: [left, right], edges: [], dataDate: DATA_DATE },
-      VIEW,
+      { ...VIEW, originX: -17 }, // against the window's edge, so there is no room to its left
       SIZE,
       PALETTE,
     );
@@ -1043,7 +1043,7 @@ describe('paintScene — activity labels (Layer 3.6)', () => {
     paintNames(
       ctx,
       { activities: [left, right], edges: [], dataDate: DATA_DATE },
-      VIEW,
+      { ...VIEW, originX: -17 }, // against the window's edge, so there is no room to its left
       SIZE,
       PALETTE,
     );

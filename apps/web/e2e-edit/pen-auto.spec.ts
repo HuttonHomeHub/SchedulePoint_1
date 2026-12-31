@@ -503,19 +503,18 @@ test('a Viewer who opens a free plan does not take the pen', async ({ browser })
     viewer.page.getByText('No one is editing this plan.', { exact: true }),
   ).toBeVisible();
   await expect(viewer.page.getByRole('button', { name: 'Stop editing' })).toHaveCount(0);
-  // The deck may draw the verb shaded, with its reason; what matters is that none is on offer.
-  await expect(
-    viewer.page.getByRole('button', { name: 'Start editing', disabled: false }),
-  ).toHaveCount(0);
+  // A Viewer is not shown the editing commands at all, shaded or not.
+  const deck = viewer.page.getByRole('toolbar', { name: 'Plan commands' });
+  await expect(deck.getByRole('button', { name: 'Critical only' })).toBeVisible();
+  for (const name of ['Start editing', 'Add', 'Link', 'Arrange', 'Share…']) {
+    await expect(deck.getByRole('button', { name, exact: true })).toHaveCount(0);
+  }
   expect(acquires()).toBe(0);
-  // The empty plan says who can help, not only what this reader cannot do (row 1), and that sentence
-  // is what the shaded first-activity button is described by.
+  // The empty plan says who can help, and offers no button this reader could never press.
   await expect(viewer.page.getByTestId('canvas-empty-state')).toContainText(
     'This plan has no activities yet. Ask a Planner to add activities.',
   );
-  await expect(
-    viewer.page.getByRole('button', { name: 'Draw the first activity' }),
-  ).toHaveAccessibleDescription('Ask a Planner to add activities.');
+  await expect(viewer.page.getByRole('button', { name: 'Draw the first activity' })).toHaveCount(0);
   // Read from somebody who could take it: still free.
   expect(await lockState(a, planUrl)).toBe('FREE');
 

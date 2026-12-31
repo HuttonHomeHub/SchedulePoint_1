@@ -1142,6 +1142,12 @@ export interface PaintSceneOptions {
 }
 
 /**
+ * Names in one frame beyond which none is moved off a link. Past a few hundred on screen nobody is
+ * reading individual names, and the search needs the frame's link index.
+ */
+const NAME_NUDGE_MAX = 300;
+
+/**
  * Call `visit(index, top, bottom)` for each swimlane whose rows meet the canvas, in order. The first
  * visible one is found by bisection, so the cost is O(swimlanes in view) however many there are.
  */
@@ -1410,7 +1416,7 @@ export function paintScene(
       },
       f,
     );
-  const textLayout = layoutRowText({
+  const rowText = {
     rows: frame.laneRows,
     view,
     size,
@@ -1419,8 +1425,9 @@ export function paintScene(
     measure: measureLabel,
     // The canvas label (NetPoint grammar M4-T1): the name, with the code before it only while
     // `View ▾ ▸ Markers ▸ Activity codes` is on (spec §4.2 G7).
-    labelOf: (a) => canvasLabel({ code: a.code ?? null, name: a.label }, withCodes),
-  });
+    labelOf: (a: RenderActivity) => canvasLabel({ code: a.code ?? null, name: a.label }, withCodes),
+  };
+  const textLayout = layoutRowText(rowText);
   // A link's facts that do not depend on its route (links-and-labels M2, spec D-5), derived once
   // in `link-facts.ts` so the router can score whether a lagged link's plate has room and the link
   // layer below draws the same plate: the gap a non-driving link waits, and the plate's text.
@@ -2144,7 +2151,17 @@ export function paintScene(
       (y) => Math.floor((y - lane0Top) / LANE_HEIGHT),
       SLACK_CHIP_H / 2,
     );
-    const { steps, legacy, order } = textLayout.names;
+    // Names are drawn with the room at the window's edges too. Not `textLayout`, which the router
+    // reads: that room changes as the reader pans, and a link must not move because they did.
+    const readable = textLayout.names.steps.length <= NAME_NUDGE_MAX;
+    const { steps, legacy, order } =
+      (readable
+        ? layoutRowText({
+            ...rowText,
+            toggles: { ...toggles, dates: false, centreItem: false },
+            edgeRoom: true,
+          }).names
+        : null) ?? textLayout.names;
     for (const entry of order) {
       if ('legacy' in entry) {
         const item = legacy[entry.legacy]!;
@@ -2181,14 +2198,27 @@ export function paintScene(
         if (step.bold) ctx.font = LABEL_FONT;
         continue;
       }
+      // Step aside for a link where the name's own room allows. Both lines of a wrapped name move
+      // together, and a crowded frame skips it (`NAME_NUDGE_MAX`).
+      const nameX =
+        step.slide && readable
+          ? wrapClearance.nudge(
+              byId.get(step.activityId)!.laneIndex,
+              line.x,
+              Math.max(line.width, upper?.width ?? 0),
+              upper ? (upper.y + line.y) / 2 : line.y,
+              upper ? WRAP_LINE_H * 2 : WRAP_LINE_H,
+              step.slide,
+            )
+          : line.x;
       ctx.fillStyle = palette.labelBeside;
       ctx.textAlign = 'center';
       if (upper) {
-        ctx.fillText(upper.text, upper.x, upper.y);
-        noteText(upper.x, upper.width, upper.y, 'center');
+        ctx.fillText(upper.text, nameX, upper.y);
+        noteText(nameX, upper.width, upper.y, 'center');
       }
-      ctx.fillText(line.text, line.x, line.y);
-      noteText(line.x, line.width, line.y, 'center');
+      ctx.fillText(line.text, nameX, line.y);
+      noteText(nameX, line.width, line.y, 'center');
       ctx.textAlign = 'left';
       if (step.bold) ctx.font = LABEL_FONT;
     }

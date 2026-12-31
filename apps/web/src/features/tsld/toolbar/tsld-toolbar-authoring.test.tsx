@@ -229,9 +229,20 @@ describe('TSLD toolbar — canvas-first authoring items (flag on)', () => {
     });
 
     it('shows the Link split-button shaded (not hidden) when the pen is not held', () => {
-      // Two-row rule: shade-don't-hide — a viewer sees the disabled Link tool rather than a gap.
+      // Two-row rule: shade-don't-hide — a Planner sees the disabled Link tool rather than a gap.
       renderToolbar(ctx(), false);
       expect(screen.getByRole('button', { name: 'Link' })).toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('leaves the editing commands out for a Viewer, at every promotion stage', () => {
+      const items = buildTsldToolbarItems();
+      const viewer = ctx({ viewOnly: true, promotion: { stage: 4, pointer: 'fine' } });
+      const seen = items.filter((item) => item.isVisible?.(viewer) ?? true);
+      expect(seen.filter((item) => item.penGated).map((item) => item.id)).toEqual([]);
+      expect(seen.map((item) => item.id)).not.toContain('share');
+      expect(seen.map((item) => item.id)).toEqual(
+        expect.arrayContaining(['today', 'view', 'search', 'filter', 'analysis', 'export']),
+      );
     });
   });
 });

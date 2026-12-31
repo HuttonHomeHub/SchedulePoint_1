@@ -3216,6 +3216,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     canShare: canSharePlan(role),
     canManageLogic,
     penReadOnly,
+    viewOnly: role === 'VIEWER',
     // Unified auto-recalc (ADR-0032 M3): the manual Recalculate button flushes it.
     autoRecalc,
     // Local UI state

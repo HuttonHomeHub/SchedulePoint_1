@@ -89,6 +89,7 @@ import type { CompareGhost, CompareLink } from '../render/paint';
 import { resolveLensPalette } from '../render/palette';
 import { swimlaneMarksOf, type SwimlaneInput } from '../render/project-swimlanes';
 import {
+  activityRect,
   addCalendarDays,
   daysBetween,
   isMilestone,
@@ -131,6 +132,7 @@ import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Disclosure } from '@/components/ui/disclosure';
 import { NoticeStrip } from '@/components/ui/notice-strip';
+import { EmptyState } from '@/components/ui/page';
 import { Surface } from '@/components/ui/surface';
 import {
   buildSelectionBarContext,
@@ -443,6 +445,15 @@ export interface TsldPanelProps {
    * The host owns the dialog, which lives in `features/activities` (ADR-0026 §8); its presence
    * (with {@link onDeleteActivity}) mounts the bar over the selected bar. */
   onEditActivity?: (activity: ActivitySummary) => void;
+  /**
+   * The card beside the bar for duration and progress. With it, Edit and a double-click open the card
+   * for a task, and the editor is its "All details…". Absent ⇒ they open the editor, as in the Gantt.
+   */
+  quickEdit?: {
+    /** Whether the card can edit this activity. Stable: the selection context is memoised on it. */
+    applies: (activity: ActivitySummary) => boolean;
+    render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  };
   /** Delete an activity (host-owned confirm) — the docked selection bar's Delete action (ADR-0031). */
   onDeleteActivity?: (activity: ActivitySummary) => void;
   /**
@@ -679,6 +690,25 @@ interface PendingCreate {
   error: string | null;
 }
 
+/** The box the host's quick-edit card is drawn in; `place` puts it beside its bar. */
+function QuickCardPlace({
+  activity,
+  place,
+  render,
+  onClose,
+}: {
+  activity: ActivitySummary;
+  place: (card: HTMLDivElement | null) => void;
+  render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  onClose: () => void;
+}): React.ReactElement {
+  return (
+    <div ref={place} className="absolute z-20 w-80 max-w-full">
+      {render(activity, onClose)}
+    </div>
+  );
+}
+
 /**
  * The Time-Scaled Logic Diagram (TSLD) panel (ADR-0026). Renders the plan's computed schedule
  * on a Canvas 2D surface paired with a **parallel focusable listbox** (the canvas is
@@ -727,6 +757,7 @@ export function TsldPanel({
   onAutoArrange,
   onOpenLogic,
   onEditActivity,
+  quickEdit,
   onDeleteActivity,
   bulk,
   onDissolveSummary,
@@ -1958,6 +1989,8 @@ export function TsldPanel({
    * `model/dock-strip.ts`, exported so the DECISION can be asserted rather than the DOM
    * (`docs/TECH_DEBT.md` #202(b)); this is the one call site.
    */
+  /** Neither a Planner nor a Contributor (see `omitForReaders`). */
+  const viewOnly = !editingEnabled && !canReportProgress && !canWriteNotes;
   const dockStrip = resolveDockStrip({
     hasConflict: conflict !== null,
     modeStatement,
@@ -1987,6 +2020,37 @@ export function TsldPanel({
   // whole of the difference and is passed as one prop.
   // The memo depends on the render function, not the host object that carries `action` as well.
   const setCodePanel = setCode?.panel;
+  const [quickCardId, setQuickCardId] = useState<string | null>(null);
+  // Closed for good when the selection leaves its bar, so coming back does not reopen it.
+  if (quickCardId !== null && (quickCardId !== selectedId || selection.ids.length !== 1)) {
+    setQuickCardId(null);
+  }
+  const quickApplies = quickEdit?.applies;
+  const quickActivity =
+    quickCardId === null ? undefined : activities.find((a) => a.id === quickCardId);
+  const closeQuickCard = (): void => {
+    setQuickCardId(null);
+    listboxRef.current?.focus();
+  };
+  /** Put the card under the visible middle of its bar, once; above it where there is no room. */
+  const placeQuickCard = (card: HTMLDivElement | null): void => {
+    if (card === null || card.style.left !== '') return;
+    const drawn = renderActivities.find((row) => row.id === quickCardId);
+    const viewport = canvasControlRef.current?.getViewport();
+    const rect =
+      drawn && viewport && dataDate
+        ? activityRect(drawn, viewport.view, dataDate, new Map())
+        : null;
+    const origin = sceneOrigin(wbsBandHeightPx, gutterWidthPx);
+    const { width, height } = viewport?.size ?? { width: 0, height: 0 };
+    const clamp = (value: number, max: number): number => Math.max(8, Math.min(value, max - 8));
+    const middle = rect ? (Math.max(rect.x, 0) + Math.min(rect.x + rect.w, width)) / 2 : 0;
+    const below = rect ? rect.y + rect.h + 14 : 0;
+    const fits = below + card.offsetHeight + 8 <= height;
+    const top = fits || !rect ? below : rect.y - card.offsetHeight - 26;
+    card.style.left = `${String(origin.left + clamp(middle - card.offsetWidth / 2, width - card.offsetWidth))}px`;
+    card.style.top = `${String(origin.top + clamp(top, height - card.offsetHeight))}px`;
+  };
   const selectionCtx = useMemo<SelectionBarContext | null>(
     () =>
       buildSelectionBarContext({
@@ -2001,7 +2065,7 @@ export function TsldPanel({
         clearPlacement,
         onOpenLogic: (a) => onOpenLogic?.(a),
         onNotes,
-        onEdit: (a) => onEditActivity?.(a),
+        onEdit: (a) => (quickApplies?.(a) ? setQuickCardId(a.id) : onEditActivity?.(a)),
         onDelete: (a) => onDeleteActivity?.(a),
         onDissolve: onDissolveSummary,
         onDuplicate: onDuplicateActivity,
@@ -2031,6 +2095,7 @@ export function TsldPanel({
       clearPlacement,
       onOpenLogic,
       onEditActivity,
+      quickApplies,
       onDeleteActivity,
       onDissolveSummary,
       onDuplicateActivity,
@@ -2196,9 +2261,12 @@ export function TsldPanel({
   const activateBar = (id: string): void => {
     if (selectionCtx === null || selectedId !== id) return;
     const route = doubleClickRoute(selectionCtx);
+    const target = activities.find((a) => a.id === id);
     if (route.kind === 'edit') selectionCtx.onEdit();
-    else if (route.kind === 'progress') selectionCtx.onProgress();
-    else announce(route.reason);
+    else if (route.kind === 'progress') {
+      if (target && quickApplies?.(target)) setQuickCardId(id);
+      else selectionCtx.onProgress();
+    } else announce(route.reason);
   };
 
   /**
@@ -3650,79 +3718,6 @@ export function TsldPanel({
           />
         ) : null}
 
-        {/*
-          **The empty-plan state** (ADR-0064 T9). A brand-new plan opens on a correct, draw-ready but
-          completely blank canvas, and nothing on it says what the first gesture is — the surface is
-          at its least self-explanatory exactly when the planner knows least.
-
-          Shaded with a reason rather than hidden without the pen (ADR-0062 M6's finding, twice): a
-          Viewer who cannot see the affordance cannot tell whether the plan is empty or they lack the
-          right. Any activity at all ⇒ nothing renders and the paint is byte-for-byte today's.
-        */}
-        {/*
-          …and only while nothing is armed. Arming a tool replaces this notice with the mode band's
-          instruction: two strips stacked above the same empty canvas told the planner to press a
-          button they had already pressed and to draw, at the same time, in different words. One
-          instruction at a time, and the armed tool's is the one that describes what the next click
-          does.
-        */}
-        {dockStrip === 'empty' ? (
-          <NoticeStrip
-            data-testid="canvas-empty-state"
-            emphasis="dashed"
-            // Without the pen the reason is part of the visible sentence (docs/TECH_DEBT.md #462):
-            // `sr-only`, a sighted pointer user pressing the shaded button got a silent no-op. It
-            // sits in the message so it wraps under reflow — a third flex child beside a truncating
-            // message and a no-wrap button would squeeze both to an ellipsis on a narrow canvas.
-            {...(editingEnabled
-              ? { message: 'This plan has no activities yet.' }
-              : {
-                  messageFit: 'grow' as const,
-                  density: 'comfortable' as const,
-                  message: (
-                    <>
-                      This plan has no activities yet.{' '}
-                      {/* The host's sentence, not a fixed one: this is shown mostly to people for whom
-                          "Start editing" is wrong — a colleague is editing, or the role cannot. */}
-                      <span id={emptyStateReasonId}>
-                        {scheduleRefusal('add activities', 'ask')}
-                      </span>
-                    </>
-                  ),
-                })}
-          >
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-disabled={!editingEnabled}
-              {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
-              onClick={(event) => {
-                if (!editingEnabled) {
-                  event.preventDefault();
-                  return;
-                }
-                // Arming REPLACES this notice with the mode band's instruction (above), which
-                // unmounts the button being pressed — and the band deliberately carries no focusable
-                // element for the `adding` statement. Without a destination, focus reverts to
-                // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
-                // one screen this notice exists to make self-explanatory. So the transition carries
-                // focus to the diagram's parallel listbox, which is both where drawing is operated
-                // from next and the existing pattern for a programmatic move here (the
-                // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
-                // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
-                // shortcut is not this planner asking to be moved, and a focus move with no gesture
-                // behind it is its own defect. The disarm direction needs nothing — focus is on the
-                // listbox by then, so restoring the notice strands no one.
-                listboxRef.current?.focus();
-                setMode('add-activity');
-              }}
-            >
-              Draw the first activity
-            </Button>
-          </NoticeStrip>
-        ) : null}
-
         {dockStrip === 'history' ? historyResultNotice?.node : null}
 
         {/*
@@ -3830,6 +3825,71 @@ export function TsldPanel({
       >
         {showDiagram && dataDate ? (
           <>
+            {/*
+              **The empty-plan state** (ADR-0064 T9): what the first gesture is, on the surface it is
+              made on. In the middle of the diagram, not in the foot row with the other strips: there
+              is nothing here to cover, and in the corner it was the one thing a new planner needed
+              and the last thing they saw. Still ranked with those strips (`resolveDockStrip`), so an
+              armed tool or a conflict replaces it and there is one instruction at a time.
+
+              Shaded with a reason without the pen, and left out for a Viewer. The box takes no pointer events, so the canvas around it still pans.
+            */}
+            {dockStrip === 'empty' ? (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-4">
+                <div
+                  data-testid="canvas-empty-state"
+                  className="bg-background pointer-events-auto rounded-lg"
+                >
+                  <EmptyState
+                    className="py-8"
+                    title={<>This plan has no activities yet. </>}
+                    description={
+                      editingEnabled ? (
+                        'Press the button, then drag across the diagram and type a name.'
+                      ) : (
+                        // The host's sentence, not a fixed one: this is shown mostly to people for whom
+                        // "Start editing" is wrong, because a colleague is editing or the role cannot.
+                        <span id={emptyStateReasonId}>
+                          {scheduleRefusal('add activities', 'ask')}
+                        </span>
+                      )
+                    }
+                    action={
+                      // A Viewer is told who can add activities, not shown a button that will never work.
+                      viewOnly ? undefined : (
+                        <Button
+                          type="button"
+                          aria-disabled={!editingEnabled}
+                          {...(editingEnabled ? {} : { 'aria-describedby': emptyStateReasonId })}
+                          onClick={(event) => {
+                            if (!editingEnabled) {
+                              event.preventDefault();
+                              return;
+                            }
+                            // Arming REPLACES this notice with the mode band's instruction (above), which
+                            // unmounts the button being pressed — and the band deliberately carries no focusable
+                            // element for the `adding` statement. Without a destination, focus reverts to
+                            // <body> and the next Tab restarts at the top of the document (WCAG 2.4.3), on the
+                            // one screen this notice exists to make self-explanatory. So the transition carries
+                            // focus to the diagram's parallel listbox, which is both where drawing is operated
+                            // from next and the existing pattern for a programmatic move here (the
+                            // Next-conflict cycle above). Done HERE, in the button's own click handler, rather
+                            // than in an effect keyed on `mode`: a mode change arriving from the toolbar or a
+                            // shortcut is not this planner asking to be moved, and a focus move with no gesture
+                            // behind it is its own defect. The disarm direction needs nothing — focus is on the
+                            // listbox by then, so restoring the notice strands no one.
+                            listboxRef.current?.focus();
+                            setMode('add-activity');
+                          }}
+                        >
+                          Draw the first activity
+                        </Button>
+                      )
+                    }
+                  />
+                </div>
+              </div>
+            ) : null}
             <TsldCanvas
               onLinkPickStep={handleLinkPickStep}
               dropLinkPickSignal={dropLinkPickSignal}
@@ -3904,6 +3964,16 @@ export function TsldPanel({
               writeGhost={pendingReposition}
               writeBusy={pendingReposition !== null}
             />
+
+            {quickEdit && quickActivity ? (
+              <QuickCardPlace
+                key={quickActivity.id}
+                activity={quickActivity}
+                place={placeQuickCard}
+                render={quickEdit.render}
+                onClose={closeQuickCard}
+              />
+            ) : null}
 
             {pendingCreate ? (
               <CreateActivityPopover

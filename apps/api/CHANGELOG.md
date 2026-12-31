@@ -1,5 +1,11 @@
 # @repo/api
 
+## 1.7.0
+
+### Minor Changes
+
+- [#1470](https://github.com/HuttonHomeHub/SchedulePoint_1/pull/1470) [`7d42229`](https://github.com/HuttonHomeHub/SchedulePoint_1/commit/7d4222928b2d02086f55fda8b88b7233105d0dd0) Thanks [@HuttonHomeHub](https://github.com/HuttonHomeHub)! - A project's list of plans now shows when each one finishes and how that compares with its baseline. A client's list of projects shows how many plans each has, their latest finish, and how many are running later than their baseline.
+
 ## 1.6.2
 
 ### Patch Changes

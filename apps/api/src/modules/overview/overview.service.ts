@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
 import type { Permission, Principal } from '../../common/auth/principal';
-import { ForbiddenError } from '../../common/errors/domain-errors';
+import { ForbiddenError, NotFoundError } from '../../common/errors/domain-errors';
 import { AppConfigService } from '../../config/app-config.service';
 import { BaselineRepository } from '../baselines/baseline.repository';
 import { OrganizationsService } from '../organizations/organizations.service';
@@ -26,6 +26,9 @@ import { baselineMovementOf, flagsOf, orderByFlaggedFirst } from './plan-standin
  * work and not a feed — the ninth entry is what the Project Explorer is for.
  */
 const RECENTLY_CHANGED_LIMIT = 8;
+
+/** Plans one project or client list may ask about: each costs an aggregate over its activities. */
+const STANDINGS_LIMIT = 50;
 
 /**
  * How many held pens the attention section will list. A planner holding more than this has
@@ -267,6 +270,42 @@ export class OverviewService {
   }
 
   /**
+   * Where each plan under one project or client stands: the overview's own calculation, for the two
+   * lists that name every plan rather than the eight changed last
+   * (`docs/specs/list-standings/feature-spec.md`). Newest first.
+   */
+  async standingsUnder(
+    principal: Principal,
+    orgSlug: string,
+    parent: { projectId: string } | { clientId: string },
+  ): Promise<{ items: PlanStandingDto[]; hasMore: boolean }> {
+    const { organization } = await this.organizations.resolveScope(principal, orgSlug);
+    this.assertCan(principal, 'client:read', organization.id);
+    this.assertCan(principal, 'schedule:read', organization.id);
+    const ids = await this.repo.findPlanIdsUnder({
+      organizationId: organization.id,
+      parent,
+      take: STANDINGS_LIMIT + 1,
+    });
+    if (ids === null) {
+      throw new NotFoundError('projectId' in parent ? 'Project not found.' : 'Client not found.');
+    }
+    const page = ids.slice(0, STANDINGS_LIMIT);
+    const rows = await this.repo.findPlanStanding({
+      organizationId: organization.id,
+      planIds: page,
+    });
+    const byId = new Map(rows.map((row) => [row.planId, row]));
+    const ordered = page
+      .map((id) => byId.get(id))
+      .filter((row): row is PlanStandingRow => row !== undefined);
+    return {
+      items: await this.toStanding(organization.id, ordered),
+      hasMore: ids.length > STANDINGS_LIMIT,
+    };
+  }
+
+  /**
    * Compose each plan's standing, resolving every distinct calendar ONCE.
    *
    * Eight plans on this screen, and measured against the deployed database seven distinct calendars
@@ -302,6 +341,7 @@ export class OverviewService {
       return {
         planId: row.planId,
         planName: row.planName,
+        projectId: row.projectId,
         projectName: row.projectName,
         clientName: row.clientName,
         status: row.status,

@@ -52,13 +52,6 @@ describe('the state ladder names its modal tools', () => {
   const MODAL_TOOLS = ['add-activity', 'link-tool', 'marquee-select', 'isolate-logic'] as const;
 
   /**
-   * **`primary` is the pen and only the pen**, which the approved spec states in those words. It is
-   * the row's one amber slab, so a second one would make two controls the loudest thing at once and
-   * neither of them the precondition the fill is meant to name.
-   */
-  const PRIMARY_CONTROLS = ['pen'] as const;
-
-  /**
    * The kind presets the promotion ladder brings out of the Add and Link menus (toolbar-redesign
    * M5). They are **the same fact from the kind's side**: "Add: Start milestone" is pressed when the
    * Add tool is armed *and* the kind is that one, and it arms the tool when pressed, so it takes the
@@ -77,13 +70,10 @@ describe('the state ladder names its modal tools', () => {
     expect([...armed].sort()).toEqual([...MODAL_TOOLS, ...KIND_PRESETS].sort());
   });
 
-  it('exactly the pen declares itself primary', () => {
-    const primary = items.filter((i) => i.activeKind === 'primary').map((i) => i.id);
-
-    // The same pinned positive, for the same reason: a registry that had lost the declaration would
-    // satisfy a set-difference assertion while the pen painted as an ordinary toggle.
-    expect(primary.length, 'no item declares activeKind: "primary"').toBeGreaterThan(0);
-    expect([...primary].sort()).toEqual([...PRIMARY_CONTROLS].sort());
+  it('nothing on the deck is louder than the rest', () => {
+    // The pen was `primary`, an amber slab, until 2026-12-30 (ADR-0133, amended).
+    expect(items.filter((i) => i.activeKind === 'primary').map((i) => i.id)).toEqual([]);
+    expect(items.find((i) => i.id === 'pen')?.isActive).toBeDefined();
   });
 
   it('every other active control resolves to selected, and there are some', () => {
@@ -101,7 +91,7 @@ describe('the state ladder names its modal tools', () => {
   it('a named-kind control is active-capable, or its declaration can never paint', () => {
     // The failure this catches is a real one and silent: `activeKind` without `isActive` is a
     // control that declares a picture it can never take. It reads as covered and is not.
-    for (const id of [...MODAL_TOOLS, ...PRIMARY_CONTROLS]) {
+    for (const id of MODAL_TOOLS) {
       const item = items.find((i) => i.id === id);
       expect(item, `${id} is not in either registry`).toBeDefined();
       expect(item?.isActive, `${id} declares activeKind but no isActive`).toBeDefined();
