@@ -955,6 +955,14 @@
      ladder's 1.5 floor with 0.04 of margin) and 4.95:1 under the dark label ink, whose 4.5:1 floor
      is the next ceiling. */
   --canvas-bar: oklch(0.616 0.13 150);
+  /* Work already done, on a Gantt bar. Blue against the green of work to do, as planners read it in
+     other tools, and dark enough that the two also differ without colour. */
+  --canvas-bar-done: oklch(0.45 0.12 256);
+  /* The bands behind a Gantt's stage rows. The top level is the `chrome` surface; these are the
+     levels under it and the band across the chart. */
+  --canvas-stage: oklch(0.91 0.024 260);
+  --canvas-stage-sub: oklch(0.945 0.014 260);
+  --canvas-stage-row: oklch(0.968 0.008 260);
 
   --radius: 0.625rem;
   /* ----------------------------------------------------------------------- */
@@ -1805,6 +1813,10 @@
   --color-canvas-minimap-frame-fill: var(--canvas-minimap-frame-fill);
 
   --color-canvas-bar: var(--canvas-bar);
+  --color-canvas-bar-done: var(--canvas-bar-done);
+  --color-canvas-stage: var(--canvas-stage);
+  --color-canvas-stage-sub: var(--canvas-stage-sub);
+  --color-canvas-stage-row: var(--canvas-stage-row);
 
   --color-canvas-grid-day: var(--canvas-grid-day);
   --color-canvas-grid-month: var(--canvas-grid-month);

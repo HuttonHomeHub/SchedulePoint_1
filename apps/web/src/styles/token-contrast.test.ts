@@ -1443,3 +1443,24 @@ describe.each(THEME_SELECTORS)(
     });
   },
 );
+
+describe('the Gantt polish: done work and stage bands', () => {
+  const tokens = resolve(':root', 'canvas');
+
+  it('done work is perceivable on the chart, and separate from the work beside it', () => {
+    expect(ratio(tokens, '--canvas', '--canvas-bar-done')).toBeGreaterThanOrEqual(3);
+    // Against green the two also differ in lightness. Against critical red they do not, which is why
+    // a light edge is drawn between done and to do (`GanttPanel`): both sides must clear it.
+    expect(ratio(tokens, '--canvas-bar', '--canvas-bar-done')).toBeGreaterThanOrEqual(1.5);
+    expect(ratio(tokens, '--background', '--destructive')).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(['--canvas-stage', '--canvas-stage-sub', '--canvas-stage-row'])(
+    'text and the row menu are readable on %s',
+    (band) => {
+      expect(ratio(tokens, band, '--foreground')).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(tokens, band, '--muted-foreground')).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(tokens, band, '--secondary')).toBeGreaterThanOrEqual(3);
+    },
+  );
+});

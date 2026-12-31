@@ -92,6 +92,7 @@ import { GanttPanel, usePlanViewMode } from '@/features/gantt';
 import {
   isDefaultWidths,
   NAME_COLUMN_MIN_WIDTH,
+  WIDE_NAME_WIDTH,
   resolveColumnWidths,
   shownColumns,
   pinnedExtraWidth,
@@ -892,7 +893,11 @@ export function ToolbarPlanWorkspace({
   const ganttGridPrefs = useGanttGridPrefs({
     columns: ganttVisibleColumns,
     seedColumns: ganttOpeningColumns,
-    ...(ganttOpening.openingNarrow ? { seedNameWidth: NAME_COLUMN_MIN_WIDTH } : {}),
+    ...(ganttOpening.openingNarrow
+      ? { seedNameWidth: NAME_COLUMN_MIN_WIDTH }
+      : ganttOpening.openingWide
+        ? { seedNameWidth: WIDE_NAME_WIDTH }
+        : {}),
     widths: ganttColumnWidths.widths,
     extraPinnedWidth: ganttExtraPinned,
     codeColumnCount: ganttCodes.columns.length,
@@ -2179,6 +2184,7 @@ export function ToolbarPlanWorkspace({
           // `earlyStart` unconditionally, so a VISUAL plan's chart and diagram disagreed about every
           // hand-placed bar (`docs/TECH_DEBT.md` #135). Flag-off this is always `early`.
           barDateSource={barDateSource}
+          dataDateIso={plan.plannedStart}
           // The Duration column's factor (M2-T1). Host-resolved above, never looked up in the panel.
           hoursPerDayFor={hoursPerDayFor}
           // In-grid editing (M2). Its absence is the read-only grid byte-for-byte, so this prop is

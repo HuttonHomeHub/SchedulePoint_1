@@ -434,12 +434,12 @@ describe('GanttPanel — baseline variance (ADR-0025)', () => {
 
   it('draws a ghost bar for a baselined activity', () => {
     const { container } = withVariance([varianceRow()]);
-    expect(container.querySelector('.border-dashed')).not.toBeNull();
+    expect(container.querySelector('[data-baseline-ghost]')).not.toBeNull();
   });
 
   it('draws no ghost for an activity that was not in the baseline', () => {
     const { container } = withVariance([varianceRow({ inBaseline: false })]);
-    expect(container.querySelector('.border-dashed')).toBeNull();
+    expect(container.querySelector('[data-baseline-ghost]')).toBeNull();
   });
 
   it('keeps the chart column index correct when the variance column is present', () => {
@@ -503,5 +503,46 @@ describe('GanttPanel — a flagged row says why (conflict-reason-on-object, ADR-
       'Constraint not met, placed after its constraint',
     );
     expect(plain).not.toHaveAttribute('aria-description');
+  });
+});
+
+describe('GanttPanel — reading across and down (gantt-polish)', () => {
+  const MILESTONE = anActivity({
+    id: 'm',
+    type: 'FINISH_MILESTONE',
+    name: 'Handover',
+    earlyStart: '2026-02-09',
+    earlyFinish: '2026-02-09',
+  });
+
+  it('names a milestone beside its mark, without announcing the name twice', () => {
+    const { container } = render(<GanttPanel activities={[...TWO, MILESTONE]} />);
+    const label = container.querySelector('[data-milestone-label]');
+    expect(label).toHaveTextContent('Handover');
+    expect(label).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('marks critical rows in the table, and only those', () => {
+    const { container } = render(
+      <GanttPanel activities={[anActivity({ ...TWO[0], isCritical: true }), TWO[1]!]} />,
+    );
+    const marks = container.querySelectorAll('[data-critical-mark]');
+    expect(marks).toHaveLength(1);
+    expect(marks[0]?.closest('[role="row"]')).toHaveAttribute('data-activity-id', 'a');
+  });
+
+  it('draws the data date down the chart only where the chart reaches it', () => {
+    const line = '[data-gantt-data-date-line]';
+    const { container, rerender } = render(<GanttPanel activities={TWO} />);
+    expect(container.querySelector(line)).toBeNull();
+    rerender(<GanttPanel activities={TWO} dataDateIso="2026-02-11" />);
+    expect(container.querySelector(line)).not.toBeNull();
+    rerender(<GanttPanel activities={TWO} dataDateIso="2020-01-01" />);
+    expect(container.querySelector(line)).toBeNull();
+  });
+
+  it('keeps the gridlines out of the accessibility tree', () => {
+    render(<GanttPanel activities={TWO} />);
+    expect(screen.getByTestId('gantt-gridlines')).toHaveAttribute('aria-hidden', 'true');
   });
 });

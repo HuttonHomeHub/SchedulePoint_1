@@ -11,6 +11,7 @@ import {
   chartWidth,
   spanGeometry,
 } from '../layout/bar-geometry';
+import { columnRules } from '../layout/column-rules';
 import {
   DEFAULT_COLUMN_WIDTHS,
   ACTIONS_COLUMN_WIDTH,
@@ -82,6 +83,7 @@ import type { GanttViewStateBundle } from '../model/use-gantt-view-state';
 
 import { GanttCell } from './GanttCell';
 import { GanttColumnEdge } from './GanttColumnEdge';
+import { GanttGridlines } from './GanttGridlines';
 import { GanttLinkOverlay } from './GanttLinkOverlay';
 import type { GanttRowStructureActions } from './GanttRowMenu';
 import { GanttRowMenu, type GanttRowMenuHandle } from './GanttRowMenu';
@@ -202,6 +204,13 @@ const OFF_FLOAT_PATH_ROW_CLASS = 'text-muted-foreground';
  * 12 px and the row stays 28 — the BOX grew, not the glyph. A leaf and a bucket row draw the same
  * empty box so the names line up whatever their kind.
  */
+/** Every column heading, sortable or not, so the header reads as one row. */
+const HEADING_CLASS = 'text-foreground text-xs font-semibold';
+
+/** A bar's or milestone's name beside it. */
+const BAR_LABEL_CLASS =
+  'text-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs whitespace-nowrap';
+
 const DISCLOSURE_SLOT_CLASS =
   'inline-flex size-6 in-data-[workspace-scaled]:size-8 shrink-0 items-center justify-center align-middle';
 
@@ -248,6 +257,8 @@ export interface GanttPanelProps {
    * 2026-08-17 and is still correct for every EARLY-mode plan (`docs/TECH_DEBT.md` #135).
    */
   barDateSource?: BarDateSource;
+  /** The plan's data date, marked on the ruler and down the chart. Absent, nothing is marked. */
+  dataDateIso?: string | null | undefined;
   /**
    * The activity's own working-hours factor (ADR-0068), for the Duration column.
    *
@@ -442,6 +453,7 @@ function GanttPanelBody({
   varianceByActivityId,
   zoomLevel = DEFAULT_ZOOM,
   barDateSource,
+  dataDateIso,
   hoursPerDayFor,
   editing,
   swimlanes,
@@ -1174,6 +1186,23 @@ function GanttPanelBody({
 
   const contentWidth = gridWidth + chartPx;
 
+  // Only where the chart reaches: a data date outside the plan's own dates has nowhere to be drawn.
+  const dataDateOffset =
+    notCalculated || dataDateIso === null || dataDateIso === undefined
+      ? null
+      : daysBetween(safeAnchor, dataDateIso) * pxPerDay;
+  const dataDateX =
+    dataDateOffset !== null && dataDateOffset >= 0 && dataDateOffset <= chartPx
+      ? dataDateOffset
+      : null;
+
+  const gridRules = columnRules([
+    ...COLUMNS.map(resolveColumnWidth),
+    ...codeColumns.map(() => codeWidth),
+    ...(actionColumns === 0 ? [] : [ACTIONS_COLUMN_WIDTH]),
+    ...(showVariance ? [VARIANCE_COLUMN_WIDTH] : []),
+  ]);
+
   return (
     // **The Gantt joins the diagram's surface scope** (ADR-0097 Landing E, L4-2): one drawing
     // ground, one grid vocabulary, one bar palette, in both views of the same plan. That is
@@ -1293,8 +1322,8 @@ function GanttPanelBody({
             style={{ height: RULER_HEIGHT }}
           >
             <div
-              className="bg-background border-border sticky left-0 z-10 flex shrink-0 items-end border-r border-b"
-              style={{ width: gridWidth }}
+              className="bg-muted border-input sticky left-0 z-10 flex shrink-0 items-end border-r border-b"
+              style={{ width: gridWidth, ...gridRules }}
             >
               {COLUMNS.map((column, i) => {
                 const active = sort.key === column.key;
@@ -1325,7 +1354,7 @@ function GanttPanelBody({
                         data-gantt-coarse-exempt="sort"
                         onClick={() => onSort(column.key as GanttSortKey)}
                         className={cn(
-                          'focus-visible:ring-ring flex w-full items-end rounded-sm text-xs font-medium focus-visible:ring-2 focus-visible:outline-none',
+                          'focus-visible:ring-ring flex w-full items-end rounded-sm focus-visible:ring-2 focus-visible:outline-none',
                           // **`min-h-6` is WCAG 2.2 §2.5.8's 24 px floor, not a rhythm choice**
                           // (`docs/TECH_DEBT.md` #214). These six sort controls were **16 px**
                           // tall — the label's own line box, because the button wrapped nothing
@@ -1340,9 +1369,7 @@ function GanttPanelBody({
                           // A scaled workspace lays it out at 32 so it renders at 24 or more (ADR-0222 D3).
                           'min-h-6 in-data-[workspace-scaled]:min-h-8',
                           column.align === 'right' ? 'justify-end text-right' : 'text-left',
-                          active
-                            ? 'text-foreground'
-                            : 'text-muted-foreground hover:text-foreground',
+                          HEADING_CLASS,
                         )}
                       >
                         {column.label}
@@ -1356,7 +1383,8 @@ function GanttPanelBody({
                       // case dressed as its "shade with a reason" case.
                       <span
                         className={cn(
-                          'text-muted-foreground block w-full text-xs font-medium',
+                          'block w-full',
+                          HEADING_CLASS,
                           column.align === 'right' ? 'text-right' : 'text-left',
                         )}
                       >
@@ -1389,7 +1417,7 @@ function GanttPanelBody({
                   className="relative shrink-0 px-2 pb-1"
                   style={{ width: codeWidth }}
                 >
-                  <span className="text-muted-foreground block w-full truncate text-left text-xs">
+                  <span className={cn('block w-full truncate text-left', HEADING_CLASS)}>
                     {column.label}
                   </span>
                   {columnWidths === undefined ? null : (
@@ -1419,7 +1447,7 @@ function GanttPanelBody({
                   role="columnheader"
                   aria-colindex={COLUMNS.length + codeCount + actionColumns + 1}
                   aria-sort="none"
-                  className="text-muted-foreground shrink-0 px-2 pb-1 text-right text-xs leading-tight font-medium"
+                  className={cn('shrink-0 px-2 pb-1 text-right leading-tight', HEADING_CLASS)}
                   style={{ width: VARIANCE_COLUMN_WIDTH }}
                 >
                   Start vs baseline
@@ -1430,19 +1458,33 @@ function GanttPanelBody({
               role="columnheader"
               aria-colindex={COLUMNS.length + codeCount + actionColumns + (showVariance ? 2 : 1)}
               aria-sort="none"
-              className="border-border shrink-0 border-b"
+              className="bg-muted border-input shrink-0 border-b"
               style={{ width: chartPx }}
             >
               <span className="sr-only">Timeline</span>
               {/* No ruler on an uncalculated plan: a date scale over an empty chart would be the
                 invented fact the fallback anchor exists to avoid showing. */}
               {notCalculated ? null : (
-                <GanttRuler anchorIso={safeAnchor} widthPx={chartPx} pxPerDay={pxPerDay} />
+                <GanttRuler
+                  anchorIso={safeAnchor}
+                  widthPx={chartPx}
+                  pxPerDay={pxPerDay}
+                  dataDateX={dataDateX}
+                />
               )}
             </div>
           </div>
 
           <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
+            {notCalculated ? null : (
+              <GanttGridlines
+                anchorIso={safeAnchor}
+                widthPx={chartPx}
+                pxPerDay={pxPerDay}
+                left={gridWidth}
+                dataDateX={dataDateX}
+              />
+            )}
             {/* The logic overlay sits ABOVE the rows and takes no pointer events, so an arrow is
               never a hole in the drag surface — without that the resize handle under a passing
               link would silently stop responding on exactly the dense plans where both matter. */}
@@ -1484,6 +1526,7 @@ function GanttPanelBody({
                 codeColumns,
                 codeWidth,
                 gridWidth,
+                gridRules,
                 scrollRef,
                 resolveColumnWidth,
                 showVariance,
@@ -1598,6 +1641,7 @@ function GanttBucketRowView({
   chartPx,
   pxPerDay,
   gridWidth,
+  gridRules,
   resolveColumnWidth,
   showVariance,
   isTabStop,
@@ -1613,6 +1657,7 @@ function GanttBucketRowView({
   chartPx: number;
   pxPerDay: number;
   gridWidth: number;
+  gridRules: React.CSSProperties;
   /** One width per column, resolved against the pane — see the panel's own docblock. */
   resolveColumnWidth: (column: GanttColumn) => number;
   showVariance: boolean;
@@ -1667,7 +1712,7 @@ function GanttBucketRowView({
         }
       }}
       className={cn(
-        'absolute left-0 flex items-center outline-none',
+        'border-canvas-grid-day absolute left-0 flex items-center border-b outline-none',
         'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset',
         'hover:bg-muted/50',
         offFloatPath && OFF_FLOAT_PATH_ROW_CLASS,
@@ -1679,7 +1724,7 @@ function GanttBucketRowView({
           'border-border bg-background sticky left-0 z-10 flex h-full shrink-0 items-center border-r',
           SELECT_NONE_AFTER_TOUCH,
         )}
-        style={{ width: gridWidth }}
+        style={{ width: gridWidth, ...gridRules }}
       >
         {/* One empty cell per column ahead of the name, so the arrow and label sit where the data
             rows' names do whether or not the hideable Code column is showing. */}
@@ -1736,6 +1781,17 @@ function GanttBucketRowView({
   );
 }
 
+/**
+ * The grid half of a row. The top level's band is navy, which is the `chrome` surface: every name its
+ * cells and its menu read is then the pair already solved for navy, rather than a list of overrides.
+ */
+function GridSide({
+  navy,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement> & { navy: boolean }): React.ReactElement {
+  return navy ? <Surface tone="chrome" {...props} /> : <div {...props} />;
+}
+
 function GanttMessage({
   title,
   children,
@@ -1777,6 +1833,8 @@ interface GanttRowViewProps {
   codeColumns: readonly CodeColumn[];
   codeWidth: number;
   gridWidth: number;
+  /** The lines between the columns, shared with the header ({@link columnRules}). */
+  gridRules: React.CSSProperties;
   /** The horizontal scroller, so a bar drag can scroll the timeline at its edge. */
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** One width per column, resolved against the pane — see the panel's own docblock. */
@@ -1849,6 +1907,7 @@ function GanttRowView({
   predecessorsById,
   rowMenuContextFor,
   gridWidth,
+  gridRules,
   scrollRef,
   resolveColumnWidth,
   variance,
@@ -1882,6 +1941,11 @@ function GanttRowView({
   // reducing it.
   const rowMenuContext = rowMenuContextFor ?? null;
   const badge = constraintBadge(activity);
+  const milestoneLabelled =
+    geometry !== null &&
+    geometry.milestone &&
+    barLabelMode({ chartPx, barRight: geometry.x + 12, labelChars: activity.name.length }) ===
+      'name';
   const labelMode =
     geometry === null || geometry.milestone
       ? 'none'
@@ -1952,7 +2016,8 @@ function GanttRowView({
   const armed = isSelected && moveGate?.movable === true;
   // A summary draws solid unless it is critical, in which case the critical branch below wins and it
   // is an outlined bar; the forced-colours band inside it follows the same branch.
-  const solidSummaryBar = !activity.isCritical && activity.type === 'WBS_SUMMARY';
+  const isStage = activity.type === 'WBS_SUMMARY';
+  const solidSummaryBar = !activity.isCritical && isStage;
 
   /**
    * The finish-edge resize: the start is held and the duration is the WORKING days from it to
@@ -2199,9 +2264,9 @@ function GanttRowView({
         }
       }}
       className={cn(
-        'absolute left-0 flex items-center outline-none',
+        'border-canvas-grid-day absolute left-0 flex items-center border-b outline-none',
         'focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset',
-        isSelected ? 'bg-accent' : 'hover:bg-muted/50',
+        isSelected ? 'bg-accent' : isStage ? 'bg-canvas-stage-row' : 'hover:bg-muted/50',
         // De-emphasis only — the row keeps its tab stop, its `aria-rowindex` and its activation.
         // `visibility: hidden` or a native `disabled` would take it out of the tab order, which is
         // the ADR-0063 M6 defect exactly. The word in the first cell is what carries the meaning
@@ -2210,14 +2275,30 @@ function GanttRowView({
       )}
       style={{ top, height: GANTT_ROW_HEIGHT, width: gridWidth + chartPx }}
     >
-      <div
+      <GridSide
+        navy={isStage && depth === 0}
         className={cn(
           'border-border sticky left-0 z-10 flex h-full shrink-0 items-center border-r',
-          isSelected ? ['bg-accent', FORCED_SELECTED_EDGE] : 'bg-background',
+          isSelected
+            ? ['bg-accent', FORCED_SELECTED_EDGE]
+            : isStage && depth > 0
+              ? depth === 1
+                ? 'bg-canvas-stage'
+                : 'bg-canvas-stage-sub'
+              : 'bg-background',
           !rowHasOpenCell && SELECT_NONE_AFTER_TOUCH,
+          isStage && 'font-semibold',
         )}
-        style={{ width: gridWidth }}
+        // A stage's own figures are totals of the rows below, so its band runs unbroken.
+        style={isStage ? { width: gridWidth } : { width: gridWidth, ...gridRules }}
       >
+        {activity.isCritical && !isStage ? (
+          <span
+            aria-hidden="true"
+            data-critical-mark
+            className="bg-destructive absolute inset-y-1 left-0 w-1 rounded-sm"
+          />
+        ) : null}
         {COLUMNS.map((column, i) => {
           const text = column.value(
             activity,
@@ -2322,14 +2403,10 @@ function GanttRowView({
                 onCommit={editing.commit}
                 onCancel={editing.cancel}
                 registerShow={(show) => registerCellShow?.(`${activity.id}:${cellKey}`, show)}
-                className={cn(column.align === 'right' ? 'text-right' : 'text-left')}
+                className={column.align === 'right' ? 'text-right' : 'text-left'}
                 {...(lead === null ? {} : { lead })}
               >
-                <span
-                  className={cn(activity.type === 'WBS_SUMMARY' && isNameCell && 'font-semibold')}
-                >
-                  {text}
-                </span>
+                <span>{text}</span>
                 {offFloatPath && isNameCell ? (
                   <span className="sr-only"> ({OFF_FLOAT_PATH_LABEL})</span>
                 ) : null}
@@ -2344,16 +2421,13 @@ function GanttRowView({
               aria-colindex={i + 1}
               className={cn(
                 'shrink-0 truncate px-2 text-xs',
-                column.align === 'right' ? 'text-right' : 'text-left',
+                column.align === 'right' ? 'text-right tabular-nums' : 'text-left',
+                column.key === 'totalFloat' && activity.isCritical && 'text-destructive-text',
               )}
               style={{ width: resolveColumnWidth(column) }}
             >
               {lead}
-              <span
-                className={cn(activity.type === 'WBS_SUMMARY' && isNameCell && 'font-semibold')}
-              >
-                {text}
-              </span>
+              <span>{text}</span>
               {/* The de-emphasis in WORDS, in the name cell — the fade above is emphasis alone, and
                 emphasis alone is precisely the WCAG 1.4.1 defect ADR-0055 exists about. Rendered
                 `sr-only` because the sighted cue is the fade and a visible tag on every off-path
@@ -2432,7 +2506,7 @@ function GanttRowView({
             {varianceText(variance)}
           </div>
         ) : null}
-      </div>
+      </GridSide>
 
       <div
         role="gridcell"
@@ -2443,19 +2517,34 @@ function GanttRowView({
         {ghost === null ? null : (
           <span
             aria-hidden="true"
-            className="border-muted-foreground/50 absolute bottom-0.5 h-1.5 rounded-sm border border-dashed"
+            data-baseline-ghost
+            // Bordered as well as filled, because forced colours drops the fill.
+            className="border-muted-foreground/60 bg-muted-foreground/40 absolute bottom-0.5 h-1 border"
             style={{ left: ghost.x, width: ghost.width }}
           />
         )}
         {geometry === null ? null : geometry.milestone ? (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'bg-foreground absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45',
-              FORCED_SOLID_MARK,
-            )}
-            style={{ left: geometry.x }}
-          />
+          <>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rotate-45',
+                activity.isCritical ? 'bg-destructive' : 'bg-foreground',
+                FORCED_SOLID_MARK,
+              )}
+              style={{ left: geometry.x }}
+            />
+            {milestoneLabelled ? (
+              <span
+                aria-hidden="true"
+                data-milestone-label
+                className={BAR_LABEL_CLASS}
+                style={{ left: geometry.x + 12 }}
+              >
+                {activity.name}
+              </span>
+            ) : null}
+          </>
         ) : (
           <>
             {geometry.floatWidth > 0 ? (
@@ -2472,17 +2561,15 @@ function GanttRowView({
             <span
               aria-hidden="true"
               className={cn(
-                'absolute top-1/2 h-3.5 -translate-y-1/2 overflow-hidden rounded-sm',
+                'absolute top-1/2 -translate-y-1/2 overflow-hidden rounded-xs',
+                solidSummaryBar ? 'h-2' : 'h-3.5',
                 // Criticality is carried by BOTH a fill and an outline: colour alone would fail
                 // WCAG 1.4.1, and this is the exact defect class ADR-0055 was written about.
                 activity.isCritical
-                  ? ['bg-destructive/70 ring-destructive ring-2 ring-inset', FORCED_HEAVY_EDGE_BAR]
+                  ? ['bg-destructive ring-foreground/60 ring-1 ring-inset', FORCED_HEAVY_EDGE_BAR]
                   : solidSummaryBar
-                    ? ['bg-foreground/70', FORCED_EDGED_SOLID_BAR]
-                    : [
-                        'bg-canvas-bar/60 ring-canvas-bar/70 ring-1 ring-inset',
-                        FORCED_OUTLINED_BAR,
-                      ],
+                    ? ['bg-secondary', FORCED_EDGED_SOLID_BAR]
+                    : ['bg-canvas-bar', FORCED_OUTLINED_BAR],
                 // The armed state: a selected, movable bar is the one a finger may drag. An OUTLINE
                 // (a shape, offset from the bar) plus grip marks below — never a colour change
                 // alone (WCAG 1.4.1) — and an outline, not a ring, so it composes with the critical
@@ -2511,7 +2598,11 @@ function GanttRowView({
               {geometry.progress > 0 ? (
                 <span
                   className={cn(
-                    'bg-foreground/45 absolute inset-y-0 left-0',
+                    'absolute inset-y-0 left-0',
+                    // Blue is done. The light edge separates it from the work still to do without
+                    // relying on the two hues.
+                    solidSummaryBar ? 'bg-foreground/60' : 'bg-canvas-bar-done',
+                    geometry.progress < 1 && 'border-background border-r',
                     // The ink of the bar it sits in, inverted: `CanvasText` on an outlined bar,
                     // `Canvas` on a solid summary. Keyed on the same branch as the bar's own
                     // form, so a critical summary (an outlined bar) gets the outlined band.
@@ -2545,7 +2636,7 @@ function GanttRowView({
             {labelMode === 'name' ? (
               <span
                 aria-hidden="true"
-                className="text-muted-foreground text-micro pointer-events-none absolute top-1/2 -translate-y-1/2 whitespace-nowrap"
+                className={BAR_LABEL_CLASS}
                 style={{ left: geometry.x + geometry.width + 6 }}
               >
                 {badge === null ? null : (

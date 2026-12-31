@@ -147,7 +147,8 @@ describe('with editing wired in', () => {
     // register keeps recording.
     renderGrid(editingBundle(), [activity({ type: 'WBS_SUMMARY', name: 'Substructure' })]);
     expect(cellUnder('Activity')).toHaveTextContent('Substructure');
-    expect(cellUnder('Activity').querySelector('.font-semibold')).not.toBeNull();
+    // The weight is the row's now, stated once for every cell of a stage's band.
+    expect(cellUnder('Activity').closest('.font-semibold')).not.toBeNull();
   });
 
   it('leaves the non-editable columns as plain cells', () => {
