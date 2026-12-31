@@ -47,6 +47,11 @@ export interface ResizablePanelOptions {
    * `resetSize` then removes the stored value and returns to unplaced.
    */
   persist?: 'mount' | 'on-change';
+  /**
+   * With `persist: 'on-change'`: a size this panel used to store at mount, as its old default. Stored
+   * now, it is nobody's choice, so it is read as unplaced and the panel follows `defaultSize`.
+   */
+  formerDefault?: number;
 }
 
 export interface UseResizablePanelPrefs {
@@ -85,6 +90,7 @@ function readPrefs({
   max,
   defaultSize,
   persist,
+  formerDefault,
 }: ResizablePanelOptions): PanelPrefs {
   const onChange = persist === 'on-change';
   try {
@@ -94,7 +100,9 @@ function readPrefs({
       return {
         collapsed: parsed.collapsed === true,
         size:
-          typeof parsed.size === 'number' && Number.isFinite(parsed.size)
+          typeof parsed.size === 'number' &&
+          Number.isFinite(parsed.size) &&
+          !(onChange && parsed.size === formerDefault)
             ? clampSize(parsed.size, min, max)
             : onChange
               ? null

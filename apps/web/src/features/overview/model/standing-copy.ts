@@ -130,3 +130,37 @@ export function flagSentences(flags: PlanStanding['flags']): string[] {
     .filter(([, count]) => count > 0)
     .map(([key, count]) => FLAG_COPY[key]?.(count) ?? `${key}: ${String(count)}`);
 }
+
+/** The movement in a table cell, where the column already says what it is measured against. */
+export function movementCell(movement: BaselineMovement): string {
+  if (movement.kind === 'UNCHANGED') return 'On baseline';
+  if (movement.kind === 'MOVED') {
+    return slipSentence(movement.workingDays).replace(' than baseline', '');
+  }
+  switch (movement.reason) {
+    case 'NO_BASELINE':
+      return 'No baseline';
+    case 'PLAN_EMPTY':
+      return 'No activities yet';
+    case 'PLAN_NOT_SCHEDULED':
+      return 'Not calculated';
+    case 'BASELINE_HAS_NO_FINISH':
+    case 'CALENDAR_UNUSABLE':
+      return 'Cannot be measured';
+  }
+}
+
+/** A project's plans in one line: how many finish later than the baseline each was measured against. */
+export function projectMovementCell(standings: readonly PlanStanding[]): {
+  text: string;
+  tone: 'warning' | 'neutral';
+} {
+  const measured = standings.filter((s) => s.baselineMovement.kind !== 'NOT_ASSESSABLE');
+  const later = standings.filter((s) => movementTone(s.baselineMovement) === 'warning').length;
+  if (measured.length === 0) return { text: 'No baselines', tone: 'neutral' };
+  if (later === 0) return { text: 'None later', tone: 'neutral' };
+  return {
+    text: `${String(later)} of ${String(standings.length)} plan${standings.length === 1 ? '' : 's'} later`,
+    tone: 'warning',
+  };
+}

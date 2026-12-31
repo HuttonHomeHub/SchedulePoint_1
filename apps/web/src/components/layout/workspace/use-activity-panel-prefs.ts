@@ -51,9 +51,24 @@ export const SHORT_BODY_HYSTERESIS_PX = 24;
 
 /** Static upper bound (a very tall panel is rarely useful); the live max also reserves the canvas. */
 export const PANEL_MAX_HEIGHT = 720;
-export const PANEL_DEFAULT_HEIGHT = 280;
+/** Opens on about four rows, where the window has the room ({@link defaultPanelHeight}). */
+export const PANEL_DEFAULT_HEIGHT = 400;
+/** The default until 2026-12-30, which showed one row. Still the least an unplaced panel opens at. */
+export const PANEL_FORMER_DEFAULT_HEIGHT = 280;
 /** Height always kept for the canvas above, so the panel can never crush it to nothing. */
 export const CANVAS_MIN_HEIGHT = 240;
+/** The rest of the diagram's row: its 40 px time ruler, and the splitter. */
+const CANVAS_ROW_EXTRA_PX = 42;
+
+/**
+ * The height the panel opens at until somebody drags it: {@link PANEL_DEFAULT_HEIGHT}, less whatever
+ * would take the drawing itself below {@link CANVAS_MIN_HEIGHT}. An unmeasured body (`0`) has no say.
+ */
+export function defaultPanelHeight(bodyHeight: number): number {
+  if (bodyHeight <= 0) return PANEL_DEFAULT_HEIGHT;
+  const room = Math.floor(bodyHeight) - CANVAS_MIN_HEIGHT - CANVAS_ROW_EXTRA_PX;
+  return Math.min(PANEL_DEFAULT_HEIGHT, Math.max(PANEL_FORMER_DEFAULT_HEIGHT, room));
+}
 /**
  * Height kept for the canvas ROW while a right dock is open (workspace visual polish item 8's
  * accepted-cost fix, 2026-08-28). Since the dock-pushes-canvas-only restructure, an open dock's
@@ -88,11 +103,14 @@ export function isShortBody(bodyHeight: number, reserve: number, wasShort: boole
   );
 }
 
-export function useActivityPanelPrefs(): UseResizablePanelPrefs {
+export function useActivityPanelPrefs(bodyHeight = 0): UseResizablePanelPrefs {
   return useResizablePanelPrefs({
     storageKey: STORAGE_KEY,
     min: PANEL_MIN_OPEN,
     max: PANEL_MAX_HEIGHT,
-    defaultSize: PANEL_DEFAULT_HEIGHT,
+    defaultSize: defaultPanelHeight(bodyHeight),
+    persist: 'on-change',
+    // Until 2026-12-30 every opened plan stored 280, chosen or not.
+    formerDefault: PANEL_FORMER_DEFAULT_HEIGHT,
   });
 }

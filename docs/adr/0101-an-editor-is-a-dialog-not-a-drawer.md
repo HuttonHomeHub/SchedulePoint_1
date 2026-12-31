@@ -67,6 +67,16 @@ purely spatial.
 dialog._ A drawer is for what you read beside your work; a dialog is for what you sit down and
 fill in. The discriminator is not modality, it is whether the content is a form.
 
+### Amended 2026-12-30: two fields may sit beside the bar
+
+The product owner chose this from three drawn options (the editor in a side panel, the editor moved aside, a small card).
+On the diagram, **Edit** and a double-click on a task open a **quick card** beside its bar with two fields, duration and
+progress, and one line saying how the plan's finish moved. The modal hid the thing a planner was changing it to see.
+
+This does not reopen the decision above. The editor is still a dialog and is one press away as "All details…". The card
+holds two short fields and no sections, so it has none of what failed in the drawer. A third field needs a new decision.
+Milestones, summaries and hammocks have nothing to put in it and open the editor directly, as does every other surface.
+
 ## Alternatives considered
 
 - **Widen the drawer for this subject** (say to 720 px) — rejected on the epic's own terms. At

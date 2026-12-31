@@ -1,7 +1,7 @@
 import type { OrganisationOverview, OrganizationRole } from '@repo/types';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type * as ReactRouter from '@tanstack/react-router';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { rememberPlan } from './model/recent-plans';
@@ -253,7 +253,9 @@ describe('OverviewScreen — the new organisation, role-aware', () => {
     });
 
     expect(await screen.findByText('This organisation is empty')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Add your first client' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Add your first client' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Add your first client' }));
+    expect(screen.getByRole('dialog', { name: 'New client' })).toBeVisible();
   });
 
   it('offers a Viewer no action, and says who can act', async () => {
@@ -263,7 +265,7 @@ describe('OverviewScreen — the new organisation, role-aware', () => {
     });
 
     expect(await screen.findByText('This organisation is empty')).toBeVisible();
-    expect(screen.queryByRole('link', { name: 'Add your first client' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add your first client' })).toBeNull();
     expect(screen.getByText('Ask a Planner or Org Admin to add the first client.')).toBeVisible();
   });
 
@@ -498,6 +500,7 @@ describe('OverviewScreen — announcements', () => {
           {
             planId: 'p1',
             planName: 'Northgate — Phase 1',
+            projectId: 'pr1',
             projectName: 'Northgate',
             clientName: 'Bellway',
             status: 'ACTIVE',

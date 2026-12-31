@@ -721,7 +721,8 @@ export function DataTable<T>({
               contained
                 ? cn(
                     headClassesOf(column),
-                    'bg-background border-border sticky top-0 z-20 border-b',
+                    // One line: this table scrolls sideways, and a wrapped head costs it a row.
+                    'bg-background border-border sticky top-0 z-20 border-b whitespace-nowrap',
                     column.header === pinnedColumn && PIN_HEAD_CONTAINED,
                   )
                 : // `relative` for a screen-reader-only header: an `sr-only` span is `position: absolute`,

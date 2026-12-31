@@ -314,8 +314,8 @@ So, for any command surface:
   with its reason, never hidden. **The Author group no longer wears a locked outline while the pen is not
   held** (toolbar-grid M1, owner decision CQ-2): the shaded ink is the channel, and the pen leading the group
   says why.
-  **`Start editing` is not given the pen's amber fill while the pen is not held**: `primary` is the held
-  state (ADR-0133 D3/D4), and a fill for the other half would need a new prop on `ToolbarButton`.
+  **No control on the deck is louder than the rest at rest**: the held pen (`Stop editing`) takes the ordinary
+  `selected` look (ADR-0133, amended 2026-12-30), and amber on the deck means an armed tool.
 - **`Filter ▾` shows how many attributes are on** (M6 V4a): `ToolbarPopover`'s `badge` draws a count on the
   glyph's corner (`h-3.5`, out past the funnel at `-top-2.5 -right-2`, capped at `9+`) — no width — with the
   sentence ("2 filters on") as its `aria-describedby`.
@@ -1522,6 +1522,9 @@ Each diagram row is **60 px** and carries three things, each with one job:
   (WCAG 2.5.3). A name that would truncate wraps onto two lines sharing the pad above the bar
   (`WRAP_LINE_H`, so the pair stays in its row), but only where the upper line meets no routed link;
   otherwise it truncates. A milestone's name is bold.
+  The first name in a row may use the empty lane to its left, the last stays inside the window, and a name
+  steps sideways, within its own room, off a link that would run through it. None of that moves a link or a
+  bar: routing and Arrange read the name without it (`edgeRoom`, `row-text-layout.ts`).
 - **Under the bar's ends: its dates** (`View ▾ ▸ Dates`, **on by default**, withheld below 4 px a day):
   the start under the start node and the finish under the finish node, each clear of its node's disc.
   A milestone has one date, centred under the triangle.

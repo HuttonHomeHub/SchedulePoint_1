@@ -12,9 +12,11 @@ import {
 
 import type { Principal } from '../../common/auth/principal';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { Paginated } from '../../common/dto/paginated';
+import { ValidationError } from '../../common/errors/domain-errors';
 
-import { OverviewQueryDto } from './dto/overview-query.dto';
-import { OverviewResponseDto } from './dto/overview-response.dto';
+import { OverviewQueryDto, PlanStandingsQueryDto } from './dto/overview-query.dto';
+import { OverviewResponseDto, PlanStandingDto } from './dto/overview-response.dto';
 import { OverviewService } from './overview.service';
 
 /**
@@ -57,5 +59,47 @@ export class OverviewController {
   ): Promise<OverviewResponseDto> {
     // A bare DTO; the response interceptor wraps it as `{ data }` (docs/API.md).
     return this.service.get(principal, orgSlug, query.recentPlanIds ?? []);
+  }
+}
+
+/** Where every plan in one project, or under one client, stands. Read-only; the lists ask for it. */
+@ApiTags('overview')
+@ApiCookieAuth('schedulepoint.session_token')
+@ApiUnauthorizedResponse({ description: 'No valid session.' })
+@ApiForbiddenResponse({
+  description: 'A member without the hierarchy or schedule read permission.',
+})
+@ApiNotFoundResponse({
+  description: 'Organisation, project or client not found (or the caller is not a member).',
+})
+@Controller({ path: 'organizations/:orgSlug/plan-standings', version: '1' })
+export class PlanStandingsController {
+  constructor(private readonly service: OverviewService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "Each active plan's finish, baseline movement and flags, for one project or client.",
+    description:
+      'Newest first, at most 50. `meta.hasMore` says there are more, in which case a total worked ' +
+      'out from these rows would be wrong. Archived plans are left out.',
+  })
+  @ApiOkResponse({ type: PlanStandingDto, isArray: true })
+  @ApiUnprocessableEntityResponse({
+    description: 'Neither or both of `projectId` and `clientId`, or a malformed one.',
+  })
+  async list(
+    @CurrentUser() principal: Principal,
+    @Param('orgSlug') orgSlug: string,
+    @Query() { projectId, clientId }: PlanStandingsQueryDto,
+  ): Promise<Paginated<PlanStandingDto, { hasMore: boolean }>> {
+    const parent =
+      projectId !== undefined && clientId === undefined
+        ? { projectId }
+        : clientId !== undefined && projectId === undefined
+          ? { clientId }
+          : null;
+    if (parent === null) throw new ValidationError('Give exactly one of projectId or clientId.');
+    const { items, hasMore } = await this.service.standingsUnder(principal, orgSlug, parent);
+    return new Paginated(items, { hasMore });
   }
 }

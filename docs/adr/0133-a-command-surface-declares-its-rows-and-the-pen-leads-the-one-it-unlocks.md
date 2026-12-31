@@ -3,6 +3,11 @@
 **Status:** Accepted (M0–M8 landed 2026-09-10)
 **Spec:** [`docs/specs/workspace-console/`](../specs/workspace-console/)
 
+> **Amended 2026-12-30 (product owner).** The held pen takes the ordinary `selected` look, not
+> `primary`: `Stop editing` was the loudest control on the screen and is the one a planner presses
+> least. No deck control is `primary` now. The pen keeps its place at the head of the row (D5), and
+> the primitive keeps the rung and its at-most-one rule (D4).
+
 ## Context
 
 The plan workspace's command band was navy chrome with a light card drawn inside it for each group,

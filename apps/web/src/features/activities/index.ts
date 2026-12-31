@@ -41,6 +41,12 @@ export { CreateActivityButton } from './components/CreateActivityButton';
 export { ActivityCreateDialog } from './components/ActivityCreateDialog';
 export { ActivityEditorDialog } from './components/ActivityEditorDialog';
 export {
+  ActivityQuickCard,
+  isQuickEditable,
+  type ActivityQuickEdit,
+} from './components/ActivityQuickCard';
+export { seedProgress } from './components/activity-editor-seeds';
+export {
   deriveActivityEditorGating,
   type ActivityEditorGating,
 } from './lib/activity-editor-gating';

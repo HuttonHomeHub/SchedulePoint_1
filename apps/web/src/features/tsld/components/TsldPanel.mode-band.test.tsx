@@ -43,6 +43,7 @@ function Harness({
   arm,
   activities = [A, B],
   canEdit = true,
+  reportsProgress = true,
   scheduleRefusal,
   onLink,
   onOpenLogic,
@@ -52,6 +53,8 @@ function Harness({
   arm: 'select' | 'add-activity' | 'link' | 'loe' | 'marquee';
   activities?: ActivitySummary[];
   canEdit?: boolean;
+  /** `false` with `canEdit` false is a Viewer: the role that can change nothing. */
+  reportsProgress?: boolean;
   scheduleRefusal?: (action: string) => string | null;
   onLink?: React.ComponentProps<typeof TsldPanel>['onLink'];
   onOpenLogic?: (activity: ActivitySummary) => void;
@@ -81,6 +84,7 @@ function Harness({
         dependencies={NO_DEPS}
         dataDate="2026-01-01"
         canEdit={canEdit}
+        canReportProgress={reportsProgress}
         {...(scheduleRefusal ? { scheduleRefusal } : {})}
         canvasUi={canvasUi}
         onCreate={() => Promise.resolve({ recalcConflict: null })}
@@ -251,6 +255,22 @@ describe('TsldPanel — canvas empty state (T9)', () => {
     expect(screen.getByTestId('canvas-empty-state')).toHaveTextContent(
       'This plan has no activities yet. Ask a Planner to add activities.',
     );
+  });
+
+  it('tells a Viewer who can help, and offers no button that will never work', () => {
+    render(
+      <Harness
+        arm="select"
+        activities={[]}
+        canEdit={false}
+        reportsProgress={false}
+        scheduleRefusal={(action) => `Ask a Planner to ${action}.`}
+      />,
+    );
+    expect(screen.getByTestId('canvas-empty-state')).toHaveTextContent(
+      'This plan has no activities yet. Ask a Planner to add activities.',
+    );
+    expect(screen.queryByRole('button', { name: 'Draw the first activity' })).toBeNull();
   });
 
   it('says nothing once the plan has any activity at all', () => {

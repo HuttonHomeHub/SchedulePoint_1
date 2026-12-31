@@ -118,3 +118,10 @@ function isRealDay(year: number, month: number, day: number): string | null {
   }
   return date.toISOString().slice(0, 10);
 }
+
+/** The calendar day `date` falls on where the reader is, as `YYYY-MM-DD`. */
+export function localIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}

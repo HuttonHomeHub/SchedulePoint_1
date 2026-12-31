@@ -1,5 +1,5 @@
 import type { ActivitySummary, DependencySummary } from '@repo/types';
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const announce = vi.hoisted(() => vi.fn());
@@ -47,10 +47,22 @@ function activity(id: string, name: string, laneIndex: number): ActivitySummary 
 const NO_DEPS: DependencySummary[] = [];
 
 function mount(
-  over: { canEdit?: boolean; canReportProgress?: boolean; wired?: boolean; mode?: 'link' } = {},
+  over: {
+    canEdit?: boolean;
+    canReportProgress?: boolean;
+    wired?: boolean;
+    mode?: 'link';
+    quick?: boolean;
+  } = {},
 ) {
   const onEditActivity = vi.fn();
   const onProgress = vi.fn();
+  const quickEdit = {
+    applies: (a: ActivitySummary) => a.id === 'a',
+    render: (a: ActivitySummary, onClose: () => void) => (
+      <button onClick={onClose}>Card for {a.name}</button>
+    ),
+  };
   const utils = render(
     <TsldPanel
       activities={[activity('a', 'Excavate', 0), activity('b', 'Pour', 1)]}
@@ -62,6 +74,7 @@ function mount(
       {...(over.wired === false
         ? {}
         : { onOpenLogic: vi.fn(), onEditActivity, onDeleteActivity: vi.fn(), onProgress })}
+      {...(over.quick ? { quickEdit } : {})}
       fill
     />,
   );
@@ -126,6 +139,57 @@ describe('TsldPanel — double-click a bar', () => {
     doubleClick(canvas);
     expect(onEditActivity).not.toHaveBeenCalled();
     expect(announce).not.toHaveBeenCalledWith('Take the pen to change this activity.');
+  });
+});
+
+describe('TsldPanel — the quick card', () => {
+  const card = (): HTMLElement | null => screen.queryByRole('button', { name: /^Card for/ });
+
+  it.each([
+    ['someone who can edit', { canEdit: true, canReportProgress: true }],
+    ['someone who can only report progress', { canReportProgress: true }],
+  ])('opens beside the bar instead of the editor for %s', (_who, gates) => {
+    const { canvas, onEditActivity, onProgress } = mount({ ...gates, quick: true });
+    doubleClick(canvas);
+    expect(card()).toHaveTextContent('Card for Excavate');
+    expect(onEditActivity).not.toHaveBeenCalled();
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
+  it('leaves an activity it cannot edit to the editor', () => {
+    const { canvas, onEditActivity } = mount({ canEdit: true, quick: true });
+    doubleClick(canvas, { ...ON_BAR, clientY: laneMid(1) });
+    expect(card()).toBeNull();
+    expect(onEditActivity).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('opens nothing for a reader who can do neither', () => {
+    const { canvas } = mount({ quick: true });
+    doubleClick(canvas);
+    expect(card()).toBeNull();
+    expect(announce).toHaveBeenCalledWith('Take the pen to change this activity.');
+  });
+
+  it('hands the keyboard back to the list when closed', () => {
+    const { canvas } = mount({ canEdit: true, quick: true });
+    doubleClick(canvas);
+    fireEvent.click(card() as HTMLElement);
+    expect(card()).toBeNull();
+    expect(document.activeElement).toHaveAttribute('role', 'listbox');
+  });
+
+  it('closes when another bar is selected, and does not come back with its own', () => {
+    const { canvas } = mount({ canEdit: true, quick: true });
+    const press = (at: typeof ON_BAR): void => {
+      fireEvent.pointerDown(canvas, at);
+      fireEvent.pointerUp(canvas, at);
+      fireEvent.click(canvas);
+    };
+    doubleClick(canvas);
+    press({ ...ON_BAR, clientY: laneMid(1) });
+    expect(card()).toBeNull();
+    press(ON_BAR);
+    expect(card()).toBeNull();
   });
 });
 

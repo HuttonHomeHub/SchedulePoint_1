@@ -63,7 +63,7 @@ function panelBody(page: Page): Locator {
   return page.getByTestId('activities-panel-body');
 }
 
-/** Seed enough rows to overflow the panel's 280 px default height at every measured width. */
+/** Seed enough rows to overflow the panel's default height at every measured width. */
 async function seedSixty(page: Page, orgSlug: string): Promise<void> {
   const specs = Array.from({ length: 60 }, (_, i) => ({
     name: `Activity ${String(i + 1).padStart(2, '0')}`,
@@ -317,7 +317,7 @@ test.describe('the activities panel scrolls as one region, header pinned', () =>
 
   test('a selection keeps rows on screen at the default panel height', async ({ page }) => {
     // Found by the M0 harness, not by this suite: ticking a row opens the bulk-assign bar above
-    // the table, and in the default 280px panel it squeezed the region to 50px — the pinned header
+    // the table, and in the then-default 280px panel it squeezed the region to 50px — the pinned header
     // and not one row. The region now has a floor and the panel body scrolls the rest. Asserted as
     // "a data row is painted inside the region", because a region height alone passes against a
     // region that is tall and entirely under its own header.
@@ -735,7 +735,9 @@ test.describe('the short-body swap, one pointer', () => {
     expect(await page.evaluate(() => document.activeElement === document.body)).toBe(false);
   });
 
-  test('case 6 (SC-A3): at 1280 x 800 the fine layout is unchanged', async ({ page }) => {
+  test('case 6 (SC-A3): at 1280 x 800 the panel shows rows and leaves the diagram its minimum', async ({
+    page,
+  }) => {
     test.setTimeout(240_000);
     await shortPlan(page, STAMP + 3002, { width: 1280, height: 800 });
     const height = async (l: Locator): Promise<number> => {
@@ -743,19 +745,16 @@ test.describe('the short-body swap, one pointer', () => {
       if (!b) throw new Error('no box');
       return Math.round(b.height);
     };
-    // M0 (m0-measurement.md §1): collapsed canvas 562, panel box 280 at this size.
+    // M0 (m0-measurement.md §1): collapsed canvas 562 at this size.
     expect(await height(canvasEl(page))).toBe(562);
     await expandButton(page).click();
     await expect(collapseButton(page)).toBeVisible();
     await expect(page.getByText(NOTE)).toHaveCount(0);
     await expect(canvasEl(page)).toBeVisible();
-    expect(
-      await height(page.getByRole('region', { name: 'Activities', exact: true })),
-    ).toBeLessThan(280);
     const panel = page.getByTestId('activities-panel-body').locator('xpath=ancestor::section[1]');
-    // The section sits in a 280 px box, minus the splitter, so allow the 4 px it spends.
-    expect(await height(panel)).toBeGreaterThanOrEqual(276);
-    expect(await height(panel)).toBeLessThanOrEqual(280);
+    // Its 400 px default does not fit here, so it opens on what the drawing's 240 leaves.
+    expect(await height(panel)).toBeGreaterThan(300);
+    expect(await height(panel)).toBeLessThan(400);
     expect(await height(canvasEl(page))).toBeGreaterThanOrEqual(240);
   });
 

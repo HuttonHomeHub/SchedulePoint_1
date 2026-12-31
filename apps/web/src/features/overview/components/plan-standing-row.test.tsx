@@ -34,6 +34,7 @@ function standing(over: Partial<PlanStanding> = {}): PlanStanding {
   return {
     planId: 'p1',
     planName: 'Northgate — Phase 1',
+    projectId: 'pr1',
     projectName: 'Northgate',
     clientName: 'Bellway',
     status: 'ACTIVE',

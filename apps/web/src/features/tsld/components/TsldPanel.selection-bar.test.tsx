@@ -96,9 +96,9 @@ describe('TsldPanel — docked selection-actions bar (mount)', () => {
     expect(h.onOpenLogic).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }));
   });
 
-  it('pen-gates edit/delete when the viewer cannot edit the schedule', () => {
+  it('pen-gates edit/delete when the pen is not held', () => {
     const h = handlers();
-    renderWithSelection({ ...h, canEdit: false });
+    renderWithSelection({ ...h, canEdit: false, canReportProgress: true });
     const bar = selectionBar()!;
     for (const label of ['Edit', 'Delete']) {
       const btn = barButton(bar, label);
@@ -107,6 +107,18 @@ describe('TsldPanel — docked selection-actions bar (mount)', () => {
     }
     expect(h.onEditActivity).not.toHaveBeenCalled();
     expect(h.onDeleteActivity).not.toHaveBeenCalled();
+  });
+
+  it('leaves out for a Viewer what their role can never do, and keeps what it can', () => {
+    renderWithSelection({ ...handlers(), canEdit: false });
+    const bar = selectionBar()!;
+    const names = within(bar)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+    expect(names).toEqual(expect.arrayContaining(['Logic', 'Resources']));
+    for (const gone of ['Edit', 'Delete', 'Duplicate', 'Notes', 'Progress']) {
+      expect(names).not.toContain(gone);
+    }
   });
 
   it('runs edit and delete on the selected activity when editing is allowed', () => {

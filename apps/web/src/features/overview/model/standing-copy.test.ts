@@ -1,6 +1,14 @@
+import type { BaselineMovement, PlanStanding } from '@repo/types';
 import { describe, expect, it } from 'vitest';
 
-import { flagSentences, movementSentence, movementTone, slipSentence } from './standing-copy';
+import {
+  flagSentences,
+  movementCell,
+  movementSentence,
+  movementTone,
+  projectMovementCell,
+  slipSentence,
+} from './standing-copy';
 
 /**
  * **One case per state, because the failure this section exists to prevent is a state with no
@@ -151,5 +159,32 @@ describe('slipSentence', () => {
 
   it('says "On baseline" for none rather than zero days', () => {
     expect(slipSentence(0)).toBe('On baseline');
+  });
+});
+
+describe('the list cells', () => {
+  const moved = (workingDays: number) =>
+    ({ kind: 'MOVED', workingDays, baselineFinish: '2027-01-01', baselineName: 'B' }) as const;
+
+  it('says the movement without repeating the column heading', () => {
+    expect(movementCell(moved(1))).toBe('1 working day later');
+    expect(movementCell(moved(-3))).toBe('3 working days earlier');
+    expect(movementCell({ kind: 'UNCHANGED', baselineFinish: '', baselineName: 'B' })).toBe(
+      'On baseline',
+    );
+    expect(movementCell({ kind: 'NOT_ASSESSABLE', reason: 'PLAN_NOT_SCHEDULED' })).toBe(
+      'Not calculated',
+    );
+  });
+
+  it('never calls an unmeasured project unmoved', () => {
+    const plan = (baselineMovement: BaselineMovement) => ({ baselineMovement }) as PlanStanding;
+    const none = plan({ kind: 'NOT_ASSESSABLE', reason: 'NO_BASELINE' });
+    expect(projectMovementCell([none]).text).toBe('No baselines');
+    expect(projectMovementCell([none, plan(moved(-2))]).text).toBe('None later');
+    expect(projectMovementCell([none, plan(moved(4))])).toEqual({
+      text: '1 of 2 plans later',
+      tone: 'warning',
+    });
   });
 });

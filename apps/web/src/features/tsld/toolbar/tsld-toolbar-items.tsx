@@ -108,7 +108,11 @@ import type {
   ToolbarLabelVisibility,
   ToolbarRow,
 } from '@/components/ui/toolbar/toolbar-registry';
-import { defineToolbar, type ToolbarItem } from '@/components/ui/toolbar/toolbar-registry';
+import {
+  defineToolbar,
+  omitForReaders,
+  type ToolbarItem,
+} from '@/components/ui/toolbar/toolbar-registry';
 import {
   toolbarControlVariants,
   toolbarIconClass,
@@ -3160,12 +3164,9 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
         if (view.tone === 'neutral' && !penVerbs(ctx).canStart) return PEN_ROLE_REFUSAL;
         return view.message;
       },
-      // **`primary`, never `armed`** — the state the approved plan (M3-T2) named and M3 shipped
-      // without, so M5's first version reached for `armed` and made the pen and an armed tool one
-      // picture. That is the collision `toolbar-styles.ts` records having already fixed once, in
-      // the opposite direction. See that CVA's state-ladder docblock.
+      // Held is `selected`, the look of every other control that is on. It was `primary`, a solid amber
+      // slab, which made the way OUT of editing the loudest thing on the screen (owner, 2026-12-30).
       isActive: (ctx) => penVerbs(ctx).canStop,
-      activeKind: 'primary',
       render: (ctx, api) =>
         ctx.penLock ? (
           <PlanPenControl
@@ -3571,10 +3572,13 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
   // menus read, after the triggers they sort behind are registered. Each is visible only while the
   // viewport has reached its stage, so below the first stage the registry resolves exactly as it did
   // before the ladder and every command is in its menu.
-  return defineToolbar<TsldToolbarContext>([
-    ...registered,
-    ...derivePromotedItems(ALL_PROMOTION_ENTRIES, registered, reachedStage),
-  ]);
+  return defineToolbar<TsldToolbarContext>(
+    omitForReaders(
+      [...registered, ...derivePromotedItems(ALL_PROMOTION_ENTRIES, registered, reachedStage)],
+      (ctx) => ctx.viewOnly === true,
+      ['pen', 'share'],
+    ),
+  );
 }
 
 /**
