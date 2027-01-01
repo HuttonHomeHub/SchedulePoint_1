@@ -144,3 +144,36 @@ test('an arrow does not steal the pointer from the bar underneath it', async ({ 
   const svg = page.locator('[data-testid="gantt-scroll"] svg').first();
   await expect(svg).toHaveCSS('pointer-events', 'none');
 });
+
+/**
+ * **The logic pane under the chart** (`docs/specs/gantt-logic-pane/`): the sentence comes from what the
+ * engine stored, and a name in it is a way to get there. Only a real recalculation can say which link
+ * drives, so a unit test can only repeat what it was told.
+ */
+test('the pane says what drives the selected activity, and goes there', async ({ page }) => {
+  test.setTimeout(180_000);
+  await planWithLink(page);
+  await showGantt(page);
+  const pane = page.getByRole('region', { name: 'Logic of the selected activity' });
+  await expect(pane.getByText(/Select an activity/)).toBeVisible();
+
+  await ganttRow(page, 'Seeded 1').click();
+  await expect(pane.getByText('Why it sits here')).toBeVisible();
+  await expect(pane.locator('[data-why-here]')).toContainText(
+    'Seeded 0 (finish to start) is driving it.',
+  );
+  await expect(pane.getByRole('table', { name: /Successors/ })).toContainText('Seeded 2');
+
+  await pane.getByRole('button', { name: 'Go to Seeded 2' }).click();
+  await expect(ganttRow(page, 'Seeded 2')).toHaveAttribute('aria-selected', 'true');
+  await expect(pane.locator('[data-why-here]')).toContainText('Seeded 1');
+
+  // It opens the editor on its links, and folds out of the way.
+  await pane.getByRole('button', { name: 'Edit links…' }).click();
+  const editor = page.getByRole('dialog');
+  await expect(editor.getByRole('tab', { name: /Logic/, selected: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeHidden();
+  await pane.getByRole('button', { name: 'Logic pane' }).click();
+  await expect(pane.locator('[data-why-here]')).toHaveCount(0);
+});

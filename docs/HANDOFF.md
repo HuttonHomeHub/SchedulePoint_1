@@ -3,16 +3,19 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Updated 2026-12-31**, during the Gantt polish. Everything after that section is from earlier sessions.
+**Updated 2027-01-01**, at the end of the Gantt work. Everything after that section is from earlier sessions.
 
 ## The current work: the Gantt, in two pull requests (the owner, 2026-12-31)
 
 The owner asked for the Gantt to be polished after an XER viewer they liked, in place of a whole-app redesign that was
 proposed and parked the same day (draft in `~/sp-ux/shelved/new-look/` on the development box).
 
-1. **The look, the opening view and print** (`docs/specs/gantt-polish/`). The owner has used it and said "Looks good".
-2. **A logic pane under the Gantt**: predecessors, successors and why an activity sits where it does. Next. It needs its
-   own short spec, goes on port 3003 for the owner to use, and merges only after they agree.
+1. **The look, the opening view and print** (`docs/specs/gantt-polish/`): merged into `dev` as #1474.
+2. **A logic pane under the Gantt** (`docs/specs/gantt-logic-pane/`): the owner has used it and chose to keep it, open the
+   first time.
+
+Both are released only when the owner says "Ship It". Nothing further is approved on the Gantt. Known and not done: names
+are cut short in the table on a small laptop, and the legend describes the diagram's marks only.
 
 **Ask the owner with clickable questions**, never a typed list. A standing rule from 2026-12-31.
 

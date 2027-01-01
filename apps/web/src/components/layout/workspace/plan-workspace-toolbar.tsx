@@ -1,4 +1,4 @@
-import type { ActivitySummary } from '@repo/types';
+import type { ActivitySummary, DependencySummary } from '@repo/types';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -83,12 +83,14 @@ import {
   useCodesDialog,
   useTableCodeColumns,
 } from '@/features/codes';
+import { formatLag, lagEndpoint, lagHoursPerDay } from '@/features/dependencies';
 import {
   FloatPathsPanel,
   useFloatPathsPanelPrefs,
   FLOAT_PATHS_PANEL_MIN_WIDTH,
 } from '@/features/float-paths';
 import { GanttPanel, usePlanViewMode } from '@/features/gantt';
+import { GanttLogicPane } from '@/features/gantt/components/GanttLogicPane';
 import {
   isDefaultWidths,
   NAME_COLUMN_MIN_WIDTH,
@@ -2039,6 +2041,37 @@ export function ToolbarPlanWorkspace({
   // `eslint-plugin-react-hooks` v7. The memo would also buy nothing today for a second reason
   // measured there — nothing downstream is `React.memo`'d, so a stable reference has no comparison
   // to pass.
+  // The logic pane's own jump: it selects, and the grid brings the row into view. Honoured only while
+  // that activity is still the selection, so choosing anything else hands the scroll back.
+  const [logicRevealId, setLogicRevealId] = useState<string | null>(null);
+  const ganttSelectedId = model.selectedActivityId ?? model.logicActivity?.id;
+  const { onSelectionChange, setLogicActivity } = model;
+  const goToGanttActivity = useCallback(
+    (activityId: string): void => {
+      const target = model.activities.data?.find((a) => a.id === activityId);
+      if (target === undefined) return;
+      onSelectionChange(activityId);
+      setLogicActivity(target);
+      setLogicRevealId(activityId);
+    },
+    [model.activities.data, onSelectionChange, setLogicActivity],
+  );
+  const ganttLagText = useCallback(
+    (dependency: DependencySummary): string => {
+      const endpoint = (id: string) => lagEndpoint(model.activities.data?.find((a) => a.id === id));
+      return formatLag(
+        dependency,
+        lagHoursPerDay(dependency.lagCalendar, {
+          calendars: model.calendars.data ?? [],
+          ...(plan.calendarId === null ? {} : { planCalendarId: plan.calendarId }),
+          predecessor: endpoint(dependency.predecessor.id),
+          successor: endpoint(dependency.successor.id),
+        }),
+      );
+    },
+    [model.activities.data, model.calendars.data, plan.calendarId],
+  );
+
   const ganttSelectionInput: SelectionContextInput = {
     // The whole of the difference. The two canvas-only items (zoom-to-selection, isolate) gate
     // on `canvas !== null` and therefore do not render here — absent rather than shaded, because
@@ -2255,25 +2288,43 @@ export function ToolbarPlanWorkspace({
               // below: it is the newest instruction the planner gave. It holds only while that
               // activity is still the selection, so choosing anything else hands the scroll back.
               { bringIntoViewActivityId: undoRevealId }
-            : healthDockActive && healthRevealId !== null
-              ? // A health-offender press outranks both standing sources while its dock is open: it
-                // is the planner's NEWEST explicit instruction, where search nav and float paths are
-                // standing states that may have been set minutes ago. Cleared when the dock closes,
-                // so this cannot go stale over the other two — the "whichever is set is an accident"
-                // trap the comment above warns about, answered in writing for the third source.
-                { bringIntoViewActivityId: healthRevealId }
-              : revisionsDockActive && revisionRevealId !== null
-                ? // The comparison's row press, on the same footing and for the same reason. It sits
-                  // BELOW health rather than above only because the two docks are mutually exclusive
-                  // (`right-docks.ts`), so the order between them is unreachable — stated rather than
-                  // left as an apparent precedence somebody later "fixes" without knowing it is inert.
-                  { bringIntoViewActivityId: revisionRevealId }
-                : searchNavActive && ctx.currentMatchId !== null
-                  ? { bringIntoViewActivityId: ctx.currentMatchId }
-                  : floatPaths.emphasisIds.size > 0 && model.selectedActivityId !== null
-                    ? { bringIntoViewActivityId: model.selectedActivityId }
-                    : {})}
+            : logicRevealId !== null && logicRevealId === ganttSelectedId
+              ? { bringIntoViewActivityId: logicRevealId }
+              : healthDockActive && healthRevealId !== null
+                ? // A health-offender press outranks both standing sources while its dock is open: it
+                  // is the planner's NEWEST explicit instruction, where search nav and float paths are
+                  // standing states that may have been set minutes ago. Cleared when the dock closes,
+                  // so this cannot go stale over the other two — the "whichever is set is an accident"
+                  // trap the comment above warns about, answered in writing for the third source.
+                  { bringIntoViewActivityId: healthRevealId }
+                : revisionsDockActive && revisionRevealId !== null
+                  ? // The comparison's row press, on the same footing and for the same reason. It sits
+                    // BELOW health rather than above only because the two docks are mutually exclusive
+                    // (`right-docks.ts`), so the order between them is unreachable — stated rather than
+                    // left as an apparent precedence somebody later "fixes" without knowing it is inert.
+                    { bringIntoViewActivityId: revisionRevealId }
+                  : searchNavActive && ctx.currentMatchId !== null
+                    ? { bringIntoViewActivityId: ctx.currentMatchId }
+                    : floatPaths.emphasisIds.size > 0 && model.selectedActivityId !== null
+                      ? { bringIntoViewActivityId: model.selectedActivityId }
+                      : {})}
         />
+        {/* Under the chart, for the selected activity. It gives way to the Activities panel, which needs
+            the same room and has each row's own way into its links. */}
+        {collapsed ? (
+          <GanttLogicPane
+            activity={model.activities.data?.find((a) => a.id === ganttSelectedId)}
+            activities={model.activities.data ?? []}
+            dependencies={model.dependencies.data ?? []}
+            source={barDateSource}
+            dataDate={plan.plannedStart}
+            isWorkingDay={ganttWorkingDay}
+            lagText={ganttLagText}
+            onGoTo={goToGanttActivity}
+            onOpenEditor={model.onOpenLogic}
+            canEdit={model.canEditSchedule}
+          />
+        ) : null}
         {/*
           The object-action bar, in the Gantt (M1). `CanvasDock` portals it into the Activities
           handle row when that outlet is registered and renders it in place when it is not — the
