@@ -5,6 +5,7 @@ import {
   DAY_TICK_MIN_PX,
   MONTH_LABEL_MIN_PITCH_PX,
   monthLabelSamples,
+  buildWeekTicks,
 } from './ruler-ticks';
 
 /**
@@ -168,5 +169,33 @@ describe('buildRulerTicks', () => {
       expect(samples).toHaveLength(12);
       for (const s of samples) expect(s).toMatch(/2027/);
     });
+  });
+});
+
+describe('buildWeekTicks', () => {
+  it('puts a line on every Monday, named by its day of the month', () => {
+    // 1 Feb 2026 is a Sunday, so the first Monday is one day in.
+    const ticks = buildWeekTicks('2026-02-01', 100, 4);
+    expect(ticks.map((t) => t.x)).toEqual([4, 32, 60, 88]);
+    expect(ticks.map((t) => t.label)).toEqual(['02', '09', '16', '23']);
+  });
+
+  it('names every second week when they are too close together for all of them', () => {
+    const labels = buildWeekTicks('2026-02-01', 100, 2).map((t) => t.label);
+    expect(labels.filter((l) => l !== '')).toHaveLength(4);
+    expect(labels).toHaveLength(8);
+  });
+
+  it('keeps the same weeks named when the first date moves', () => {
+    const named = (anchor: string): string[] =>
+      buildWeekTicks(anchor, 100, 2)
+        .map((t) => t.label)
+        .filter((l) => l !== '');
+    expect(named('2026-02-08')[0]).toBe(named('2026-02-01')[1]);
+  });
+
+  it('draws nothing once the weeks are too close to follow', () => {
+    expect(buildWeekTicks('2026-02-01', 500, 1.9)).toEqual([]);
+    expect(buildWeekTicks('2026-02-01', 0, 6)).toEqual([]);
   });
 });

@@ -23,9 +23,9 @@ describe('barLabelMode', () => {
   });
 
   it('withholds at the boundary rather than overflowing by a pixel', () => {
-    // 10 chars ≈ 60px + 8px gap = 68. At barRight 740 of 800 that is exactly 808 — over.
+    // 10 chars ≈ 65px + 8px gap = 73. At barRight 740 of 800 that is 813 — over.
     expect(barLabelMode({ chartPx: 800, barRight: 740, labelChars: 10 })).toBe('none');
-    expect(barLabelMode({ chartPx: 800, barRight: 732, labelChars: 10 })).toBe('name');
+    expect(barLabelMode({ chartPx: 800, barRight: 727, labelChars: 10 })).toBe('name');
   });
 });
 

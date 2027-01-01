@@ -56,6 +56,10 @@ export const DEFAULT_COLUMN_WIDTHS: Readonly<Record<ResizableColumnKey, number>>
 /** The Activity column's width when the pane is first seeded; it is elastic afterwards. */
 export const DEFAULT_NAME_WIDTH = 180;
 
+/** The same, where the view opens at least this wide: a large screen has room for whole names. */
+export const WIDE_FRAME_PX = 1500;
+export const WIDE_NAME_WIDTH = 270;
+
 /** Bounds for one column. 48 px keeps a sort button and a few glyphs; 400 px is a whole name. */
 export const COLUMN_MIN = 48;
 export const COLUMN_MAX = 400;
@@ -68,7 +72,7 @@ export const CHART_MIN_WIDTH = 240;
  * because what it protects is the **chart's** usable width — and that requirement does not shrink
  * when the window does. It is a ceiling on the pane, **not on the columns**: see {@link gridCeiling}.
  */
-export const GANTT_GRID_MAX_WIDTH = 720;
+export const GANTT_GRID_MAX_WIDTH = 840;
 
 /**
  * The **name** column's floor. Everything else is fixed, so this is the column that absorbs the

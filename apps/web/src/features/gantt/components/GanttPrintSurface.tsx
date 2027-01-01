@@ -25,9 +25,10 @@ import {
   type GanttActivityRow,
   type GanttBucketRow,
 } from '../layout/row-model';
-import { buildRulerTicks } from '../layout/ruler-ticks';
+import { buildRulerTicks, buildWeekTicks } from '../layout/ruler-ticks';
 import type { GanttColumnKey } from '../model/gantt-view-state';
 
+import { daysBetween } from '@/features/tsld/render/working-time';
 import type { BarDateSource } from '@/lib/bar-dates';
 import { codeCellText, type CodeColumn } from '@/lib/code-columns';
 import { mountPrintDocument, type PrintDocumentDeps } from '@/lib/print-document';
@@ -63,6 +64,9 @@ const PRINT_ROW_HEIGHT = 20;
 
 /** Height of the ruler band inside the repeating table header. */
 const PRINT_RULER_HEIGHT = 26;
+
+/** Room a month's name needs on paper; one that would run off the page is left off. */
+const PRINT_MONTH_LABEL_WIDTH = 42;
 
 /** Print column widths, keyed to the shared `GANTT_COLUMNS` semantics. */
 const PRINT_COLUMN_WIDTHS: Record<string, number> = {
@@ -110,6 +114,8 @@ export interface GanttPrintSurfaceProps {
    * nobody in that room can compare it against the diagram.
    */
   barDateSource?: BarDateSource;
+  /** The plan's data date, drawn down the chart. */
+  dataDateIso?: string | null | undefined;
   /** The activity's working-hours factor for the Duration column — host-resolved, as on screen. */
   hoursPerDayFor?: (activity: ActivitySummary) => number | undefined;
   /**
@@ -158,6 +164,7 @@ export function GanttPrintSurface({
   subtitle,
   activities,
   barDateSource,
+  dataDateIso,
   hoursPerDayFor,
   varianceByActivityId,
   varianceBasis,
@@ -203,6 +210,17 @@ export function GanttPrintSurface({
   const anchor = span === null ? null : chartAnchor(span);
   const pxPerDay = span === null ? 0 : fitPxPerDay(span, chartPx);
   const ticks = anchor === null ? [] : buildRulerTicks(anchor, chartPx, pxPerDay);
+  const weeks = anchor === null ? [] : buildWeekTicks(anchor, chartPx, pxPerDay);
+  // One line per named month through every row, as on screen.
+  const gridlines = ticks.filter((tick) => tick.major && tick.label !== '').map((tick) => tick.x);
+  const dataDateOffset =
+    anchor === null || dataDateIso === null || dataDateIso === undefined
+      ? null
+      : daysBetween(anchor, dataDateIso) * pxPerDay;
+  const dataDateX =
+    dataDateOffset !== null && dataDateOffset >= 0 && dataDateOffset <= chartPx
+      ? dataDateOffset
+      : null;
 
   return (
     <div className="gantt-print-root" data-testid="gantt-print-surface">
@@ -259,12 +277,25 @@ export function GanttPrintSurface({
                     {ticks.map((tick) => (
                       <span
                         key={`${tick.major ? 'm' : 'd'}-${tick.x}`}
-                        className={tick.major ? 'gantt-print-tick-major' : 'gantt-print-tick-day'}
+                        className={
+                          tick.major && tick.label !== ''
+                            ? 'gantt-print-tick-major'
+                            : 'gantt-print-tick-day'
+                        }
                         style={{ left: tick.x }}
                       >
-                        {tick.label !== '' ? (
+                        {tick.label !== '' && tick.x + PRINT_MONTH_LABEL_WIDTH <= chartPx ? (
                           <span className="gantt-print-tick-label">{tick.label}</span>
                         ) : null}
+                      </span>
+                    ))}
+                    {weeks.map((week) => (
+                      <span
+                        key={`w-${week.x}`}
+                        className="gantt-print-tick-week"
+                        style={{ left: week.x }}
+                      >
+                        {week.label}
                       </span>
                     ))}
                   </div>
@@ -290,6 +321,8 @@ export function GanttPrintSurface({
                     barDateSource={barDateSource}
                     hoursPerDayFor={hoursPerDayFor}
                     chartPx={chartPx}
+                    gridlines={gridlines}
+                    dataDateX={dataDateX}
                     variance={varianceByActivityId?.get(rowId(row))}
                     showVariance={showVariance}
                     columns={columns}
@@ -305,7 +338,11 @@ export function GanttPrintSurface({
               black-and-white photocopy is still readable (WCAG 1.4.1 in spirit — the printed page
               has no hover, no tooltip and no fallback). */}
           <p className="gantt-print-legend">
-            <span className="gantt-print-swatch gantt-print-bar" /> Activity
+            <span className="gantt-print-swatch gantt-print-bar" /> To do
+            <span className="gantt-print-swatch gantt-print-bar">
+              <span className="gantt-print-progress" style={{ width: '100%' }} />
+            </span>{' '}
+            Done
             <span className="gantt-print-swatch gantt-print-bar gantt-print-critical" /> Critical
             <span className="gantt-print-swatch gantt-print-ghost" /> Baseline{basisSuffix}
             <span className="gantt-print-swatch gantt-print-diamond" /> Milestone
@@ -326,6 +363,9 @@ interface PrintRowProps {
   barDateSource: BarDateSource | undefined;
   hoursPerDayFor: ((activity: ActivitySummary) => number | undefined) | undefined;
   chartPx: number;
+  /** Where the month lines and the data date cross the row, in chart pixels. */
+  gridlines: readonly number[];
+  dataDateX: number | null;
   variance: BaselineVarianceRow | undefined;
   showVariance: boolean;
   columns: readonly GanttColumn[];
@@ -340,6 +380,8 @@ function PrintRow({
   barDateSource,
   hoursPerDayFor,
   chartPx,
+  gridlines,
+  dataDateX,
   variance,
   showVariance,
   columns,
@@ -347,6 +389,7 @@ function PrintRow({
   predecessorNames,
 }: PrintRowProps): React.ReactElement {
   const { activity, depth } = row;
+  const isStage = activity.type === 'WBS_SUMMARY';
   const geometry = barGeometry(activity, anchorIso, pxPerDay, barDateSource);
   // The same annotations the screen draws (M5 legibility). The spec calls bar labels "the largest
   // single legibility win in a PRINTED programme" — a chart whose bars are anonymous sends the
@@ -367,14 +410,26 @@ function PrintRow({
       : null;
 
   return (
-    <tr style={{ height: PRINT_ROW_HEIGHT }}>
-      {columns.map((column, i) => (
+    <tr
+      style={{ height: PRINT_ROW_HEIGHT }}
+      className={
+        isStage
+          ? depth === 0
+            ? 'gantt-print-stage-top'
+            : 'gantt-print-stage'
+          : activity.isCritical
+            ? 'gantt-print-critical-row'
+            : undefined
+      }
+    >
+      {columns.map((column) => (
         <td
           key={column.key}
           className={column.align === 'right' ? 'gantt-print-right' : undefined}
-          style={i === 0 ? { paddingLeft: 4 + depth * 10 } : undefined}
+          // The name carries the indent, as on screen. On the narrow Code column it cut the codes short.
+          style={column.key === 'name' ? { paddingLeft: 4 + depth * 10 } : undefined}
         >
-          <span className={activity.type === 'WBS_SUMMARY' ? 'gantt-print-summary' : undefined}>
+          <span className={isStage ? 'gantt-print-summary' : undefined}>
             {column.value(
               activity,
               barDateSource,
@@ -386,18 +441,42 @@ function PrintRow({
       ))}
       {codeColumns.map((column) => (
         <td key={`code:${column.key}`}>
-          <span className={activity.type === 'WBS_SUMMARY' ? 'gantt-print-summary' : undefined}>
+          <span className={isStage ? 'gantt-print-summary' : undefined}>
             {codeCellText(column, activity)}
           </span>
         </td>
       ))}
       {showVariance ? <td className="gantt-print-right">{varianceText(variance)}</td> : null}
       <td className="gantt-print-chart" style={{ width: chartPx }}>
+        {gridlines.map((x) => (
+          <span key={x} className="gantt-print-gridline" style={{ left: x }} />
+        ))}
+        {dataDateX === null ? null : (
+          <span className="gantt-print-data-date" style={{ left: dataDateX }} />
+        )}
         {ghost === null ? null : (
           <span className="gantt-print-ghost" style={{ left: ghost.x, width: ghost.width }} />
         )}
         {geometry === null ? null : geometry.milestone ? (
-          <span className="gantt-print-diamond" style={{ left: geometry.x }} />
+          <>
+            <span
+              className={
+                activity.isCritical
+                  ? 'gantt-print-diamond gantt-print-diamond-critical'
+                  : 'gantt-print-diamond'
+              }
+              style={{ left: geometry.x }}
+            />
+            {barLabelMode({
+              chartPx,
+              barRight: geometry.x + 7,
+              labelChars: activity.name.length,
+            }) === 'name' ? (
+              <span className="gantt-print-bar-label" style={{ left: geometry.x + 7 }}>
+                {activity.name}
+              </span>
+            ) : null}
+          </>
         ) : (
           <>
             {geometry.floatWidth > 0 ? (
@@ -410,7 +489,7 @@ function PrintRow({
               className={[
                 'gantt-print-bar',
                 activity.isCritical ? 'gantt-print-critical' : '',
-                activity.type === 'WBS_SUMMARY' ? 'gantt-print-summary-bar' : '',
+                isStage && !activity.isCritical ? 'gantt-print-summary-bar' : '',
               ]
                 .filter(Boolean)
                 .join(' ')}
@@ -469,6 +548,7 @@ export interface PrintGanttInput {
    * source was threaded through the print surface when only its signature was.
    */
   barDateSource?: BarDateSource | undefined;
+  dataDateIso?: string | null | undefined;
   /** The Duration column's per-activity day factor (ADR-0068), for the same reason. */
   hoursPerDayFor?: ((activity: ActivitySummary) => number | undefined) | undefined;
   /**
@@ -512,6 +592,7 @@ export function printGanttSchedule(input: PrintGanttInput, deps: PrintDocumentDe
       {...(input.varianceByActivityId ? { varianceByActivityId: input.varianceByActivityId } : {})}
       {...(input.varianceBasis !== undefined ? { varianceBasis: input.varianceBasis } : {})}
       {...(input.barDateSource ? { barDateSource: input.barDateSource } : {})}
+      dataDateIso={input.dataDateIso}
       {...(input.hoursPerDayFor ? { hoursPerDayFor: input.hoursPerDayFor } : {})}
     />,
     deps,

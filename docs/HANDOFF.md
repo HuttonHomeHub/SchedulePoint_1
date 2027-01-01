@@ -3,8 +3,22 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Updated 2026-12-31** after the release of **api 1.7.0 and web 1.18.0** (#1472). Everything after this brief is from
-earlier sessions and is unchanged except where marked.
+**Updated 2026-12-31**, during the Gantt polish. Everything after that section is from earlier sessions.
+
+## The current work: the Gantt, in two pull requests (the owner, 2026-12-31)
+
+The owner asked for the Gantt to be polished after an XER viewer they liked, in place of a whole-app redesign that was
+proposed and parked the same day (draft in `~/sp-ux/shelved/new-look/` on the development box).
+
+1. **The look, the opening view and print** (`docs/specs/gantt-polish/`). The owner has used it and said "Looks good".
+2. **A logic pane under the Gantt**: predecessors, successors and why an activity sits where it does. Next. It needs its
+   own short spec, goes on port 3003 for the owner to use, and merges only after they agree.
+
+**Ask the owner with clickable questions**, never a typed list. A standing rule from 2026-12-31.
+
+**Found and parked by the owner; do not start unasked:** an exported XER carries no calculated dates or float, so other
+viewers draw an empty chart; and a plan with a long export report fails with a 502, because the report travels in the
+`X-Interchange-Report` response header and nginx refuses it ("upstream sent too big header").
 
 ## How UI and UX work goes now (the owner, 2026-12-30)
 

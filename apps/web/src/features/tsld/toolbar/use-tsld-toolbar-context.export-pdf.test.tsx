@@ -102,6 +102,8 @@ function makeModel(): PlanWorkspaceModel {
 function makeCanvasUi(handle: Record<string, unknown> = {}): TsldCanvasUiState {
   return {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     // A live viewport the export reads (never mutates) via the control handle.
     canvasControlRef: {
       current: {

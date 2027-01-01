@@ -9,7 +9,11 @@ const ticks = (container: HTMLElement): Element[] => [
   ...(container.firstElementChild?.children ?? []),
 ];
 const majorTicks = (container: HTMLElement): Element[] =>
-  ticks(container).filter((t) => t.className.includes('inset-y-0'));
+  ticks(container).filter((t) => t.hasAttribute('data-gantt-month'));
+const dayTicks = (container: HTMLElement): Element[] =>
+  ticks(container).filter(
+    (t) => !t.hasAttribute('data-gantt-month') && !t.hasAttribute('data-gantt-week'),
+  );
 
 describe('GanttRuler', () => {
   it('marks every month boundary in the rendered width', () => {
@@ -39,14 +43,12 @@ describe('GanttRuler', () => {
   // A tick per day below ~14px is illegible hatching, not information.
   it('omits day ticks when they would be too close to read', () => {
     const { container } = render(<GanttRuler anchorIso="2026-02-02" widthPx={280} pxPerDay={4} />);
-    const minor = ticks(container).filter((t) => !t.className.includes('inset-y-0'));
-    expect(minor).toHaveLength(0);
+    expect(dayTicks(container)).toHaveLength(0);
   });
 
   it('draws day ticks once each has room', () => {
     const { container } = render(<GanttRuler anchorIso="2026-02-02" widthPx={280} pxPerDay={20} />);
-    const minor = ticks(container).filter((t) => !t.className.includes('inset-y-0'));
-    expect(minor.length).toBeGreaterThan(0);
+    expect(dayTicks(container).length).toBeGreaterThan(0);
   });
 
   // Iteration is bounded by the rendered width, not the plan's duration — a ten-year programme
@@ -67,6 +69,30 @@ describe('GanttRuler', () => {
     expect(ticks(container)).toHaveLength(0);
   });
 
+  it('leaves off a month name that would run past the end of the chart', () => {
+    // 1 Jan to 1 Apr is 90 days, so April starts on the last ten pixels.
+    const { container } = render(<GanttRuler anchorIso="2026-01-01" widthPx={370} pxPerDay={4} />);
+    const names = [...container.querySelectorAll('[data-gantt-month-label]')].map(
+      (label) => label.textContent,
+    );
+    expect(names).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026']);
+    expect(container.querySelectorAll('[data-gantt-month]')).toHaveLength(4);
+  });
+
+  it('keeps the only month name there is', () => {
+    const { container } = render(<GanttRuler anchorIso="2026-01-30" widthPx={20} pxPerDay={4} />);
+    expect(container.querySelectorAll('[data-gantt-month-label]')).toHaveLength(1);
+  });
+
+  it('marks the data date only when it is given one', () => {
+    const props = { anchorIso: '2026-02-02', widthPx: 200, pxPerDay: 6 };
+    const without = render(<GanttRuler {...props} />);
+    expect(without.container.querySelector('[data-gantt-data-date]')).toBeNull();
+    without.unmount();
+    const { container } = render(<GanttRuler {...props} dataDateX={60} />);
+    expect(container.querySelector<HTMLElement>('[data-gantt-data-date]')?.style.left).toBe('60px');
+  });
+
   // The row text carries the dates; the ruler is decoration over the bars.
   it('is hidden from assistive technology', () => {
     const { container } = render(<GanttRuler anchorIso="2026-02-02" widthPx={200} pxPerDay={6} />);
@@ -82,8 +108,7 @@ describe('GanttRuler', () => {
     });
 
     const labelCount = (container: HTMLElement): number =>
-      [...container.querySelectorAll('span')].filter((s) => s.className.includes('text-muted'))
-        .length;
+      container.querySelectorAll('[data-gantt-month-label]').length;
 
     it('thins the labels when the probe measures wider than the default pitch covers', () => {
       // 1.07 px/day: a quarter is 97.7 px, so the default 64 px pitch labels every other month.
@@ -104,6 +129,28 @@ describe('GanttRuler', () => {
       } as DOMRect);
       const measured = render(<GanttRuler {...props} />);
       expect(labelCount(measured.container)).toBeLessThan(before);
+    });
+
+    it('drops the week numbers, not their lines, once the text would not fit two rows', () => {
+      const props = { anchorIso: '2026-02-02', widthPx: 700, pxPerDay: 6 };
+      const numbers = (container: HTMLElement): number =>
+        container.querySelectorAll('[data-gantt-week] > span').length;
+      const unmeasured = render(<GanttRuler {...props} />);
+      expect(numbers(unmeasured.container)).toBeGreaterThan(0);
+      unmeasured.unmount();
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe(): void {}
+          disconnect(): void {}
+        },
+      );
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+        width: 99,
+      } as DOMRect);
+      const { container } = render(<GanttRuler {...props} />);
+      expect(numbers(container)).toBe(0);
+      expect(container.querySelectorAll('[data-gantt-week]').length).toBeGreaterThan(0);
     });
   });
 });

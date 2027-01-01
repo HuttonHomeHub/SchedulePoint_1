@@ -47,7 +47,7 @@ export function barLabelMode({
   // ~6 px per character at the chart's text size, plus the gap. An estimate, and deliberately a
   // generous one: over-estimating withholds a label that would have fitted, which is a smaller harm
   // than printing one that runs off the page or over the next bar.
-  const needed = labelChars * 6 + 8;
+  const needed = labelChars * 6.5 + 8;
   return barRight + needed <= chartPx ? 'name' : 'none';
 }
 

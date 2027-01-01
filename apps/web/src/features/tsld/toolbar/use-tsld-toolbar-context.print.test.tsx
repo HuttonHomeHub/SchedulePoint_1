@@ -144,6 +144,8 @@ const canvasHandle = {
 function makeCanvasUi(): TsldCanvasUiState {
   return {
     zoomPreset: 'week',
+    ganttScale: { base: 'fit', factor: 1 },
+    setGanttScale: vi.fn(),
     setZoomPreset: setCanvasZoomPreset,
     // A live viewport the export reads (never mutates) via the control handle.
     canvasControlRef: {

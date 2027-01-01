@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
+import { WIDE_FRAME_PX } from '../layout/column-widths';
 import { resolveHiddenColumns } from '../layout/narrow-default';
 
 import {
@@ -24,6 +25,8 @@ export interface GanttOpening {
    * Activity its floor, and ticking a column afterwards must not move a divider nobody touched.
    */
   openingNarrow: boolean;
+  /** Opened on a frame wide enough to show activity names in full. */
+  openingWide: boolean;
   /** No choice was stated and the frame was narrow: the chooser says why Code and Finish are off. */
   narrowDefault: boolean;
   /** Paper: the stated choice, else the standard set. Paper is not narrow. */
@@ -36,6 +39,8 @@ interface Measured {
   threshold: number;
   openingHidden: ReadonlySet<GanttColumnKey>;
   openingNarrow: boolean;
+  /** Opened on a frame wide enough to show activity names in full. */
+  openingWide: boolean;
 }
 
 const STANDARD_HIDDEN: ReadonlySet<GanttColumnKey> = new Set(DEFAULT_HIDDEN_COLUMNS);
@@ -97,6 +102,7 @@ export function useGanttOpening(input: {
         frameWidth,
         threshold: latest.current.threshold,
         openingNarrow: !latest.current.parsed.stated && frameWidth < latest.current.threshold,
+        openingWide: frameWidth >= WIDE_FRAME_PX,
         openingHidden: resolveHiddenColumns({
           parsed: latest.current.parsed,
           frameWidth,
@@ -138,6 +144,7 @@ export function useGanttOpening(input: {
     hidden,
     openingHidden: opening?.openingHidden ?? hidden,
     openingNarrow: opening?.openingNarrow ?? false,
+    openingWide: opening?.openingWide ?? false,
     narrowDefault,
     printHidden: parsed.stated ? parsed.hidden : STANDARD_HIDDEN,
   };

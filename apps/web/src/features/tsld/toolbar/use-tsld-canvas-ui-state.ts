@@ -8,6 +8,8 @@ import type { LogicPathMode } from '../render/logic-path';
 import { DEFAULT_VIEW_TOGGLES, type TsldViewToggles } from '../render/paint';
 import type { ZoomLevel } from '../render/render-model';
 
+import { FITTED_GANTT_SCALE, type GanttScale } from '@/features/gantt/layout/gantt-scale';
+
 /**
  * The TSLD canvas's **view/interaction UI state** (ADR-0031) — the cluster {@link TsldPanel} used to
  * own privately: the edit mode, the layer toggles, the active zoom preset (reflected from the
@@ -24,6 +26,9 @@ export interface TsldCanvasUiState {
   toggleView: (key: keyof TsldViewToggles) => void;
   zoomPreset: ZoomLevel;
   setZoomPreset: React.Dispatch<React.SetStateAction<ZoomLevel>>;
+  /** The Gantt's own scale: the whole plan until a reader zooms or chooses a preset. */
+  ganttScale: GanttScale;
+  setGanttScale: React.Dispatch<React.SetStateAction<GanttScale>>;
   /** Bumped to ask the canvas to re-fit; `TsldPanel` re-fits when it changes. */
   fitSignal: number;
   requestFit: () => void;
@@ -256,6 +261,7 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
     }));
   }
   const [zoomPreset, setZoomPreset] = useState<ZoomLevel>('week');
+  const [ganttScale, setGanttScale] = useState<GanttScale>(FITTED_GANTT_SCALE);
   const [fitSignal, setFitSignal] = useState(0);
   const [autoArrangeSignal, setAutoArrangeSignal] = useState(0);
   const [showHelp, setShowHelp] = useState(false);
@@ -361,6 +367,8 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
       toggleView,
       zoomPreset,
       setZoomPreset,
+      ganttScale,
+      setGanttScale,
       fitSignal,
       requestFit,
       autoArrangeSignal,
@@ -395,6 +403,7 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
       viewToggles,
       toggleView,
       zoomPreset,
+      ganttScale,
       fitSignal,
       requestFit,
       autoArrangeSignal,

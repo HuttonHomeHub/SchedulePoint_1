@@ -135,3 +135,47 @@ export function monthLabelSamples(): string[] {
     MONTH_FORMAT.format(new Date(Date.UTC(2027, month, 1))),
   );
 }
+
+/** The least pixel distance between two week labels ("28") at the default text size. */
+export const WEEK_LABEL_MIN_PITCH_PX = 24;
+
+/** Below this many pixels a week, its line is closer to its neighbours than the bars are tall. */
+export const WEEK_LINE_MIN_PX = 14;
+
+export interface WeekTick {
+  /** Offset of the Monday from the chart's left edge, in pixels. */
+  x: number;
+  /** Day of the month, zero-padded; empty where only the line is drawn. */
+  label: string;
+}
+
+/**
+ * Where the weeks go: a line on every Monday, with its day of the month on every one, or on every
+ * second one when they are closer together. Nothing at all once a week is under
+ * {@link WEEK_LINE_MIN_PX}: at that zoom the months are the scale.
+ *
+ * Alternate labels are counted from a fixed Monday rather than from the first one in view, so they
+ * do not swap over when the plan's first date moves.
+ */
+export function buildWeekTicks(
+  anchorIso: string,
+  widthPx: number,
+  pxPerDay: number,
+  minLabelPitchPx: number = WEEK_LABEL_MIN_PITCH_PX,
+): WeekTick[] {
+  const weekPx = pxPerDay * 7;
+  if (widthPx <= 0 || pxPerDay <= 0 || weekPx < WEEK_LINE_MIN_PX) return [];
+  const step = weekPx >= minLabelPitchPx ? 1 : weekPx * 2 >= minLabelPitchPx ? 2 : 0;
+  // 1970-01-05 was a Monday.
+  const sinceMonday = daysBetween('1970-01-05', anchorIso);
+  const firstOffset = ((-sinceMonday % 7) + 7) % 7;
+  const ticks: WeekTick[] = [];
+  for (let day = firstOffset; day * pxPerDay <= widthPx; day += 7) {
+    const week = Math.round((sinceMonday + day) / 7);
+    ticks.push({
+      x: day * pxPerDay,
+      label: step !== 0 && week % step === 0 ? addCalendarDays(anchorIso, day).slice(8, 10) : '',
+    });
+  }
+  return ticks;
+}

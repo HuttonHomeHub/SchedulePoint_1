@@ -481,8 +481,17 @@ test('holding a bar drag at the right edge scrolls the timeline and the move is 
   await showGantt(page);
 
   const scroller = page.getByTestId('gantt-scroll');
-  const scrollable = await scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 50);
-  test.skip(!scrollable, 'the preset fits the whole plan on screen, so there is nothing to scroll');
+  const scrollable = (): Promise<boolean> =>
+    scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 50);
+  // The Gantt opens on the whole plan, so there is nothing to scroll until the reader zooms in.
+  expect(await scrollable(), 'the whole plan is on screen on opening').toBe(false);
+  const zoom = page.getByRole('group', { name: 'Gantt zoom' });
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(scrollable).toBe(true);
+  await zoom.getByRole('button', { name: 'Fit to plan' }).click();
+  await expect.poll(scrollable).toBe(false);
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(scrollable).toBe(true);
 
   const before = byName(await readActivities(page, orgSlug), 'Seeded 0');
   const bar = await ganttRow(page, 'Seeded 0').locator('span[style*="cursor: grab"]').boundingBox();

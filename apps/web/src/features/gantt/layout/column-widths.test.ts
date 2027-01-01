@@ -117,9 +117,9 @@ describe('code columns in the pinned block (P6 activity codes, M3-T2)', () => {
 });
 
 describe('gridCeiling — the floor wins', () => {
-  it('is the 720 cap while the floor is under it, and the floor above it', () => {
-    expect(gridCeiling(524)).toBe(720);
-    expect(gridCeiling(720)).toBe(720);
+  it('is the 840 cap while the floor is under it, and the floor above it', () => {
+    expect(gridCeiling(524)).toBe(840);
+    expect(gridCeiling(840)).toBe(840);
     expect(gridCeiling(1000)).toBe(1000);
   });
 });

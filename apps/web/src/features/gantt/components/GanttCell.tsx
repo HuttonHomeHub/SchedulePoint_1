@@ -240,9 +240,10 @@ export function GanttCell({
         // `truncate` clips its children, which would clip the refusal drawn under the field.
         errorShown ? 'relative' : 'truncate',
         align === 'right' && 'text-right tabular-nums',
-        // Chrome dimmed, value not. `--muted` as the fill with `--foreground` text is the pair the
-        // contrast matrix already validates across every theme and scope.
-        gate.readOnly && 'bg-muted text-foreground',
+        // A shut cell is not filled. For a reader who can edit nothing the fill striped the whole table,
+        // and it was never what carried the state: `aria-readonly`, the pointer, and the reason shown
+        // on hover, double-click and F2 are.
+        gate.readOnly && 'cursor-not-allowed',
         className,
       )}
       style={{ width }}

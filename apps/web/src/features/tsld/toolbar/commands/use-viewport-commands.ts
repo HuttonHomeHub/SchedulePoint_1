@@ -3,6 +3,12 @@ import { useCallback } from 'react';
 import type { TsldToolbarContext } from '../tsld-toolbar-context';
 
 import { useAnnounce } from '@/components/ui/announcer';
+import {
+  FITTED_GANTT_SCALE,
+  PRESET_GANTT_SCALE,
+  stepGanttScale,
+  type GanttScale,
+} from '@/features/gantt/layout/gantt-scale';
 import type { TsldCanvasHandle } from '@/features/tsld/components/TsldCanvas';
 import { formatCalendarDate } from '@/lib/format-date';
 
@@ -24,11 +30,26 @@ import { formatCalendarDate } from '@/lib/format-date';
 export function useViewportCommands(args: {
   canvasControlRef: React.RefObject<TsldCanvasHandle | null>;
   setCanvasZoomPreset: (level: TsldToolbarContext['zoomPreset']) => void;
+  /** The Gantt's scale, commanded instead of the canvas while the Gantt is the view. */
+  setGanttScale: React.Dispatch<React.SetStateAction<GanttScale>>;
+  ganttShown: boolean;
+  requestFit: () => void;
   /** The current selection, for `zoomToSelection`. Null when nothing is selected. */
   selectedActivityId: string | null;
   selectedActivityName: string | null;
-}): Pick<TsldToolbarContext, 'setZoomPreset' | 'stepZoom' | 'goToDate' | 'zoomToSelection'> {
-  const { canvasControlRef, setCanvasZoomPreset, selectedActivityId, selectedActivityName } = args;
+}): Pick<
+  TsldToolbarContext,
+  'setZoomPreset' | 'stepZoom' | 'fit' | 'goToDate' | 'zoomToSelection'
+> {
+  const {
+    canvasControlRef,
+    setCanvasZoomPreset,
+    setGanttScale,
+    ganttShown,
+    requestFit,
+    selectedActivityId,
+    selectedActivityName,
+  } = args;
   const announce = useAnnounce();
 
   // The zoom PRESET is shared state, not a canvas property: the Gantt derives its scale from it
@@ -38,24 +59,33 @@ export function useViewportCommands(args: {
   const setZoomPreset = useCallback<TsldToolbarContext['setZoomPreset']>(
     (level) => {
       setCanvasZoomPreset(level);
+      // Choosing a preset is choosing it for the Gantt too, whichever view it is chosen in.
+      setGanttScale(PRESET_GANTT_SCALE);
       canvasControlRef.current?.zoomToPreset(level);
     },
-    [setCanvasZoomPreset, canvasControlRef],
+    [setCanvasZoomPreset, setGanttScale, canvasControlRef],
   );
 
-  // Stepping, fitting and go-to-date are canvas VIEWPORT commands with no Gantt equivalent (its
-  // scale comes from the preset and its chart already spans the plan). `canvasActive` shades
-  // them with a reason in the Gantt rather than leaving dead buttons.
+  // Stepping and fitting act on whichever view is showing. Go-to-date is a canvas VIEWPORT command with
+  // no Gantt equivalent; `canvasActive` shades it with a reason there rather than leaving a dead button.
   // Announces the direction only (WCAG 4.1.3): the repaint is invisible to AT and both the corner
   // cluster and the `View ▾` panel route here. Only these toolbar presses reach it — the canvas's own
   // wheel and key zoom call the handle directly — so nothing speaks on load or on a programmatic fit.
   const stepZoom = useCallback<TsldToolbarContext['stepZoom']>(
     (factor) => {
-      canvasControlRef.current?.stepZoom(factor);
+      if (ganttShown) setGanttScale((scale) => stepGanttScale(scale, factor));
+      else canvasControlRef.current?.stepZoom(factor);
       announce(factor > 1 ? 'Zoomed in.' : 'Zoomed out.');
     },
-    [canvasControlRef, announce],
+    [canvasControlRef, ganttShown, setGanttScale, announce],
   );
+
+  const fit = useCallback<TsldToolbarContext['fit']>(() => {
+    if (ganttShown) {
+      setGanttScale(FITTED_GANTT_SCALE);
+      announce('Showing the whole plan.');
+    } else requestFit();
+  }, [ganttShown, setGanttScale, requestFit, announce]);
 
   // Go to date (ADR-0033 M2): a pure view pan via the canvas control handle — no fetch, no write,
   // no persisted state (CQ-1). Available to every role; navigating never mutates the plan. It
@@ -85,5 +115,5 @@ export function useViewportCommands(args: {
     );
   }, [selectedActivityId, selectedActivityName, canvasControlRef, announce]);
 
-  return { setZoomPreset, stepZoom, goToDate, zoomToSelection };
+  return { setZoomPreset, stepZoom, fit, goToDate, zoomToSelection };
 }

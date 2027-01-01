@@ -22,6 +22,7 @@ export function makeTsldToolbarContext(
   const context: TsldToolbarContext = {
     // Frame / navigate
     zoomPreset: 'week',
+    ganttFramesPreset: true,
     setZoomPreset: vi.fn(),
     canvasActive: true,
     // Replaced below by a value DERIVED from `canEditSchedule` unless the caller overrode it — see

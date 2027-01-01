@@ -2,17 +2,20 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import {
   buildRulerTicks,
+  buildWeekTicks,
   MONTH_LABEL_MIN_PITCH_PX,
   monthLabelSamples,
+  WEEK_LABEL_MIN_PITCH_PX,
 } from '../layout/ruler-ticks';
 
 import { layoutSize } from '@/components/layout/workspace/workspace-scale';
+import { cn } from '@/lib/utils';
 
 /**
  * Height of the ruler band, in pixels. Fixed, so a reader's own line-height override (WCAG 1.4.12)
  * can push a label's box past the row; nothing clips it, because no ancestor hides overflow.
  */
-export const RULER_HEIGHT = 34;
+export const RULER_HEIGHT = 40;
 
 /**
  * What separates one label's right edge from the next label's left edge, so neighbours read as two
@@ -24,11 +27,22 @@ const LABEL_GAP_PX = 14;
 
 const MONTH_LABEL_SAMPLES = monthLabelSamples();
 
+/**
+ * The two rows of labels share a band of fixed height, so once the reader's text is much larger than
+ * the default they would overprint. The months stay; the weeks keep their lines and lose their numbers.
+ */
+const WEEK_LABEL_MAX_MONTH_PITCH_PX = MONTH_LABEL_MIN_PITCH_PX * 1.35;
+
+/** The month's type, on the label and on the probe that measures it. */
+const MONTH_LABEL_CLASS = 'text-micro font-semibold whitespace-nowrap';
+
 export interface GanttRulerProps {
   /** The chart's x = 0 date. */
   anchorIso: string;
   widthPx: number;
   pxPerDay: number;
+  /** The data date's offset from the chart's left edge, when there is one to mark. */
+  dataDateX?: number | null;
 }
 
 /**
@@ -49,7 +63,12 @@ export interface GanttRulerProps {
  * in the same type; a `ResizeObserver` reads its width when the text size changes, not on every
  * render. Where there is no observer (jsdom) the default pitch stands.
  */
-export function GanttRuler({ anchorIso, widthPx, pxPerDay }: GanttRulerProps): React.ReactElement {
+export function GanttRuler({
+  anchorIso,
+  widthPx,
+  pxPerDay,
+  dataDateX = null,
+}: GanttRulerProps): React.ReactElement {
   const probeRef = useRef<HTMLDivElement>(null);
   const [labelPitchPx, setLabelPitchPx] = useState(MONTH_LABEL_MIN_PITCH_PX);
 
@@ -74,27 +93,75 @@ export function GanttRuler({ anchorIso, widthPx, pxPerDay }: GanttRulerProps): R
     () => buildRulerTicks(anchorIso, widthPx, pxPerDay, labelPitchPx),
     [anchorIso, widthPx, pxPerDay, labelPitchPx],
   );
+  // A name that would run past the chart's end is left off: it would be cut, and it would make a chart
+  // that fits scroll. Unless it is the only one, when a cut name is better than a bare ruler.
+  const labelWidthPx = labelPitchPx - LABEL_GAP_PX;
+  const labelled = ticks.filter((tick) => tick.label !== '');
+  const fits = (x: number): boolean => labelled.length < 2 || x + labelWidthPx <= widthPx;
+  // The week labels thin with the reader's text size by the same measurement the months use.
+  const weeks = useMemo(
+    () =>
+      buildWeekTicks(
+        anchorIso,
+        widthPx,
+        pxPerDay,
+        (WEEK_LABEL_MIN_PITCH_PX * labelPitchPx) / MONTH_LABEL_MIN_PITCH_PX,
+      ),
+    [anchorIso, widthPx, pxPerDay, labelPitchPx],
+  );
 
   return (
     <>
-      <div className="relative h-full" aria-hidden="true" data-testid="gantt-ruler">
+      <div className="relative h-full overflow-x-clip" aria-hidden="true" data-testid="gantt-ruler">
         {ticks.map((tick) => (
           <div
             key={`${tick.major ? 'm' : 'd'}-${tick.x}`}
+            {...(tick.major ? { 'data-gantt-month': '' } : {})}
             className={
               tick.major
-                ? 'border-border absolute inset-y-0 border-l'
+                ? // A month the zoom leaves unnamed gets a short line, or it would run through the
+                  // name of the month beside it.
+                  tick.label === ''
+                  ? 'border-border absolute bottom-0 h-4 border-l'
+                  : 'border-input absolute inset-y-0 border-l'
                 : 'border-border/50 absolute bottom-0 h-2 border-l'
             }
             style={{ left: tick.x }}
           >
-            {tick.label !== '' ? (
-              <span className="text-muted-foreground text-micro pointer-events-none absolute top-1 left-1 leading-none whitespace-nowrap">
+            {tick.label !== '' && fits(tick.x) ? (
+              <span
+                data-gantt-month-label
+                className={cn(
+                  'text-foreground pointer-events-none absolute top-1.5 left-1 leading-none',
+                  MONTH_LABEL_CLASS,
+                )}
+              >
                 {tick.label}
               </span>
             ) : null}
           </div>
         ))}
+        {weeks.map((week) => (
+          <div
+            key={`w-${String(week.x)}`}
+            data-gantt-week
+            className="border-border absolute bottom-0 h-4 border-l"
+            style={{ left: week.x }}
+          >
+            {week.label === '' || labelPitchPx > WEEK_LABEL_MAX_MONTH_PITCH_PX ? null : (
+              <span className="text-muted-foreground text-micro pointer-events-none absolute bottom-1 left-1 leading-none">
+                {week.label}
+              </span>
+            )}
+          </div>
+        ))}
+        {dataDateX === null ? null : (
+          <span
+            data-gantt-data-date
+            className="bg-primary absolute bottom-0 size-2 -translate-x-1/2 rotate-45"
+            style={{ left: dataDateX }}
+          />
+        )}
       </div>
       <div
         ref={probeRef}
@@ -102,7 +169,10 @@ export function GanttRuler({ anchorIso, widthPx, pxPerDay }: GanttRulerProps): R
         // Absolute, so it anchors to the nearest positioned ancestor and takes no layout of its own.
         // One grid cell holds every label, so the box is as wide as the widest and one line high:
         // a stacked list would add its height to the scroll container.
-        className="text-micro pointer-events-none invisible absolute top-0 left-0 grid whitespace-nowrap [&>span]:col-start-1 [&>span]:row-start-1"
+        className={cn(
+          'pointer-events-none invisible absolute top-0 left-0 grid [&>span]:col-start-1 [&>span]:row-start-1',
+          MONTH_LABEL_CLASS,
+        )}
       >
         {MONTH_LABEL_SAMPLES.map((label) => (
           <span key={label}>{label}</span>
