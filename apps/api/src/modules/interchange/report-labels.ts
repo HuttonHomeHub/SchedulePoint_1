@@ -9,6 +9,7 @@ interface LabelSource {
   readonly activities: readonly { key: string; code: string; name: string }[];
   readonly calendars: readonly { key: string; name: string }[];
   readonly resources: readonly { key: string; name: string }[];
+  readonly assignments: readonly { key: string; activityKey: string; resourceKey: string }[];
 }
 
 /** The findings about an activity, whatever part of it they name. */
@@ -29,6 +30,14 @@ export function withPlannerLabels(
   const calendars = new Map(graph.calendars.map((c) => [c.key, c.name] as const));
   const resources = new Map(graph.resources.map((r) => [r.key, r.name] as const));
 
+  const assignments = new Map(
+    graph.assignments.map((a) => {
+      const activity = activities.get(a.activityKey);
+      const on = activity === undefined ? a.activityKey : `${activity.code} ${activity.name}`;
+      return [a.key, `${on}, ${resources.get(a.resourceKey) ?? a.resourceKey}`] as const;
+    }),
+  );
+
   const labelOf = (finding: ReportFinding): string | null => {
     const ref = finding.sourceRef;
     if (ref === null) return null;
@@ -37,6 +46,7 @@ export function withPlannerLabels(
       return activity === undefined ? ref : `${activity.code} ${activity.name}`;
     }
     if (finding.entity === 'calendar') return calendars.get(ref) ?? ref;
+    if (finding.entity === 'assignment') return assignments.get(ref) ?? ref;
     if (finding.entity === 'resource') return resources.get(ref) ?? ref;
     return ref;
   };

@@ -162,7 +162,14 @@ function FindingList({ findings }: { findings: readonly ReportLine[] }): React.R
 
 /** What the line is about, unless its sentence already says so. */
 function labelFor(line: ReportLine): string | null {
-  return line.sourceRef !== null && !line.detail.includes(line.sourceRef) ? line.sourceRef : null;
+  if (line.sourceRef === null) return null;
+  // An activity's label is its code, then its name; either one in the sentence is enough to know it.
+  const space = line.sourceRef.indexOf(' ');
+  const parts =
+    space === -1
+      ? [line.sourceRef]
+      : [line.sourceRef.slice(0, space), line.sourceRef.slice(space + 1)];
+  return parts.some((part) => line.detail.includes(part)) ? null : line.sourceRef;
 }
 
 /** One line: what it is about, what happened, and why. */

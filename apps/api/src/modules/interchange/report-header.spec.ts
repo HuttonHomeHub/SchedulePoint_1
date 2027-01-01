@@ -66,6 +66,7 @@ describe('withPlannerLabels', () => {
     ],
     calendars: [{ key: '5', name: 'Five day' }],
     resources: [{ key: '5', name: 'Crane' }],
+    assignments: [{ key: '5', activityKey: '6', resourceKey: '5' }],
   };
 
   it('names a row by its kind, because P6 counts activities and calendars separately', () => {
@@ -75,6 +76,7 @@ describe('withPlannerLabels', () => {
           finding(0, { entity: 'activity', sourceRef: '5' }),
           finding(0, { entity: 'calendar', sourceRef: '5' }),
           finding(0, { entity: 'resource', sourceRef: '5' }),
+          finding(0, { entity: 'assignment', sourceRef: '5' }),
           finding(0, { entity: 'calendar', sourceRef: null }),
         ],
       }),
@@ -84,6 +86,7 @@ describe('withPlannerLabels', () => {
       'A1000 Excavate',
       'Five day',
       'Crane',
+      'A1010 Erect steel, Crane',
       null,
     ]);
   });

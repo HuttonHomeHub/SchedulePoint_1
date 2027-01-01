@@ -87,6 +87,18 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
 15. **The plan's name** came in as "RIVERSIDE-SMALL" and "Enabling.mpp", not "Riverside Day Surgery" and "Enabling
     works MSP".
 
+## What was done about them
+
+Fixed on 2027-01-01 and re-run in the browser with the same files: 1 to 8, 10 and 12 to 15. Every export that failed now
+works, including both formats of the 147-activity test plan. The P6 and Project round trips match on dates, names,
+percentages and critical path. A P6 code is still left out, and the report says so (11). The PDF waits for area 8 (9).
+
+Noticed while fixing, not done:
+
+- A finished start milestone with no actual finish in the file is given the data date as its finish, so "Contract award"
+  reads 2 November to 14 December. Its start would be right.
+- Repeated WBS **codes** still take a number ("L1-2").
+
 ## Not tested
 
 - Files saved by the real P6 or Microsoft Project, and opening our exports in either.

@@ -25,9 +25,8 @@ are cut short in the table on a small laptop, and the legend describes the diagr
 
 **Ask the owner with clickable questions**, never a typed list. A standing rule from 2026-12-31.
 
-**Found and parked by the owner; do not start unasked:** an exported XER carries no calculated dates or float, so other
-viewers draw an empty chart; and a plan with a long export report fails with a 502, because the report travels in the
-`X-Interchange-Report` response header and nginx refuses it ("upstream sent too big header").
+The two export faults parked here (no calculated dates in an XER, and a 502 on a long report) are fixed in the app review's
+area 1.
 
 ## How UI and UX work goes now (the owner, 2026-12-30)
 

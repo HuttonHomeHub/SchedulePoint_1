@@ -69,7 +69,7 @@ export function resourceTierFinding(
     kind: 'approximation',
     entity: 'calendar',
     sourceRef: calendar.id,
-    detail: `calendar “${calendar.name}” was created in the shared organisation library because an imported resource uses it`,
+    detail: `calendar “${calendar.name}” goes in the shared organisation library because an imported resource uses it`,
     reason: 'resources are shared by the whole organisation, so their calendars are too',
   };
 }

@@ -67,6 +67,8 @@ test('a planner imports a schedule from a .xer file and lands on the new plan', 
   await expect(mappedCounts.getByText('Calendars')).toBeVisible();
   await expect(mappedCounts.locator('dd')).toHaveText(['2', '1', '0']);
 
+  // The plan's name is the file's own, and the planner's to change.
+  await expect(dialog.getByLabel('Plan name')).toHaveValue('Sample');
   await expect(confirmButton).toBeEnabled();
 
   // (3) The open dialog stays WCAG 2.2 AA before anything is committed.
@@ -107,7 +109,7 @@ test('an imported P6 remark arrives as a plain-text activity note', async ({ pag
   await expect(
     mappedCounts.getByText('Notes', { exact: true }).locator('xpath=following-sibling::*[1]'),
   ).toHaveText('1');
-  const approximations = dialog.getByRole('region', { name: /^Approximations/ });
+  const approximations = dialog.getByRole('region', { name: /^Changed to fit/ });
   await expect(approximations).toContainText('formatting was removed from 1 note');
 
   await dialog.getByRole('button', { name: 'Confirm import' }).click();
@@ -140,7 +142,7 @@ test('an imported P6 remark arrives as a plain-text activity note', async ({ pag
  * **An import that carries P6 activity codes says so** (p6-activity-codes M1, ADR-0050).
  *
  * The file sets two code types ("Area", "Trade") on its activities. The plan cannot keep them yet, and
- * the report used to say nothing: the Dropped section now names the types and counts the values, before
+ * the report used to say nothing: the Left out section now names the types and counts the values, before
  * anything is committed, so a planner is not told a lossy import was clean.
  */
 test('an import that carries P6 activity codes names them as not imported', async ({ page }) => {
@@ -152,7 +154,7 @@ test('an import that carries P6 activity codes names them as not imported', asyn
   const dialog = page.getByRole('dialog', { name: 'Import schedule from file' });
   await dialog.getByLabel('Schedule file (.xer or .xml)').setInputFiles(codesXerFile());
 
-  const dropped = dialog.getByRole('region', { name: 'Dropped (1)' });
+  const dropped = dialog.getByRole('region', { name: 'Left out (1)' });
   await expect(dropped).toBeVisible();
   await expect(dropped.getByRole('listitem')).toHaveCount(1);
   await expect(dropped).toContainText(
@@ -173,7 +175,7 @@ test('an import that carries P6 activity codes names them as not imported', asyn
  * **An imported zero-duration task is advised, not coerced** (ADR-0162, M5-T1).
  *
  * The file carries A1020 "Handover" as a task with no hours. The import keeps it as a task (the
- * advisory is the only thing that says anything), the report's **Advisories** section names its code
+ * advisory is the only thing that says anything), the report's **Worth checking** section names its code
  * before anything is committed, and once committed the plan's health check lists the same activity
  * in its own section. Two readers of one fact, from the one surface a planner sees both on.
  */
@@ -188,7 +190,7 @@ test('an imported zero-duration task is advised in the report and listed by the 
   const dialog = page.getByRole('dialog', { name: 'Import schedule from file' });
   await dialog.getByLabel('Schedule file (.xer or .xml)').setInputFiles(zeroDurationXerFile());
 
-  const advisories = dialog.getByRole('region', { name: 'Advisories (1)' });
+  const advisories = dialog.getByRole('region', { name: 'Worth checking (1)' });
   await expect(advisories).toBeVisible();
   const items = advisories.getByRole('listitem');
   await expect(items).toHaveCount(1);
@@ -531,7 +533,7 @@ test('an exported .xer re-imports with its placed starts and lanes', async ({ pa
  * `docs/specs/import-calendar-tidy/`, M1).
  *
  * Two revisions of one programme are imported into one project. They differ in their plan name and
- * nothing else, so the second one's calendar is the first one's. The review report's Repairs section
+ * nothing else, so the second one's calendar is the first one's. The review report's Corrected section
  * says so BEFORE anything is committed, and after **Confirm import** the project's own calendar list
  * still holds exactly one "Site 6-Day" and no `(imported …)` copy. Before ADR-0208 every re-import
  * left another copy there.
@@ -554,7 +556,7 @@ test('a re-imported revision reuses its unchanged calendar', async ({ page }) =>
   const dialog = page.getByRole('dialog', { name: 'Import schedule from file' });
   await dialog.getByLabel('Schedule file (.xer or .xml)').setInputFiles(calendarXerFile('Rev B'));
 
-  const repairs = dialog.getByRole('region', { name: /^Repairs/ });
+  const repairs = dialog.getByRole('region', { name: /^Corrected/ });
   await expect(repairs).toContainText('was matched to the existing calendar');
   await expect(repairs).toContainText('Site 6-Day');
   await expect(repairs).not.toContainText('was created as');
@@ -576,7 +578,7 @@ test('a re-imported revision reuses its unchanged calendar', async ({ page }) =>
  *
  * The first revision creates the crew "Site Crew" and its calendar "Crew Shift" in the shared
  * organisation library. The second revision carries the same crew (matched by code) with a different
- * working week for it. The review report's Approximations section says, BEFORE anything is committed,
+ * working week for it. The review report's Changed to fit section says, BEFORE anything is committed,
  * that the calendar was not created, naming it; after **Confirm import** the organisation's Calendars
  * screen still holds the one "Crew Shift" and no `(imported …)` copy. Before D7 each re-import left
  * another copy there, bound to nothing.
@@ -601,11 +603,11 @@ test('a re-imported revision with a library crew leaves no copy of its calendar'
   const dialog = page.getByRole('dialog', { name: 'Import schedule from file' });
   await dialog.getByLabel('Schedule file (.xer or .xml)').setInputFiles(crewXerFile('Rev B', true));
 
-  const approximations = dialog.getByRole('region', { name: /^Approximations/ });
+  const approximations = dialog.getByRole('region', { name: /^Changed to fit/ });
   await expect(approximations).toContainText('was not created');
   await expect(approximations).toContainText('Crew Shift');
   await expect(approximations).toContainText('a different working week');
-  await expect(approximations).not.toContainText('was created in the shared organisation library');
+  await expect(approximations).not.toContainText('goes in the shared organisation library');
 
   await dialog.getByRole('button', { name: 'Confirm import' }).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\/plans\/[^/]+$/);
