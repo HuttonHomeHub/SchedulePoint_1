@@ -109,6 +109,19 @@ describe('TsldPanel — docked selection-actions bar (mount)', () => {
     expect(h.onDeleteActivity).not.toHaveBeenCalled();
   });
 
+  it('leaves the editing buttons out for a Contributor, whose role can never use them', () => {
+    renderWithSelection({
+      ...handlers(),
+      canEdit: false,
+      canReportProgress: true,
+      roleCannotEdit: true,
+    });
+    const bar = selectionBar()!;
+    for (const name of ['Edit', 'Delete'])
+      expect(within(bar).queryByRole('button', { name })).toBeNull();
+    expect(barButton(bar, 'Progress')).toBeInTheDocument();
+  });
+
   it('leaves out for a Viewer what their role can never do, and keeps what it can', () => {
     renderWithSelection({ ...handlers(), canEdit: false });
     const bar = selectionBar()!;

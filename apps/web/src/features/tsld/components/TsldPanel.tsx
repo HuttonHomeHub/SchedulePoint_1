@@ -482,6 +482,8 @@ export interface TsldPanelProps {
   /** Whether the viewer may report progress (Contributor upward) — gates the selection bar's Progress
    * action (role only, not pen-gated), mirroring the toolbar's Update-progress command. Default false. */
   canReportProgress?: boolean;
+  /** Their role can never edit this plan, whoever holds the edit control (see `omitForReaders`). */
+  roleCannotEdit?: boolean;
   /** Whether the viewer may write notes (Contributor upward) — gates the selection bar's Notes
    * action. Role only, never pen-gated (ADR-0046). Default false. */
   canWriteNotes?: boolean;
@@ -766,6 +768,7 @@ export function TsldPanel({
   onResources,
   onProgress,
   canReportProgress = false,
+  roleCannotEdit = false,
   canWriteNotes = false,
   onNotes,
   onSelectionChange,
@@ -2061,6 +2064,7 @@ export function TsldPanel({
         canEditSchedule: canEdit,
         scheduleRefusal,
         canReportProgress,
+        roleCannotEdit,
         canWriteNotes,
         clearPlacement,
         onOpenLogic: (a) => onOpenLogic?.(a),
@@ -2092,6 +2096,7 @@ export function TsldPanel({
       canEdit,
       scheduleRefusal,
       canReportProgress,
+      roleCannotEdit,
       clearPlacement,
       onOpenLogic,
       onEditActivity,

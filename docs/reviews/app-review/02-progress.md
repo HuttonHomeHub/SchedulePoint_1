@@ -87,7 +87,8 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
 | 11  | Progress can be undone and redone by whoever is editing.                                                            |
 | 12  | The Gantt's table has a Done column. It can be hidden and sorted, and starts hidden on a small laptop.              |
 
-Left: summaries exported to P6 or Project still carry no progress.
+Left: summaries exported to P6 or Project still carry no progress. A remaining duration typed on work that has not started
+is saved but moves nothing, because the calculation uses it only once work has started.
 
 ## Not tested
 

@@ -1916,6 +1916,7 @@ export function ToolbarPlanWorkspace({
       onResources={model.onResourcesActivity}
       onProgress={model.onProgressActivity}
       canReportProgress={model.canProgress}
+      roleCannotEdit={!model.canWrite}
       canWriteNotes={model.canWriteNotes}
       onNotes={model.revealActivityNotes}
       // The conflict remedies (ADR-0094 M4), and the `clear-visual-placement` action M4-T1 moved off
