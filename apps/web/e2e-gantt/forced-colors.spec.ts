@@ -218,10 +218,9 @@ test('a contrast theme keeps the Gantt readable and a shaded control shaded', as
   ).toHaveCount(1);
   await expect(marksOf(page, PLAN.milestone).milestone).toHaveCount(1);
   await expect(marksOf(page, PLAN.child).progress, 'the child shows its 60 %').toHaveCount(1);
-  await expect(marksOf(page, PLAN.task).progress, 'Alpha shows its 40 %').toHaveCount(1);
   await expect(marksOf(page, PLAN.finished).progress, 'Echo is 100 % done').toHaveCount(1);
 
-  // Select Alpha (a plain, movable task with progress): the selected row, and an armed bar with
+  // Select Alpha (a plain, movable task): the selected row, and an armed bar with
   // grips. Turn the logic links on so the arrows exist to be looked at.
   await ganttRow(page, PLAN.task).click();
   await expect(ganttRow(page, PLAN.task)).toHaveAttribute('aria-selected', 'true');

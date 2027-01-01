@@ -452,7 +452,7 @@ describe('the narrow-default reason line', () => {
     );
     const reason = screen.getByText(NARROW_DEFAULT_REASON);
     expect(reason).toHaveTextContent(
-      'Code and Finish start off when the Gantt is narrow. Tick them to show them.',
+      'Code, Finish and Done start off when the Gantt is narrow. Tick them to show them.',
     );
     expect(reason.closest('[role="status"], [aria-live]')).toBeNull();
     for (const name of ['Code', 'Finish']) {

@@ -95,7 +95,7 @@ test('a view with no column choice, opened narrow, leaves the timeline its room'
   expect(measured.page.scrollWidth).toBeLessThanOrEqual(measured.page.clientWidth);
 });
 
-const REASON = 'Code and Finish start off when the Gantt is narrow. Tick them to show them.';
+const REASON = 'Code, Finish and Done start off when the Gantt is narrow. Tick them to show them.';
 
 async function openColumns(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'View', exact: true }).click();
@@ -117,11 +117,12 @@ test('the narrow default can be switched off, says why, and the choice then stic
 
   await page.getByRole('checkbox', { name: 'Code', exact: true }).click();
   await page.getByRole('checkbox', { name: 'Finish', exact: true }).click();
+  await page.getByRole('checkbox', { name: 'Done', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(header(page, 'Code').first()).toBeVisible();
   await expect(header(page, 'Finish').first()).toBeVisible();
   // Back on the standard set, which is the old default: it must stay in the address as a choice, or
-  // the next read would take it for "say nothing" and hide both columns again.
+  // the next read would take it for "say nothing" and hide all three columns again.
   await expect.poll(() => new URL(page.url()).searchParams.get('ghide')).toBe('predecessors');
 
   await page.reload();
