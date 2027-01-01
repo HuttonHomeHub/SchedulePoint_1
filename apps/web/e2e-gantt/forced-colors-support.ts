@@ -90,14 +90,14 @@ const chartCell = (page: Page, name: string): Locator =>
 /** The marks of one activity's row, each a locator that may match nothing (a milestone has no bar). */
 export function marksOf(page: Page, name: string) {
   const cell = chartCell(page, name);
-  const bar = cell.locator('span[class~="h-3.5"][class~="overflow-hidden"]');
+  const bar = cell.locator('[data-gantt-bar]');
   return {
     row: ganttRow(page, name),
     bar,
     progress: bar.locator('span[class~="inset-y-0"]'),
     milestone: cell.locator('span[class~="rotate-45"]'),
     floatTail: cell.locator('[data-float-tail]'),
-    ghost: cell.locator('span[class~="bottom-0.5"]'),
+    ghost: cell.locator('[data-baseline-ghost]'),
   };
 }
 

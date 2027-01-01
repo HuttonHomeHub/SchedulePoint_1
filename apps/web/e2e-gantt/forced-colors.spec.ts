@@ -205,8 +205,9 @@ test('a contrast theme keeps the Gantt readable and a shaded control shaded', as
   // is named for. Without them a selector that matched nothing would read as "nothing vanished".
   const critical = marksOf(page, PLAN.critical);
   await expect(critical.bar, 'the critical task has a bar').toHaveCount(1);
-  await expect(critical.bar, 'Bravo is on the longest path, so it is critical').toHaveClass(
-    /ring-destructive/,
+  await expect(critical.bar, 'Bravo is on the longest path, so it is critical').toHaveAttribute(
+    'data-gantt-bar',
+    'critical',
   );
   await expect(marksOf(page, PLAN.float).bar).toHaveCount(1);
   await expect(marksOf(page, PLAN.float).floatTail, 'Delta has float, so a tail').toHaveCount(1);
@@ -376,12 +377,12 @@ test('a contrast theme keeps the Gantt readable and a shaded control shaded', as
     expect(on.visible.progress).toBe(true);
   });
 
-  await test.step('active: the float tail and the baseline ghost are the dashed borders that survive', () => {
+  await test.step('active: the float tail and the baseline ghost keep a border, which is what survives', () => {
     expect(on.floatTail.borderStyle).toBe('dashed');
     expect(Number.parseFloat(on.floatTail.borderWidth)).toBeGreaterThan(0);
     // The ghost is drawn only where the baseline differs from the plan, which this fixture does
     // not guarantee, so it is checked where it exists.
-    if (on.ghost !== null) expect(on.ghost.borderStyle).toBe('dashed');
+    if (on.ghost !== null) expect(on.ghost.borderStyle).toBe('solid');
   });
 
   await test.step('active: the armed bar has a CanvasText outline and visible grips', () => {

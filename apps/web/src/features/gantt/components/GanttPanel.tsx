@@ -2596,6 +2596,7 @@ function GanttRowView({
                 armed && ['outline-ring outline-2 outline-offset-1', FORCED_ARMED_OUTLINE],
                 armed && 'touch-pan-y',
               )}
+              data-gantt-bar={activity.isCritical ? 'critical' : isStage ? 'stage' : 'task'}
               data-bar-armed={armed ? 'true' : undefined}
               // The ghost is a TRANSFORM on the live bar, not a second element: one bar means the
               // planner is dragging the thing they grabbed, and it costs no extra node per row.
