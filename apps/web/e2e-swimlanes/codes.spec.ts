@@ -505,6 +505,7 @@ test.describe('Code columns', () => {
         'Duration',
         'Start',
         'Finish',
+        'Done',
         'Float left',
         'Trade',
       ]);
