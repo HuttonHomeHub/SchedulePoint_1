@@ -201,11 +201,9 @@ describe('exportMspdi', () => {
     expect(reimported.ok).toBe(true);
     if (!reimported.ok) return;
     expect(reimported.graph.activities).toHaveLength(3);
-    // The parser deliberately disables entity processing (anti-entity-expansion), so a special char
-    // re-reads in its safe, inert ENCODED form rather than being decoded — a documented coercion.
-    expect(reimported.graph.plan.name).toBe(
-      'A &amp; B &lt;/Name&gt;&lt;Injected&gt;x&lt;/Injected&gt; &quot;&lt;end&gt;&quot;',
-    );
+    // The XML library's entity handling stays off (anti-entity-expansion); one leaf's text is decoded
+    // once after parsing, so the name comes back as it was typed and is still only text.
+    expect(reimported.graph.plan.name).toBe('A & B </Name><Injected>x</Injected> "<end>"');
   });
 
   it('exports an empty (task-less) plan as a valid file', () => {
@@ -374,9 +372,11 @@ describe('exportMspdi', () => {
     // The secondary FNLT constraint is exported as an MSP deadline …
     expect(details).toMatch(/deadline/i);
     // … and the driving-resource flag cannot ride an MSP assignment.
-    expect(details).toMatch(/driving/i);
+    expect(details).toMatch(/which resource sets the duration/);
     // The primary constraint + progress + WBS are NOT approximated (they round-trip exactly).
-    expect(exported.report.approximations.some((a) => /driving/i.test(a.detail))).toBe(true);
+    expect(
+      exported.report.approximations.some((a) => /which resource sets the duration/.test(a.detail)),
+    ).toBe(true);
   });
 
   it('round-trips the 6 MSP-expressible constraint types; the 2 mandatory ones are lossy-with-a-finding', () => {
@@ -428,9 +428,14 @@ describe('exportMspdi', () => {
     expect(reimported.ok).toBe(true);
     if (!reimported.ok) return;
     const summaries = reimported.graph.activities.filter((a) => a.type === 'WBS_SUMMARY');
-    expect(summaries.map((s) => s.key).sort()).toEqual(['wbs:100', 'wbs:110']);
-    expect(reimported.graph.activities.find((a) => a.key === 'wbs:110')?.parentKey).toBe('wbs:100');
-    expect(reimported.graph.activities.find((a) => a.code === 'A1010')?.parentKey).toBe('wbs:110');
+    const [outer, inner] = ['wbs:100', 'wbs:110'].map((key) => {
+      const code = buildRichExportGraph().activities.find((a) => a.key === key)?.code;
+      return summaries.find((s) => s.code === code);
+    });
+    expect(summaries).toHaveLength(2);
+    expect(outer?.parentKey).toBeNull();
+    expect(inner?.parentKey).toBe(outer?.key);
+    expect(reimported.graph.activities.find((a) => a.code === 'A1010')?.parentKey).toBe(inner?.key);
   });
 
   it('rejects a graph past the activity ceiling with a typed limit error', () => {

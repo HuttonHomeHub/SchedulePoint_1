@@ -1,8 +1,12 @@
-import { interchangeReportSchema, type InterchangeReport } from '@repo/interchange';
+import {
+  interchangeReportSchema,
+  type InterchangeReport,
+  type ReportFinding,
+} from '@repo/interchange';
 import type { ApiError } from '@repo/types';
 
 import { API_BASE_URL } from '@/config/env';
-import { ApiFetchError } from '@/lib/api/client';
+import { apiFetch, ApiFetchError } from '@/lib/api/client';
 import { parseContentDispositionFilename } from '@/lib/content-disposition';
 
 /**
@@ -36,6 +40,10 @@ export interface PlanExportResult {
   blob: Blob;
   filename: string;
   report: InterchangeReport | null;
+  /** How many things the file changes or leaves out, whether or not `report` holds them all. */
+  changes: number;
+  /** False when `report` was cut short to fit its header; `fetchExportReport` has the whole of it. */
+  complete: boolean;
 }
 
 function exportPath(orgSlug: string, planId: string, format: InterchangeExportFormat): string {
@@ -149,10 +157,37 @@ export async function fetchPlanExport({
     fallbackName,
   );
   const report = parseInterchangeReportHeader(response.headers.get('X-Interchange-Report'));
-  return { blob, filename, report };
+  // A long report does not fit in a header, so the server sends the count beside a shortened one. An
+  // older server sends no count, and its header is the whole report.
+  const stated = Number(response.headers.get('X-Interchange-Report-Findings') ?? Number.NaN);
+  const held = report === null ? [] : allFindings(report);
+  const missing =
+    report !== null && Number.isFinite(stated) ? Math.max(0, stated - held.length) : 0;
+  return {
+    blob,
+    filename,
+    report,
+    changes: (report === null ? 0 : reportFindingCount(report)) + missing,
+    complete: missing === 0,
+  };
 }
 
-/** Total findings in a report (approximations + repairs + drops) — the "N items" of the lossy-export note. */
+/** The whole report of an export, for a download whose own header could not hold it. */
+export async function fetchExportReport(
+  orgSlug: string,
+  planId: string,
+  format: InterchangeExportFormat,
+): Promise<InterchangeReport> {
+  return interchangeReportSchema.parse(
+    await apiFetch<unknown>(`${exportPath(orgSlug, planId, format)}/report`),
+  );
+}
+
+function allFindings(report: InterchangeReport): ReportFinding[] {
+  return [...report.approximations, ...report.repairs, ...report.drops];
+}
+
+/** What the export changed or left out: every finding but those true of any file of its kind. */
 export function reportFindingCount(report: InterchangeReport): number {
-  return report.approximations.length + report.repairs.length + report.drops.length;
+  return allFindings(report).filter((finding) => finding.routine !== true).length;
 }

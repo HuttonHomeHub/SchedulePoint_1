@@ -149,6 +149,44 @@ export function childElements(parent: MspdiElement, name: string): MspdiElement[
 
 /** The trimmed, non-empty text of a named leaf child, or `undefined` (the first such child wins). */
 export function childText(parent: MspdiElement, name: string): string | undefined {
+  const raw = childRawText(parent, name);
+  if (raw === undefined) return undefined;
+  const decoded = decodeXmlText(raw).trim();
+  return decoded === '' ? undefined : decoded;
+}
+
+/** The five predefined XML entities; anything else named is left as written. */
+const XML_ENTITIES: Readonly<Record<string, string>> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+/**
+ * Decode the predefined entities and character references of one leaf's text, in a single pass.
+ *
+ * The XML library's own entity handling stays off, because that is what makes an entity-expansion file
+ * inert. It also left every `&` in a name reading `&amp;`. One pass over one leaf cannot expand
+ * anything: each reference becomes one character and the result is never read again, so `&amp;lt;`
+ * gives `&lt;`, not `<`. A reference to a control character becomes a space.
+ */
+export function decodeXmlText(text: string): string {
+  return text.replace(
+    /&(?:#(\d{1,7})|#[xX]([0-9a-fA-F]{1,6})|(amp|lt|gt|quot|apos));/g,
+    (whole: string, decimal?: string, hex?: string, named?: string) => {
+      if (named !== undefined) return XML_ENTITIES[named] ?? whole;
+      const point = decimal !== undefined ? Number(decimal) : Number.parseInt(hex ?? '', 16);
+      if (point < 0x20 || (point >= 0x7f && point < 0xa0)) return ' ';
+      if (point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return '';
+      return String.fromCodePoint(point);
+    },
+  );
+}
+
+/** A leaf's text exactly as the file wrote it, references included: for a reader that decodes it itself. */
+export function childRawText(parent: MspdiElement, name: string): string | undefined {
   for (const value of childValues(parent, name)) {
     if (typeof value === 'string') {
       const trimmed = value.trim();

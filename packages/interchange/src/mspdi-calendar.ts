@@ -221,7 +221,7 @@ export function parseMspdiCalendar(
       entity: 'calendar',
       sourceRef: calendarRef,
       detail: `calendar exceptions were capped at ${MAX_CALENDAR_EXCEPTIONS}; further dated exceptions were dropped`,
-      reason: 'the calendar exceeds the supported number of dated exceptions (ADR-0050)',
+      reason: 'the calendar exceeds the supported number of dated exceptions',
     });
   }
   if (skippedWindows > 0) {
@@ -230,7 +230,7 @@ export function parseMspdiCalendar(
       entity: 'calendar',
       sourceRef: calendarRef,
       detail: `${skippedWindows} calendar work window(s) had an unreadable or reversed time and were skipped`,
-      reason: 'malformed MSPDI working-time window (ADR-0050)',
+      reason: 'the file’s working hours could not be read',
     });
   }
   if (truncatedRanges > 0) {
@@ -239,7 +239,7 @@ export function parseMspdiCalendar(
       entity: 'calendar',
       sourceRef: calendarRef,
       detail: `${truncatedRanges} calendar exception range(s) longer than ${MAX_EXCEPTION_RANGE_DAYS} days were truncated`,
-      reason: 'an exception range exceeds the supported length (ADR-0050)',
+      reason: 'an exception range exceeds the supported length',
     });
   }
 

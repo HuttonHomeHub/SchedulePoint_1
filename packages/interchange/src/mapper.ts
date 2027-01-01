@@ -69,9 +69,8 @@ export function resourceTierFinding(
     kind: 'approximation',
     entity: 'calendar',
     sourceRef: calendar.id,
-    detail: `calendar “${calendar.name}” was created in the shared organisation library (organisation scope) because an imported resource uses it`,
-    reason:
-      'a resource is organisation-global, so it can only hold an organisation calendar (ADR-0053 §2)',
+    detail: `calendar “${calendar.name}” was created in the shared organisation library because an imported resource uses it`,
+    reason: 'resources are shared by the whole organisation, so their calendars are too',
   };
 }
 
@@ -129,8 +128,8 @@ function resolveCalendarScope(
         kind: 'approximation',
         entity: 'calendar',
         sourceRef: calendar.id,
-        detail: `global calendar “${calendar.name}” was created in the shared organisation library (organisation scope) at your request`,
-        reason: 'globalCalendarScope: "ORG" was requested for this import (ADR-0053 §5)',
+        detail: `global calendar “${calendar.name}” was created in the shared organisation library at your request`,
+        reason: 'you ticked the box to share the file’s calendars',
       });
       return 'ORG';
     }
@@ -138,9 +137,8 @@ function resolveCalendarScope(
       kind: 'approximation',
       entity: 'calendar',
       sourceRef: calendar.id,
-      detail: `global calendar “${calendar.name}” was created in this project (project scope); promote it to the organisation library if other projects need it`,
-      reason:
-        'an imported file never writes the shared organisation library by default (ADR-0053 §5)',
+      detail: `global calendar “${calendar.name}” was created in this project; move it to the organisation library if other projects need it`,
+      reason: 'an import does not add to the shared library unless you ask',
     });
     return 'PROJECT';
   }

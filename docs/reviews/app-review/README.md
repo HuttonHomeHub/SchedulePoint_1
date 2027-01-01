@@ -9,7 +9,7 @@ session can carry on. Start at "Where we are".
 | Step                         | State                                                                                            |
 | ---------------------------- | ------------------------------------------------------------------------------------------------ |
 | 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
-| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). **Waiting for the owner to choose what to fix.**      |
+| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). The owner chose all but 9 and 11; **being fixed**.    |
 
 ## How each area is done
 
@@ -145,6 +145,7 @@ Already known: a baseline's stored finish is the calculated one while its moveme
 
 ### 8. Printing
 
+- The whole-plan PDF and PNG on large plans (area 1, finding 9).
 - Print the diagram and the Gantt; print the health report; headings, paper size, page breaks, long plans.
 
 ### 9. Sharing with a guest

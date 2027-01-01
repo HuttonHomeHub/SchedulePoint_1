@@ -179,7 +179,7 @@ describe('importXer — repair branches (repaired graph AND report entry)', () =
       xerWith(TWO_TASKS, predTable([['R1', 'T2', 'GHOST', 'PR_FS', '0']])),
     );
     expect(graph.dependencies).toHaveLength(0);
-    expect(hasRepair(report.repairs, 'dangling')).toBe(true);
+    expect(hasRepair(report.repairs, 'not found')).toBe(true);
   });
 
   it('de-duplicates a repeated (pred, succ, type) edge', () => {
@@ -193,7 +193,7 @@ describe('importXer — repair branches (repaired graph AND report entry)', () =
       ),
     );
     expect(graph.dependencies).toHaveLength(1);
-    expect(hasRepair(report.repairs, 'de-duplicated')).toBe(true);
+    expect(hasRepair(report.repairs, 'kept once')).toBe(true);
   });
 
   it('breaks a 2-cycle and yields an acyclic graph', () => {
@@ -208,7 +208,7 @@ describe('importXer — repair branches (repaired graph AND report entry)', () =
     );
     expect(graph.dependencies).toHaveLength(1);
     expect(graph.dependencies[0]?.predecessorKey).toBe('T1'); // deterministic break drops T2→T1
-    expect(hasRepair(report.repairs, 'cycle broken')).toBe(true);
+    expect(hasRepair(report.repairs, 'loop broken')).toBe(true);
   });
 
   it('breaks a 3-cycle deterministically', () => {
@@ -234,7 +234,7 @@ describe('importXer — repair branches (repaired graph AND report entry)', () =
     expect(graph.dependencies).toHaveLength(2);
     // Largest tuple "A1020 A1000 …" ⇒ the T3→T1 edge is dropped.
     expect(graph.dependencies.some((e) => e.predecessorKey === 'T3')).toBe(false);
-    expect(report.repairs.filter((r) => r.detail.includes('cycle broken'))).toHaveLength(1);
+    expect(report.repairs.filter((r) => r.detail.includes('loop broken'))).toHaveLength(1);
   });
 
   it('suffixes a duplicate activity code', () => {
@@ -458,8 +458,8 @@ describe('importXer — nothing is silently dropped', () => {
 
     // Each deviation is named somewhere in the report.
     expect(report.repairs.some((r) => r.detail.includes('renamed'))).toBe(true);
-    expect(report.repairs.some((r) => r.detail.includes('de-duplicated'))).toBe(true);
-    expect(report.repairs.some((r) => r.detail.includes('dangling'))).toBe(true);
+    expect(report.repairs.some((r) => r.detail.includes('kept once'))).toBe(true);
+    expect(report.repairs.some((r) => r.detail.includes('not found'))).toBe(true);
     expect(report.approximations.some((a) => a.detail.includes('TT_Hammock'))).toBe(true);
     // The primary constraint is carried on the real activity (not dropped).
     expect(graph.activities.find((a) => a.code === 'DUP')?.constraintType).toBe('MSO');
@@ -1033,7 +1033,7 @@ describe('importXer — P6 activity codes are named in the report, not silently 
         sourceRef: null,
         detail: '2 code types (Area, Trade) and 3 values set on activities were not imported',
         reason:
-          'SchedulePoint cannot keep these yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file (ADR-0050)',
+          'SchedulePoint does not bring in P6 codes yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file',
       },
     ]);
     expect(importGraphSchema.safeParse(graph).success).toBe(true);

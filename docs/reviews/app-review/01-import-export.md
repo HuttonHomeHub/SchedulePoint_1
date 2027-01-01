@@ -1,7 +1,11 @@
 # Area 1: import and export
 
-Reviewed 2027-01-01 on the development copy (web 1.18.0 plus the Gantt work, api 1.6.2), in Chromium. **Nothing has
-been changed.** The owner has not yet chosen which findings to fix.
+Reviewed 2027-01-01 on the development copy (web 1.18.0 plus the Gantt work, api 1.6.2), in Chromium.
+
+**The owner's choice (2027-01-01):** fix 1 to 8, 10 and 12 to 15, in one pull request on the branch
+`claude/app-review-map`. 9 (the PDF) moves to area 8, printing. 11 (P6 codes) keeps waiting for a real P6 file, as
+`docs/specs/p6-activity-codes/` already said; the report must say so plainly. 14 is done by adding the parent's name,
+"Level 0 (Block B)", because names are unique in the database.
 
 ## What was done
 

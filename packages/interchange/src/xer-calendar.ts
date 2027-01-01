@@ -194,7 +194,7 @@ export function parseClndrData(
       entity: 'calendar',
       sourceRef: calendarRef,
       detail: `${skippedWindows} calendar work window(s) had an unreadable or reversed time and were skipped`,
-      reason: 'malformed clndr_data time window (ADR-0050)',
+      reason: 'the file’s working hours could not be read',
     });
   }
   if (unparseableDates > 0) {
@@ -203,7 +203,7 @@ export function parseClndrData(
       entity: 'calendar',
       sourceRef: calendarRef,
       detail: `${unparseableDates} calendar exception(s) had an unreadable date and were not imported`,
-      reason: 'malformed clndr_data exception date (ADR-0050)',
+      reason: 'the file’s date could not be read',
     });
   }
 

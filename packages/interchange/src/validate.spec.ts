@@ -199,7 +199,7 @@ describe('validateAndRepair — duplicate activity names (TECH_DEBT #87)', () =>
     );
     expect(graph.activities.map((a) => a.name)).toEqual(['Excavate', 'Excavate-2', 'Excavate-3']);
     expect(graph.activities.map((a) => a.code)).toEqual(['A10', 'B10', 'C10']);
-    const repairs = findings.filter((f) => f.detail.includes('duplicate activity name'));
+    const repairs = findings.filter((f) => f.detail.includes('repeated activity name'));
     expect(repairs).toHaveLength(2);
     expect(repairs[0]?.sourceRef).toBe('B');
   });
@@ -259,7 +259,7 @@ describe('validateAndRepair — dangling edges', () => {
     expect(graph.dependencies).toHaveLength(1);
     expect(graph.dependencies[0]?.successorKey).toBe('B');
     const repairs = findings.filter(
-      (f) => f.entity === 'relationship' && f.detail.includes('dangling'),
+      (f) => f.entity === 'relationship' && f.detail.includes('not found'),
     );
     expect(repairs).toHaveLength(2);
   });
@@ -275,7 +275,7 @@ describe('validateAndRepair — duplicate edges', () => {
     );
     expect(graph.dependencies).toHaveLength(1);
     expect(graph.dependencies[0]?.key).toBe('first');
-    expect(findings.filter((f) => f.detail.includes('de-duplicated'))).toHaveLength(2);
+    expect(findings.filter((f) => f.detail.includes('kept once'))).toHaveLength(2);
   });
 
   it('keeps two edges of different type between the same activities', () => {
@@ -311,7 +311,7 @@ describe('validateAndRepair — cycle breaking (deterministic, acyclic result)',
     expect(graph.dependencies[0]?.predecessorKey).toBe('T1');
     expect(graph.dependencies[0]?.successorKey).toBe('T2');
     expect(isAcyclic(graph.dependencies)).toBe(true);
-    expect(findings.some((f) => f.detail.includes('cycle broken'))).toBe(true);
+    expect(findings.some((f) => f.detail.includes('loop broken'))).toBe(true);
   });
 
   it('breaks a 3-cycle deterministically and leaves an acyclic graph', () => {
@@ -325,7 +325,7 @@ describe('validateAndRepair — cycle breaking (deterministic, acyclic result)',
     // Largest tuple "A1020 A1000 …" ⇒ the T3→T1 edge is dropped.
     expect(graph.dependencies.some((e) => e.predecessorKey === 'T3')).toBe(false);
     expect(isAcyclic(graph.dependencies)).toBe(true);
-    expect(findings.filter((f) => f.detail.includes('cycle broken'))).toHaveLength(1);
+    expect(findings.filter((f) => f.detail.includes('loop broken'))).toHaveLength(1);
   });
 
   it('is insensitive to input edge order (same break either way)', () => {
@@ -490,7 +490,7 @@ describe('validateAndRepair — WBS parentage (ADR-0038)', () => {
     // Largest key (S2) has its parent cleared; S1 keeps S2 → acyclic.
     expect(graph.activities.find((x) => x.key === 'S2')?.parentKey).toBeNull();
     expect(graph.activities.find((x) => x.key === 'S1')?.parentKey).toBe('S2');
-    expect(repaired(findings, 'wbs', 'cycle')).toBe(true);
+    expect(repaired(findings, 'wbs', 'loop of WBS')).toBe(true);
   });
 
   it('drops a dependency touching a WBS summary', () => {
@@ -541,7 +541,7 @@ describe('validateAndRepair — progress (ADR-0035 §6)', () => {
     const { graph, findings } = validateAndRepair(graphOf([a], []));
     expect(graph.activities[0]?.progress?.percentComplete).toBe(100);
     expect(graph.activities[0]?.progress?.physicalPercentComplete).toBe(0);
-    expect(repaired(findings, 'progress', 'clamped')).toBe(true);
+    expect(repaired(findings, 'progress', 'set to')).toBe(true);
   });
 
   it('N08 — completes without an actual finish → sets the finish to the data date', () => {
@@ -596,7 +596,7 @@ describe('validateAndRepair — progress (ADR-0035 §6)', () => {
 });
 
 describe('validateAndRepair — resources + assignments (ADR-0039/0040)', () => {
-  it('nulls an unresolved resource calendar reference', () => {
+  it('nulls an its calendar is not in the file', () => {
     const { graph, findings } = validateAndRepair(
       fullGraph({
         calendars: [

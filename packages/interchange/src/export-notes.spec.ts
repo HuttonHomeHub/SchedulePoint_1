@@ -5,7 +5,7 @@ import { exportMspdi } from './export-mspdi.js';
 import { exportXer } from './export-xer.js';
 import { buildExportGraph, buildRichExportGraph } from './export.fixtures.js';
 import { importSchedule } from './import-schedule.js';
-import { childElements, childText, parseMspdi } from './mspdi-parser.js';
+import { childElements, childRawText, childText, parseMspdi } from './mspdi-parser.js';
 import { NOTE_BODY_MAX, NOTE_JOINER } from './note-text.js';
 import { parseXer } from './xer-parser.js';
 
@@ -42,6 +42,12 @@ function xerRows(bytes: Uint8Array, table: string): ReadonlyMap<string, string>[
   return [...(parsed.document.tables.get(table)?.rows ?? [])];
 }
 
+/** The number the file gave the activity with this code. */
+function taskIdByCode(bytes: Uint8Array): (code: string) => string | undefined {
+  const rows = xerRows(bytes, 'TASK');
+  return (code) => rows.find((row) => row.get('task_code') === code)?.get('task_id');
+}
+
 describe('exportXer — notes', () => {
   it('writes one SchedulePoint topic and one memo per activity, oldest first, with nothing raw', () => {
     const result = exportXer({
@@ -54,10 +60,11 @@ describe('exportXer — notes', () => {
     if (!result.ok) throw new Error('export failed');
 
     expect(xerRows(result.bytes, 'MEMOTYPE').map((r) => Object.fromEntries(r))).toEqual([
-      { memo_type_id: 'SPNOTES', memo_type: 'SchedulePoint notes v1' },
+      { memo_type_id: '1', memo_type: 'SchedulePoint notes v1' },
     ]);
     const memos = xerRows(result.bytes, 'TASKMEMO');
-    expect(memos.map((r) => r.get('task_id'))).toEqual(['A1', 'A2']);
+    const idOf = taskIdByCode(result.bytes);
+    expect(memos.map((r) => r.get('task_id'))).toEqual([idOf('A1000'), idOf('A1010')]);
     expect(memos[0]?.get('task_memo')).toBe(
       '<html><body>first<hr>second&#9;with a tab<br>and a line</body></html>',
     );
@@ -118,7 +125,9 @@ describe('exportXer — notes', () => {
       '5 activity notes were not written to the exported file',
       '2 notes on WBS summaries were not written to the exported file',
     ]);
-    expect(xerRows(result.bytes, 'TASKMEMO').map((r) => r.get('task_id'))).toEqual(['A1']);
+    expect(xerRows(result.bytes, 'TASKMEMO').map((r) => r.get('task_id'))).toEqual([
+      taskIdByCode(result.bytes)('A1000'),
+    ]);
   });
 
   it('writes no memo tables and no finding for a plan without notes, byte for byte', () => {
@@ -163,7 +172,7 @@ describe('exportMspdi — notes', () => {
     const out = new Map<string, string | undefined>();
     for (const tasks of childElements(parsed.document.project, 'Tasks')) {
       for (const task of childElements(tasks, 'Task')) {
-        out.set(childText(task, 'UID') ?? '?', childText(task, 'Notes'));
+        out.set(childText(task, 'WBS') ?? '?', childRawText(task, 'Notes'));
       }
     }
     return out;
@@ -184,9 +193,11 @@ describe('exportMspdi — notes', () => {
     if (!result.ok) throw new Error('export failed');
     expect(text(result.bytes)).toContain('Fish &amp; &lt;chips&gt;');
     const notes = taskNotes(result.bytes);
-    expect(notes.get('wbs:100')).toBe('on the summary');
+    expect(notes.get(graph.activities.find((a) => a.key === 'wbs:100')?.code ?? '')).toBe(
+      'on the summary',
+    );
     // The parser leaves entities alone, so what it returns is the escaped text the file holds.
-    expect(notes.get('A1')).toBe(`Fish &amp; &lt;chips&gt;${NOTE_JOINER}second`);
+    expect(notes.get('A1000')).toBe(`Fish &amp; &lt;chips&gt;${NOTE_JOINER}second`);
     expect(result.report.mapped.notes).toBe(3);
   });
 
@@ -195,11 +206,12 @@ describe('exportMspdi — notes', () => {
       graph: withNotes([{ activityKey: 'A1', body: 'bad\u0001byte\u000b here' }]),
     });
     if (!result.ok) throw new Error('export failed');
-    expect(taskNotes(result.bytes).get('A1')).toBe('badbyte here');
+    expect(taskNotes(result.bytes).get('A1000')).toBe('badbyte here');
     expect(result.report.approximations).toContainEqual(
       expect.objectContaining({
         entity: 'note',
-        detail: 'characters XML 1.0 forbids were removed from the notes of 1 activity',
+        detail:
+          'characters the file format does not allow were removed from the notes of 1 activity',
       }),
     );
   });

@@ -120,7 +120,7 @@ function twoIdenticalCalendarsXer(projectName: string): string {
   ].join('\n');
 }
 
-/** Valid XER with a dangling edge (successor references a missing task) → repaired + reported. */
+/** Valid XER with a link (successor references a missing task) → repaired + reported. */
 function xerWithDanglingEdge(): string {
   return [
     'ERMHDR\t18.8\t2026-01-01\tProject\tadmin\tdb\tdbname\tProjectMgmt\tUSD',
@@ -579,7 +579,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
     expect('advisories' in none.body.data).toBe(false);
   });
 
-  it('reports repairs for a file with a dangling edge (still 200)', async () => {
+  it('reports repairs for a file with a link (still 200)', async () => {
     const { actor } = await adminWithOrg();
     const projectId = await makeProject(actor);
 
@@ -624,7 +624,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
         sourceRef: null,
         detail: '1 code type (Area) and 2 values set on activities were not imported',
         reason:
-          'SchedulePoint cannot keep these yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file (ADR-0050)',
+          'SchedulePoint does not bring in P6 codes yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file (ADR-0050)',
       },
     ]);
   });

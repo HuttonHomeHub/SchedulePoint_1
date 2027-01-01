@@ -340,9 +340,14 @@ describe('exportXer', () => {
 
     // The nested WBS tree: wbs:100 (root) ⟵ wbs:110 (child) ⟵ A1010.
     const summaries = reimported.graph.activities.filter((a) => a.type === 'WBS_SUMMARY');
-    expect(summaries.map((s) => s.key).sort()).toEqual(['wbs:100', 'wbs:110']);
-    expect(reimported.graph.activities.find((a) => a.key === 'wbs:110')?.parentKey).toBe('wbs:100');
-    expect(reimported.graph.activities.find((a) => a.code === 'A1010')?.parentKey).toBe('wbs:110');
+    const [outer, inner] = ['wbs:100', 'wbs:110'].map((key) => {
+      const code = buildRichExportGraph().activities.find((a) => a.key === key)?.code;
+      return summaries.find((s) => s.code === code);
+    });
+    expect(summaries).toHaveLength(2);
+    expect(outer?.parentKey).toBeNull();
+    expect(inner?.parentKey).toBe(outer?.key);
+    expect(reimported.graph.activities.find((a) => a.code === 'A1010')?.parentKey).toBe(inner?.key);
 
     // The driving assignment.
     const assignment = reimported.graph.assignments[0];
@@ -377,13 +382,13 @@ describe('exportXer', () => {
   // --- M5: the calendar tier round-trips through `clndr_type` (ADR-0053 §5) -------------------------
 
   /** The `CALENDAR` row for `clndrId`, as the parser's field → value map. */
-  function calendarRow(bytes: Uint8Array, clndrId: string): ReadonlyMap<string, string> {
+  function calendarRow(bytes: Uint8Array, name: string): ReadonlyMap<string, string> {
     const parsed = parseXer(bytes);
     if (!parsed.ok) throw new Error('expected a parseable XER document');
     const row = parsed.document.tables
       .get('CALENDAR')
-      ?.rows.find((r) => r.get('clndr_id') === clndrId);
-    if (row === undefined) throw new Error(`no CALENDAR row for ${clndrId}`);
+      ?.rows.find((r) => r.get('clndr_name') === name);
+    if (row === undefined) throw new Error(`no CALENDAR row for ${name}`);
     return row;
   }
 
@@ -418,9 +423,9 @@ describe('exportXer', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(calendarRow(result.bytes, 'CAL1').get('clndr_type')).toBe('CA_Project');
-    expect(calendarRow(result.bytes, 'CAL2').get('clndr_type')).toBe('CA_Base');
-    expect(calendarRow(result.bytes, 'CAL3').get('clndr_type')).toBe('CA_Rsrc');
+    expect(calendarRow(result.bytes, 'Site').get('clndr_type')).toBe('CA_Project');
+    expect(calendarRow(result.bytes, 'Shared 5-Day').get('clndr_type')).toBe('CA_Base');
+    expect(calendarRow(result.bytes, 'Crew Shift').get('clndr_type')).toBe('CA_Rsrc');
   });
 
   // --- The standard working day round-trips through `day_hr_cnt` (ADR-0068) ------------------------
@@ -441,9 +446,9 @@ describe('exportXer', () => {
 
     // This field was hard-coded '8' while the importer read the real value, so a 24-hour calendar's
     // 5-day task re-imported as 15 days — the exact retiming ADR-0068 exists to stop.
-    expect(calendarRow(result.bytes, 'CAL1').get('day_hr_cnt')).toBe('24');
+    expect(calendarRow(result.bytes, template.name).get('day_hr_cnt')).toBe('24');
     // Short form, as P6 writes it: our own parser must not need '7.50' to read 7.5 back.
-    expect(calendarRow(result.bytes, 'CAL2').get('day_hr_cnt')).toBe('7.5');
+    expect(calendarRow(result.bytes, 'Site').get('day_hr_cnt')).toBe('7.5');
   });
 
   it('round-trips a fractional standard working day exactly', () => {
@@ -483,8 +488,14 @@ describe('exportXer', () => {
     const reimported = importSchedule({ content: exported.bytes });
     expect(reimported.ok).toBe(true);
     if (!reimported.ok) return;
-    const scopeByKey = Object.fromEntries(reimported.graph.calendars.map((c) => [c.key, c.scope]));
+    const scopeByName = Object.fromEntries(
+      reimported.graph.calendars.map((c) => [c.name, c.scope]),
+    );
     // CAL2 (CA_Base) defers to the default; CAL3 (CA_Rsrc, held by a resource) is still forced to ORG.
-    expect(scopeByKey).toEqual({ CAL1: 'PROJECT', CAL2: 'PROJECT', CAL3: 'ORG' });
+    expect(scopeByName).toEqual({
+      Site: 'PROJECT',
+      'Shared 5-Day': 'PROJECT',
+      'Crew Shift': 'ORG',
+    });
   });
 });

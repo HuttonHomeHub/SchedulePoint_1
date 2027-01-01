@@ -1,5 +1,7 @@
 import type { InterchangeReport, ReportFinding } from '@repo/interchange';
 
+import { FINDING_HEADINGS } from './group-findings';
+
 /** Whether a report describes an **import** (the default) or an **export**. */
 export type ReportDirection = 'import' | 'export';
 
@@ -42,9 +44,15 @@ export function formatReportText(
   lines.push(`  Relationships:  ${report.mapped.relationships}`);
   lines.push(`  Calendars:      ${report.mapped.calendars}`);
 
-  appendSection(lines, 'Approximations', report.approximations);
-  appendSection(lines, 'Repairs', report.repairs);
-  appendSection(lines, 'Dropped', report.drops);
+  const own = (findings: readonly ReportFinding[]): ReportFinding[] =>
+    findings.filter((finding) => finding.routine !== true);
+  appendSection(lines, FINDING_HEADINGS.drops, own(report.drops));
+  appendSection(lines, FINDING_HEADINGS.approximations, own(report.approximations));
+  appendSection(lines, FINDING_HEADINGS.repairs, own(report.repairs));
+  const routine = [...report.drops, ...report.approximations, ...report.repairs].filter(
+    (finding) => finding.routine === true,
+  );
+  if (routine.length > 0) appendSection(lines, FINDING_HEADINGS.routine, routine);
 
   return `${lines.join('\n')}\n`;
 }
@@ -57,8 +65,11 @@ function appendSection(lines: string[], heading: string, findings: ReportFinding
     return;
   }
   for (const finding of findings) {
-    const ref = finding.sourceRef ? ` [${finding.sourceRef}]` : '';
-    const reason = finding.reason ? ` — ${finding.reason}` : '';
+    const ref =
+      finding.sourceRef !== null && !finding.detail.includes(finding.sourceRef)
+        ? ` (${finding.sourceRef})`
+        : '';
+    const reason = finding.reason ? `. Why: ${finding.reason}` : '';
     lines.push(`  • ${finding.entity}${ref}: ${finding.detail}${reason}`);
   }
 }

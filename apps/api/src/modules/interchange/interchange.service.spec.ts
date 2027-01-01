@@ -45,7 +45,7 @@ function validXer(): string {
   ].join('\n');
 }
 
-/** A valid XER whose logic contains a dangling edge (successor references a missing task) → repaired. */
+/** A valid XER whose logic contains a link (successor references a missing task) → repaired. */
 function xerWithDanglingEdge(): string {
   return [
     'ERMHDR\t18.8\t2026-01-01\tProject\tadmin\tdb\tdbname\tProjectMgmt\tUSD',
@@ -117,7 +117,7 @@ describe('InterchangeService.dryRun', () => {
     expect(report.repairs).toHaveLength(0);
   });
 
-  it('lists repairs in the report for a file with a dangling edge (still 200-shaped)', async () => {
+  it('lists repairs in the report for a file with a link (still 200-shaped)', async () => {
     const report = await service.dryRun(
       planner,
       ORG_SLUG,
@@ -125,13 +125,13 @@ describe('InterchangeService.dryRun', () => {
       fileFrom(xerWithDanglingEdge()),
     );
     expect(report.mapped.relationships).toBe(0);
-    expect(report.repairs.some((r) => r.detail.includes('dangling'))).toBe(true);
+    expect(report.repairs.some((r) => r.detail.includes('not found'))).toBe(true);
   });
 
-  it('refuses with the hand-made path’s 409 when the project already holds the plan name (#541)', async () => {
+  it('refuses a typed name the project already holds, with the hand-made path’s 409 (#541)', async () => {
     plans.existsActiveNameInProject.mockResolvedValue(true);
     const error = await service
-      .dryRun(planner, ORG_SLUG, PROJECT_ID, fileFrom(validXer()))
+      .dryRun(planner, ORG_SLUG, PROJECT_ID, fileFrom(validXer()), { planName: 'Typed' })
       .then(() => null)
       .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ConflictError);
@@ -142,8 +142,22 @@ describe('InterchangeService.dryRun', () => {
     // The probe asks about the name the commit would insert, in the target project.
     expect(plans.existsActiveNameInProject.mock.calls[0]?.slice(0, 2)).toEqual([
       PROJECT_ID,
-      'Sample',
+      'Typed',
     ]);
+  });
+
+  it('offers a free name when the project already holds the file’s own, instead of refusing it', async () => {
+    plans.existsActiveNameInProject.mockResolvedValueOnce(true).mockResolvedValue(false);
+    const report = await service.dryRun(planner, ORG_SLUG, PROJECT_ID, fileFrom(validXer()));
+    const own = String(plans.existsActiveNameInProject.mock.calls[0]?.[1]);
+    expect(report.planName).toMatch(new RegExp(`^${own} \\(imported \\d{4}-\\d{2}-\\d{2}\\)$`));
+  });
+
+  it('stops looking for a free name, however many are taken', async () => {
+    plans.existsActiveNameInProject.mockResolvedValue(true);
+    const report = await service.dryRun(planner, ORG_SLUG, PROJECT_ID, fileFrom(validXer()));
+    expect(report.planName).toBeDefined();
+    expect(plans.existsActiveNameInProject.mock.calls.length).toBeLessThanOrEqual(50);
   });
 
   it('rejects an unrecognised/garbage file with a ValidationError (422)', async () => {

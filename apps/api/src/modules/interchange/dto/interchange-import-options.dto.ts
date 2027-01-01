@@ -6,9 +6,20 @@ import {
 } from '@repo/interchange';
 import { CALENDAR_SCOPES, type CalendarScope } from '@repo/types';
 import { Transform } from 'class-transformer';
-import { IsIn, IsObject, IsOptional, Validate } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  MaxLength,
+  Validate,
+} from 'class-validator';
 
 import { IsResourceResolutionMap, RESOLUTIONS_UNPARSEABLE } from './resource-resolution-validator';
+
+const trim = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 /**
  * The optional, non-file fields of an interchange upload (ADR-0053 §5). Sent as ordinary multipart form
@@ -51,6 +62,22 @@ export class InterchangeImportOptionsDto {
   @IsOptional()
   @IsIn(RESTORE_LAYOUT_OPTIONS)
   restoreLayout?: RestoreLayout;
+
+  /**
+   * The name for the new plan. Checked on the dry-run too when sent; omitted, the plan takes the file's
+   * own name on commit, and the dry-run's `planName` says which name is free.
+   */
+  @ApiPropertyOptional({
+    minLength: 1,
+    maxLength: 200,
+    description: 'Display name for the new plan. Omitted: the file’s own name.',
+  })
+  @IsOptional()
+  @IsString()
+  @Transform(trim)
+  @IsNotEmpty()
+  @MaxLength(200)
+  planName?: string;
 
   /**
    * The planner's answer to each resource-name collision the dry-run reported, keyed by the report's

@@ -14,7 +14,13 @@ import type {
   CanonicalResourceKind,
 } from './canonical.js';
 import { parseMspdiCalendar } from './mspdi-calendar.js';
-import { childElements, childText, type MspdiDocument, type MspdiElement } from './mspdi-parser.js';
+import {
+  childElements,
+  childRawText,
+  childText,
+  type MspdiDocument,
+  type MspdiElement,
+} from './mspdi-parser.js';
 import { NoteCollector } from './note-import.js';
 import type { ReportFinding } from './report.js';
 import { fallbackWorkWeek } from './xer-calendar.js';
@@ -199,8 +205,8 @@ function mapConstraints(
           kind: 'approximation',
           entity: 'constraint',
           sourceRef: taskId,
-          detail: `constraint type "${rawType}" is not supported and was dropped`,
-          reason: 'unmapped constraint kind (ADR-0035 §7)',
+          detail: `constraint type "${rawType}" is not one SchedulePoint has, and was left out`,
+          reason: 'the activity keeps its dates and logic without it',
         });
       } else {
         constraintType = type;
@@ -220,8 +226,8 @@ function mapConstraints(
       kind: 'approximation',
       entity: 'constraint',
       sourceRef: taskId,
-      detail: `deadline ${deadline} imported as a secondary Finish-No-Later-Than constraint`,
-      reason: 'MSP deadlines have no direct SchedulePoint equivalent (ADR-0035 §12)',
+      detail: `deadline ${deadline} imported as a second constraint, finish no later than`,
+      reason: 'SchedulePoint has no separate deadline',
     });
   }
 
@@ -290,6 +296,40 @@ function mapProgress(task: MspdiElement): CanonicalProgress | null {
 // The adapter.
 // ---------------------------------------------------------------------------------------------------------
 
+/** Whether any task reports work done, which is what makes the day the file was saved meaningful. */
+function hasProgress(project: MspdiElement): boolean {
+  return childElements(project, 'Tasks').some((tasks) =>
+    childElements(tasks, 'Task').some(
+      (task) =>
+        isoDateField(task, 'ActualStart') !== undefined ||
+        (numField(task, 'PercentComplete') ?? 0) > 0,
+    ),
+  );
+}
+
+/**
+ * The plan's data date. `<StatusDate>` is Project's own name for it. `<CurrentDate>` is only the day
+ * the file was saved and every file carries one, so reading it first pulled a project that starts next
+ * month back to today. Without a status date, Project itself reports progress against the current date,
+ * so that is used when work has been reported; an unstarted project begins on its `<StartDate>`.
+ */
+function dataDateOf(project: MspdiElement): string | undefined {
+  const status = isoDateField(project, 'StatusDate');
+  if (status !== undefined) return status;
+  const start = isoDateField(project, 'StartDate');
+  const saved = isoDateField(project, 'CurrentDate');
+  if (start === undefined || saved === undefined) return start ?? saved;
+  return hasProgress(project) && saved > start ? saved : start;
+}
+
+/** The programme's title, else the file name Project stored without its extension. */
+function projectNameOf(project: MspdiElement): string | undefined {
+  const title = childText(project, 'Title');
+  if (title !== undefined) return title;
+  const name = childText(project, 'Name')?.replace(/\.(?:mpp|mpt|xml)$/i, '');
+  return name === undefined || name.trim() === '' ? undefined : name;
+}
+
 export function adaptMspdiToCanonical(
   document: MspdiDocument,
   filename: string | null,
@@ -298,13 +338,13 @@ export function adaptMspdiToCanonical(
   const project = document.project;
 
   // --- Data date (mandatory) ------------------------------------------------------------------------
-  const dataDate = isoDateField(project, 'CurrentDate') ?? isoDateField(project, 'StatusDate');
+  const dataDate = dataDateOf(project);
   if (dataDate === undefined) {
     return {
       ok: false,
       error: {
         code: 'NO_DATA_DATE',
-        message: 'The MSPDI project has no data date (<CurrentDate> / <StatusDate>).',
+        message: 'The MSPDI project has no data date (<StatusDate> / <StartDate> / <CurrentDate>).',
       },
     };
   }
@@ -345,20 +385,21 @@ export function adaptMspdiToCanonical(
           kind: 'approximation',
           entity: 'calendar',
           sourceRef: uid,
-          detail: 'no readable weekly work pattern; approximated as Mon–Fri 08:00–16:00',
-          reason: 'calendar working times absent or unreadable (ADR-0050)',
+          detail: 'no readable weekly work pattern; set to Mon–Fri 08:00–16:00',
+          reason: 'the file gives no working hours for it',
         });
       }
     }
   }
   if (calendars.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'calendar',
       sourceRef: null,
       detail:
-        'MSP calendar attributes beyond weekly work windows + dated exceptions (base-calendar inheritance, recurrence rules) were not imported',
-      reason: 'not expressible in the SchedulePoint calendar model (ADR-0036)',
+        'each calendar’s working hours and holidays came across; repeating rules and its link to a base calendar did not',
+      reason: 'SchedulePoint calendars do not hold these',
     });
     // MSPDI has no equivalent of P6's `clndr_type`: an MSPDI file is ONE project, and its
     // `<Calendar>` carries only `IsBaseCalendar`/`BaseCalendarUID` — calendar *inheritance*
@@ -370,13 +411,14 @@ export function adaptMspdiToCanonical(
     // one. Reported once per file, not per calendar, because it is a property of the format rather
     // than of any one row.
     findings.push({
+      routine: true,
       kind: 'approximation',
       entity: 'calendar',
       sourceRef: null,
       detail:
-        'calendars were created in this project (project scope), except a calendar an imported resource holds, which goes to the shared organisation library; promote any other you want shared to the organisation library',
+        'calendars belong to this project, except one a resource uses, which joins the shared library',
       reason:
-        'MSPDI carries no organisation-vs-project calendar tier (no P6 clndr_type equivalent, ADR-0053 §5); a resource is organisation-global, so its calendar is the exception (ADR-0053 §2)',
+        'a Project file does not say which calendars are shared; you can move one to the library later',
     });
   }
 
@@ -388,7 +430,7 @@ export function adaptMspdiToCanonical(
 
   const canonicalProject: CanonicalProject = {
     id: projectId,
-    name: childText(project, 'Name') ?? projectId,
+    name: projectNameOf(project) ?? projectId,
     dataDate,
     defaultCalendarId,
   };
@@ -412,11 +454,11 @@ export function adaptMspdiToCanonical(
           entity: 'activity',
           sourceRef: null,
           detail: 'a <Task> with no <UID> was not imported',
-          reason: 'missing stable identifier',
+          reason: 'the row has no identifier, so nothing can refer to it',
         });
         continue;
       }
-      const noteText = childText(task, 'Notes');
+      const noteText = childRawText(task, 'Notes');
       if (noteText !== undefined) collector.add(uid, noteText, 'XML_TEXT');
 
       const outlineLevel = Math.trunc(numField(task, 'OutlineLevel') ?? 1);
@@ -466,7 +508,7 @@ export function adaptMspdiToCanonical(
             entity: 'activity',
             sourceRef: uid,
             detail: `duration → ${durationMinutes}min${coerced.clamped ? ' (clamped to range)' : ' (rounded)'}`,
-            reason: 'duration coerced to working-minutes (ADR-0036)',
+            reason: 'SchedulePoint works in whole minutes',
           });
         }
       }
@@ -479,7 +521,7 @@ export function adaptMspdiToCanonical(
           entity: 'activity',
           sourceRef: uid,
           detail: `task had no WBS/ID code; using its UID "${uid}" as the code`,
-          reason: 'code is required (ADR-0050)',
+          reason: 'every activity needs a code',
         });
       }
 
@@ -494,7 +536,7 @@ export function adaptMspdiToCanonical(
             entity: 'activity',
             sourceRef: uid,
             detail: `activity calendar "${calendarUid}" is unknown; falls back to the plan default`,
-            reason: 'unresolved calendar reference',
+            reason: 'its calendar is not in the file',
           });
         }
       }
@@ -526,7 +568,7 @@ export function adaptMspdiToCanonical(
             entity: 'relationship',
             sourceRef: null,
             detail: `a <PredecessorLink> on ${uid} with no <PredecessorUID> was not imported`,
-            reason: 'malformed relationship (ADR-0050)',
+            reason: 'the link is incomplete in the file',
           });
           continue;
         }
@@ -539,8 +581,8 @@ export function adaptMspdiToCanonical(
             kind: 'approximation',
             entity: 'relationship',
             sourceRef: `${predId}->${uid}`,
-            detail: `relationship type "${rawType ?? '(none)'}" is not supported; imported as FS`,
-            reason: 'unmapped relationship kind (ADR-0050)',
+            detail: `relationship type "${rawType ?? '(none)'}" is not one SchedulePoint has; imported as finish to start`,
+            reason: 'the commonest type was used',
           });
         }
 
@@ -553,7 +595,7 @@ export function adaptMspdiToCanonical(
             entity: 'relationship',
             sourceRef: `${predId}->${uid}`,
             detail: `lag → ${coerced.minutes}min${coerced.clamped ? ' (clamped to range)' : ' (rounded)'}`,
-            reason: 'lag coerced to working-minutes (ADR-0036)',
+            reason: 'SchedulePoint works in whole minutes',
           });
         }
 
@@ -581,7 +623,7 @@ export function adaptMspdiToCanonical(
           entity: 'resource',
           sourceRef: null,
           detail: 'a <Resource> with no <UID> was not imported',
-          reason: 'missing stable identifier',
+          reason: 'the row has no identifier, so nothing can refer to it',
         });
         continue;
       }
@@ -597,16 +639,16 @@ export function adaptMspdiToCanonical(
           kind: 'approximation',
           entity: 'resource',
           sourceRef: uid,
-          detail: `resource type "${rawKind}" is not supported; imported as LABOUR`,
-          reason: 'unmapped resource kind (ADR-0039)',
+          detail: `resource type "${rawKind}" is not one SchedulePoint has; imported as labour`,
+          reason: 'the nearest kind was used',
         });
       } else if (rawKind === '2') {
         findings.push({
           kind: 'approximation',
           entity: 'resource',
           sourceRef: uid,
-          detail: `cost resource "${name ?? uid}" imported as EQUIPMENT`,
-          reason: 'cost resources have no direct SchedulePoint equivalent (ADR-0039)',
+          detail: `cost resource "${name ?? uid}" imported as equipment`,
+          reason: 'SchedulePoint has no cost-only resource',
         });
       }
 
@@ -635,7 +677,7 @@ export function adaptMspdiToCanonical(
           entity: 'assignment',
           sourceRef: childText(assignment, 'UID') ?? null,
           detail: 'an <Assignment> with a missing task/resource UID was not imported',
-          reason: 'malformed assignment (ADR-0039)',
+          reason: 'the assignment is incomplete in the file',
         });
         continue;
       }
@@ -669,12 +711,12 @@ export function adaptMspdiToCanonical(
   // conditional on a value being present.
   if (assignments.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'assignment',
       sourceRef: null,
-      detail: 'a per-assignment join delay was not read; every resource joins with its activity',
-      reason:
-        '<Assignment><Delay> is an unverified equivalent and is not read on assumption (ADR-0071 §5)',
+      detail: 'every resource starts with its activity; a later start for one resource is not read',
+      reason: 'how Project writes this is not confirmed, and it is not guessed at',
     });
   }
 

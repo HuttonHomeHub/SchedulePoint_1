@@ -17,7 +17,7 @@ import { interchangeFormatSchema } from './canonical.js';
  * The class of a report finding:
  * - `approximation` — a value was coerced to the nearest supported form (e.g. an unsupported constraint
  *   kind → the nearest supported type; hours/days → working-minutes).
- * - `repair` — a structural fix that kept the graph valid (dangling edge dropped, duplicate
+ * - `repair` — a structural fix that kept the graph valid (link dropped, duplicate
  *   `(pred,succ,type)` de-duplicated, a cycle broken at a chosen edge, a duplicate code suffixed).
  * - `drop` — an out-of-scope source concept that was not imported at all (UDFs, roles, expenses, …).
  */
@@ -113,6 +113,11 @@ export function buildReportSchemas(mode: ReportSchemaMode) {
     detail: z.string().min(1).max(REPORT_SENTENCE_MAX_LENGTH),
     /** Why the finding occurred (the mapping-contract reason); optional when `detail` is self-explanatory. */
     reason: z.string().min(1).max(REPORT_SENTENCE_MAX_LENGTH).optional(),
+    /**
+     * True of every file of this kind, so it says nothing about the one in hand. Still reported, but a
+     * reader shows it last and does not count it as a change.
+     */
+    routine: z.literal(true).optional(),
   });
 
   /**
@@ -183,6 +188,12 @@ export function buildReportSchemas(mode: ReportSchemaMode) {
     sourceVersion: z.string().min(1).max(REPORT_LABEL_MAX_LENGTH).nullable(),
     /** Original upload filename (display only); null when not supplied. */
     sourceFilename: z.string().min(1).max(REPORT_LABEL_MAX_LENGTH).nullable(),
+    /**
+     * The name the plan will be created under unless the planner types another: the file's own, or the
+     * first free variant of it when the project already has that plan. Optional: only the API knows
+     * which names are taken, and an export has none.
+     */
+    planName: z.string().min(1).max(REPORT_LABEL_MAX_LENGTH).optional(),
     mapped: counts,
     approximations: z.array(finding),
     repairs: z.array(finding),

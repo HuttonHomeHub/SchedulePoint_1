@@ -13,6 +13,8 @@ import type {
 } from './canonical.js';
 import { noteBodiesToMemoHtml, SCHEDULEPOINT_NOTES_TOPIC } from './note-text.js';
 import type { ReportFinding } from './report.js';
+import { workingClock } from './working-clock.js';
+import { withNumericIds } from './xer-numeric-ids.js';
 import { encodeLayoutFields } from './xer-layout-fields.js';
 import type { XerTableData } from './xer-serialiser.js';
 
@@ -196,11 +198,18 @@ function emitClndrData(calendar: CanonicalCalendar): string {
   );
 }
 
+/** The identifier of the plan's own top WBS row before renumbering; no activity id can equal it. */
+const PROJECT_WBS_ID = 'PROJECT_NODE';
+
+/** P6's limit for a project ID (`proj_short_name`). The full name goes on the top WBS row. */
+const P6_SHORT_NAME_MAX = 40;
+
 const PROJECT_FIELDS = [
   'proj_id',
   'proj_short_name',
   'last_recalc_date',
   'plan_start_date',
+  'scd_end_date',
   'clndr_id',
 ] as const;
 const CALENDAR_FIELDS = [
@@ -217,6 +226,7 @@ const PROJWBS_FIELDS = [
   'wbs_id',
   'proj_id',
   'parent_wbs_id',
+  'proj_node_flag',
   'wbs_short_name',
   'wbs_name',
 ] as const;
@@ -245,6 +255,13 @@ const TASK_FIELDS = [
   'resume_date',
   'reend_date',
   'remain_drtn_hr_cnt',
+  'total_float_hr_cnt',
+  'early_start_date',
+  'early_end_date',
+  'late_start_date',
+  'late_end_date',
+  'target_start_date',
+  'target_end_date',
 ] as const;
 const TASKPRED_FIELDS = [
   'task_pred_id',
@@ -328,8 +345,8 @@ function resolveConstraintColumns(
         entity: 'constraint',
         sourceRef: activity.id,
         detail:
-          'as-late-as-possible could not be exported alongside a primary and secondary constraint (only two P6 constraint slots)',
-        reason: 'P6 carries at most two constraint slots per activity (ADR-0035 §12)',
+          'as-late-as-possible could not be exported alongside a primary and secondary constraint',
+        reason: 'P6 allows two constraints on an activity',
       });
     }
   }
@@ -342,12 +359,26 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
   const findings: ReportFinding[] = [];
   const projId = model.project.id;
 
+  const calendarById = new Map(model.calendars.map((c) => [c.id, c] as const));
+  const calendarOf = (id: string | null): CanonicalCalendar | undefined =>
+    calendarById.get(id ?? model.project.defaultCalendarId ?? '');
+  const atStart = (calendarId: string | null, date: string): string =>
+    `${date} ${workingClock(calendarOf(calendarId), date, 'start')}`;
+  const atFinish = (calendarId: string | null, date: string): string =>
+    `${date} ${workingClock(calendarOf(calendarId), date, 'finish')}`;
+  const planFinish = model.activities
+    .flatMap((a) => (a.computed === undefined ? [] : [a.computed.earlyFinish]))
+    .sort()
+    .at(-1);
+
   // --- PROJECT --------------------------------------------------------------------------------------
+  const shortName = model.project.name.slice(0, P6_SHORT_NAME_MAX).trim();
   const projectRow: Record<string, string> = {
     proj_id: projId,
-    proj_short_name: model.project.name,
+    proj_short_name: shortName,
     last_recalc_date: model.project.dataDate,
     plan_start_date: model.project.dataDate,
+    ...(planFinish === undefined ? {} : { scd_end_date: atFinish(null, planFinish) }),
     clndr_id: model.project.defaultCalendarId ?? '',
   };
 
@@ -362,16 +393,28 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
   }));
 
   // --- PROJWBS (a row per WBS_SUMMARY activity, ADR-0038) -------------------------------------------
-  const projwbsRows: Array<Record<string, string>> = [];
+  // P6 will not hold a project without a top WBS row, and keeps the project's title there. Our own
+  // import reads it back as the plan, not as a summary (`ownRootId` in `xer-adapter.ts`).
+  const projwbsRows: Array<Record<string, string>> = [
+    {
+      wbs_id: PROJECT_WBS_ID,
+      proj_id: projId,
+      parent_wbs_id: '',
+      proj_node_flag: 'Y',
+      wbs_short_name: shortName,
+      wbs_name: model.project.name,
+    },
+  ];
   const taskRows: Array<Record<string, string>> = [];
   for (const activity of model.activities) {
     if (activity.type === 'WBS_SUMMARY') {
       // Reverse `parentId = wbs:<parent_wbs_id>`; the project-root summary (parent null) has no parent.
-      const parentWbsId = activity.parentId === null ? '' : toWbsId(activity.parentId);
+      const parentWbsId = activity.parentId === null ? PROJECT_WBS_ID : toWbsId(activity.parentId);
       projwbsRows.push({
         wbs_id: toWbsId(activity.id),
         proj_id: projId,
         parent_wbs_id: parentWbsId,
+        proj_node_flag: 'N',
         wbs_short_name: activity.code,
         wbs_name: activity.name,
       });
@@ -384,7 +427,7 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
       task_id: activity.id,
       proj_id: projId,
       // Reverse `parentId = wbs:<wbs_id>`: a real activity's WBS parent becomes its `wbs_id` reference.
-      wbs_id: activity.parentId === null ? '' : toWbsId(activity.parentId),
+      wbs_id: activity.parentId === null ? PROJECT_WBS_ID : toWbsId(activity.parentId),
       task_code: activity.code,
       task_name: activity.name,
       task_type: taskType,
@@ -404,13 +447,33 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
       if (progress.physicalPercentComplete !== null)
         row.phys_complete_pct = String(progress.physicalPercentComplete);
       row.complete_pct_type = PCT_TYPE_TO_CODE[progress.percentCompleteType];
-      if (progress.actualStart !== null) row.act_start_date = progress.actualStart;
-      if (progress.actualFinish !== null) row.act_end_date = progress.actualFinish;
+      if (progress.actualStart !== null)
+        row.act_start_date = atStart(activity.calendarId, progress.actualStart);
+      if (progress.actualFinish !== null)
+        row.act_end_date = atFinish(activity.calendarId, progress.actualFinish);
       if (progress.suspendDate !== null) row.suspend_date = progress.suspendDate;
       if (progress.resumeDate !== null) row.resume_date = progress.resumeDate;
       if (progress.expectedFinish !== null) row.reend_date = progress.expectedFinish;
       if (progress.remainingDurationMinutes !== null)
         row.remain_drtn_hr_cnt = minutesToHours(progress.remainingDurationMinutes);
+    }
+
+    const computed = activity.computed;
+    if (computed !== undefined) {
+      row.early_start_date = atStart(activity.calendarId, computed.earlyStart);
+      row.early_end_date = atFinish(activity.calendarId, computed.earlyFinish);
+      row.target_start_date = row.early_start_date;
+      row.target_end_date = row.early_end_date;
+      if (computed.lateStart !== null)
+        row.late_start_date = atStart(activity.calendarId, computed.lateStart);
+      if (computed.lateFinish !== null)
+        row.late_end_date = atFinish(activity.calendarId, computed.lateFinish);
+      if (computed.totalFloatMinutes !== null)
+        row.total_float_hr_cnt = minutesToHours(computed.totalFloatMinutes);
+      // P6 reads remaining duration as "still to do": without it an unstarted task has none.
+      row.remain_drtn_hr_cnt ??= minutesToHours(
+        progress?.status === 'COMPLETE' ? 0 : activity.durationMinutes,
+      );
     }
 
     taskRows.push(row);
@@ -433,8 +496,8 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
         kind: 'approximation',
         entity: 'resource',
         sourceRef: resource.id,
-        detail: `resource "${resource.name}" cost/max-units rate was not exported`,
-        reason: 'the XER RSRC table carries no rate column the importer reads (ADR-0039/0042)',
+        detail: `resource "${resource.name}" cost and maximum units were not written`,
+        reason: 'SchedulePoint does not write resource rates to these files yet',
       });
     }
     return {
@@ -466,9 +529,7 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
     { name: 'PROJECT', fields: [...PROJECT_FIELDS], rows: [projectRow] },
     { name: 'CALENDAR', fields: [...CALENDAR_FIELDS], rows: calendarRows },
   ];
-  if (projwbsRows.length > 0) {
-    tables.push({ name: 'PROJWBS', fields: [...PROJWBS_FIELDS], rows: projwbsRows });
-  }
+  tables.push({ name: 'PROJWBS', fields: [...PROJWBS_FIELDS], rows: projwbsRows });
   tables.push({ name: 'TASK', fields: [...TASK_FIELDS], rows: taskRows });
   tables.push({ name: 'TASKPRED', fields: [...TASKPRED_FIELDS], rows: taskPredRows });
   if (rsrcRows.length > 0) {
@@ -512,5 +573,5 @@ export function emitXerFromCanonical(model: CanonicalModel): XerEmitResult {
   // fields — this emitter never spells a label.
   tables.push(...encodeLayoutFields(model.activities, projId, model.swimlanes));
 
-  return { tables, findings };
+  return { tables: withNumericIds(tables), findings };
 }

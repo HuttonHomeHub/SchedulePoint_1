@@ -360,9 +360,9 @@ describe('adaptMspdiToCanonical — resources + assignments', () => {
       { id: '2', kind: 'MATERIAL', cal: null },
       { id: '3', kind: 'EQUIPMENT', cal: null },
     ]);
-    expect(findings.some((f) => f.entity === 'resource' && f.detail.includes('EQUIPMENT'))).toBe(
-      true,
-    );
+    expect(
+      findings.some((f) => f.entity === 'resource' && f.detail.includes('imported as equipment')),
+    ).toBe(true);
   });
 
   it('maps assignments with Work-hours budgeted units', () => {
@@ -474,7 +474,10 @@ describe('adaptMspdiToCanonical — task notes', () => {
 describe('adaptMspdiToCanonical — calendar tier finding (#566)', () => {
   const tierFinding = (findings: ReportFinding[]) =>
     findings.find(
-      (f) => f.entity === 'calendar' && f.sourceRef === null && f.detail.includes('project scope'),
+      (f) =>
+        f.entity === 'calendar' &&
+        f.sourceRef === null &&
+        f.detail.includes('calendars belong to this project'),
     );
   const tasks: MspdiTaskSpec[] = [
     { uid: '1', id: '1', name: 'A', duration: 'PT8H0M0S', outlineLevel: 1 },
@@ -487,14 +490,14 @@ describe('adaptMspdiToCanonical — calendar tier finding (#566)', () => {
       tasks,
     });
     expect(tierFinding(findings)?.detail).toBe(
-      'calendars were created in this project (project scope), except a calendar an imported resource holds, which goes to the shared organisation library; promote any other you want shared to the organisation library',
+      'calendars belong to this project, except one a resource uses, which joins the shared library',
     );
   });
 
   it('stays true, and no longer claims every calendar is project-local, when none is held', () => {
     const { findings } = adaptOk({ ...BASE, tasks });
     const detail = tierFinding(findings)?.detail;
-    expect(detail).toContain('except a calendar an imported resource holds');
+    expect(detail).toContain('except one a resource uses');
     expect(detail).not.toContain('every calendar was created');
   });
 });

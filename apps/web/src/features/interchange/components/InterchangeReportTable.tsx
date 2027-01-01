@@ -1,10 +1,12 @@
 import type { InterchangeReport } from '@repo/interchange';
 import { useId } from 'react';
 
+import { FINDING_HEADINGS, groupFindings, type ReportLine } from '../lib/group-findings';
+
 import { StatGrid } from '@/components/ui/page';
 
 /**
- * The dry-run **review** surface: the mapped counts plus the approximation / repair / drop findings,
+ * The dry-run **review** surface: the mapped counts, then what was left out, changed and corrected,
  * rendered as accessible, labelled regions (a definition list for counts; a headed list per finding
  * kind) so a screen-reader user hears each section's name and item count. Every finding line reuses the
  * report's own human-readable `detail` (+ optional `reason`) — nothing is summarised away (spec §4).
@@ -15,6 +17,9 @@ export function InterchangeReportTable({
 }: {
   report: InterchangeReport;
 }): React.ReactElement {
+  const routine = [...report.drops, ...report.approximations, ...report.repairs].filter(
+    (finding) => finding.routine === true,
+  );
   return (
     <div className="flex flex-col gap-4">
       <StatGrid
@@ -54,35 +59,38 @@ export function InterchangeReportTable({
       </p>
 
       <FindingSection
-        heading="Approximations"
-        emptyLabel="No values were approximated."
-        findings={report.approximations}
+        heading={FINDING_HEADINGS.drops}
+        emptyLabel="Nothing was left out."
+        findings={report.drops.filter((finding) => finding.routine !== true)}
       />
       <FindingSection
-        heading="Repairs"
-        emptyLabel="No repairs were needed."
-        findings={report.repairs}
+        heading={FINDING_HEADINGS.approximations}
+        emptyLabel="Nothing had to be changed."
+        findings={report.approximations.filter((finding) => finding.routine !== true)}
       />
-      <FindingSection heading="Dropped" emptyLabel="Nothing was dropped." findings={report.drops} />
+      <FindingSection
+        heading={FINDING_HEADINGS.repairs}
+        emptyLabel="Nothing needed correcting."
+        findings={report.repairs.filter((finding) => finding.routine !== true)}
+      />
       {/* Advisories (ADR-0162) are not a fourth finding kind: nothing was coerced, repaired or left
           out, so there is no "nothing to advise" line either. The section renders only when the
           report carries some, which keeps a report without the key exactly as it was. */}
       {report.advisories === undefined || report.advisories.length === 0 ? null : (
-        <FindingSection heading="Advisories" emptyLabel="" findings={report.advisories} />
+        <FindingSection heading="Worth checking" emptyLabel="" findings={report.advisories} />
+      )}
+      {routine.length === 0 ? null : (
+        <details className="text-sm">
+          <summary className="text-muted-foreground focus-visible:ring-ring cursor-pointer rounded-sm focus-visible:ring-2 focus-visible:outline-none">
+            {FINDING_HEADINGS.routine} ({routine.length})
+          </summary>
+          <div className="mt-2">
+            <FindingList findings={routine} />
+          </div>
+        </details>
       )}
     </div>
   );
-}
-
-/**
- * The fields one report line needs. A finding and an advisory both carry them, so one section renders
- * either; the finding's `kind` and the advisory's `code` are what the heading already says.
- */
-interface ReportLine {
-  entity: string;
-  sourceRef: string | null;
-  detail: string;
-  reason?: string | undefined;
 }
 
 /**
@@ -108,29 +116,64 @@ function FindingSection({
       {findings.length === 0 ? (
         <p className="text-muted-foreground text-sm">{emptyLabel}</p>
       ) : (
-        // Explicit roles (ADR-0122): Tailwind's Preflight sets `list-style: none`, which WebKit and
-        // VoiceOver read as "not a list", so the count in the heading would name a list nobody hears.
-        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- see above.
-        <ul role="list" className="flex flex-col gap-1">
-          {findings.map((finding, index) => (
-            // eslint-disable-next-line jsx-a11y/no-redundant-roles -- ADR-0122; see the list above.
-            <li
-              role="listitem"
-              key={`${finding.entity}-${finding.sourceRef ?? 'n'}-${index}`}
-              className="border-border bg-card text-card-foreground rounded-md border px-3 py-2 text-sm"
-            >
-              <span className="font-medium">{finding.entity}</span>
-              {finding.sourceRef ? (
-                <span className="text-muted-foreground"> [{finding.sourceRef}]</span>
-              ) : null}
-              <span>: {finding.detail}</span>
-              {finding.reason ? (
-                <span className="text-muted-foreground"> — {finding.reason}</span>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+        <FindingList findings={findings} />
       )}
     </section>
+  );
+}
+
+/** The lines of one section, with alike lines folded under the first of them. */
+function FindingList({ findings }: { findings: readonly ReportLine[] }): React.ReactElement {
+  return (
+    // Explicit roles (ADR-0122): Tailwind's Preflight sets `list-style: none`, which WebKit and
+    // VoiceOver read as "not a list", so the count in the heading would name a list nobody hears.
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- see above.
+    <ul role="list" className="flex flex-col gap-1">
+      {groupFindings(findings).map(({ first, lines }, index) => (
+        // eslint-disable-next-line jsx-a11y/no-redundant-roles -- ADR-0122; see the list above.
+        <li
+          role="listitem"
+          key={`${first.entity}-${first.sourceRef ?? 'n'}-${index}`}
+          className="border-border bg-card text-card-foreground rounded-md border px-3 py-2 text-sm"
+        >
+          <FindingText line={first} />
+          {lines.length === 1 ? null : (
+            <details className="mt-1">
+              <summary className="focus-visible:ring-ring cursor-pointer rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none">
+                and {lines.length - 1} more like this
+              </summary>
+              {/* eslint-disable-next-line jsx-a11y/no-redundant-roles -- ADR-0122; see above. */}
+              <ul role="list" className="mt-1 flex flex-col gap-1">
+                {lines.slice(1).map((line, at) => (
+                  // eslint-disable-next-line jsx-a11y/no-redundant-roles -- ADR-0122; see above.
+                  <li role="listitem" key={`${line.sourceRef ?? 'n'}-${at}`}>
+                    {labelFor(line) === null ? null : `${labelFor(line)}: `}
+                    {line.detail}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** What the line is about, unless its sentence already says so. */
+function labelFor(line: ReportLine): string | null {
+  return line.sourceRef !== null && !line.detail.includes(line.sourceRef) ? line.sourceRef : null;
+}
+
+/** One line: what it is about, what happened, and why. */
+function FindingText({ line }: { line: ReportLine }): React.ReactElement {
+  const label = labelFor(line);
+  return (
+    <>
+      <span className="font-medium first-letter:uppercase">{line.entity}</span>
+      {label === null ? null : <span className="text-muted-foreground"> ({label})</span>}
+      <span>: {line.detail}</span>
+      {line.reason ? <span className="text-muted-foreground">. Why: {line.reason}</span> : null}
+    </>
   );
 }

@@ -97,8 +97,8 @@ describe('mapCanonicalToImportGraph — calendar tier (ADR-0053 §5)', () => {
     expect(rest).toEqual([]);
     expect(finding?.kind).toBe('approximation');
     expect(finding?.detail).toContain('Standard 5-Day');
-    expect(finding?.detail).toContain('project scope');
-    expect(finding?.detail).toMatch(/promote/i);
+    expect(finding?.detail).toContain('created in this project');
+    expect(finding?.detail).toMatch(/move it to the organisation library/);
   });
 
   it('lands a source GLOBAL calendar in the org library when globalCalendarScope: "ORG" is requested', () => {
@@ -117,7 +117,7 @@ describe('mapCanonicalToImportGraph — calendar tier (ADR-0053 §5)', () => {
       // Exactly ONE finding: the resource rule wins outright rather than stacking with the global rule.
       expect(found).toHaveLength(1);
       expect(found[0]?.detail).toContain('organisation');
-      expect(found[0]?.reason).toMatch(/resource is organisation-global/);
+      expect(found[0]?.reason).toMatch(/shared by the whole organisation/);
     }
   });
 
@@ -224,15 +224,15 @@ describe('importXer — CALENDAR.clndr_type drives the tier (ADR-0053 §5)', () 
     const { report } = importOk(xerWithClndrType('CA_Base'));
     const calendarDrop = report.drops.find((f) => f.entity === 'calendar');
     expect(calendarDrop?.detail).not.toMatch(/calendar type/);
-    expect(calendarDrop?.detail).toMatch(/base-calendar inheritance/);
+    expect(calendarDrop?.detail).toMatch(/base calendar/);
   });
 
   it('does NOT claim hours-per-day was dropped (it is imported, ADR-0068)', () => {
     const { graph, report } = importOk(xerWithClndrType('CA_Base'));
     const calendarDrop = report.drops.find((f) => f.entity === 'calendar');
     expect(graph.calendars[0]?.hoursPerDay).toBe(8);
-    expect(calendarDrop?.detail).not.toMatch(/hours-per-day/);
-    expect(calendarDrop?.detail).toMatch(/hours-per-week/);
+    expect(calendarDrop?.detail).not.toMatch(/hours in a day/);
+    expect(calendarDrop?.detail).toMatch(/weekly hour total/);
   });
 });
 

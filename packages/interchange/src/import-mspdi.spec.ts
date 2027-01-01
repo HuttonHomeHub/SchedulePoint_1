@@ -158,13 +158,13 @@ describe('importMspdi — shared repair branches (reusing the XER validate/repai
     { uid: '2', name: 'Two', duration: 'PT8H0M0S' },
   ];
 
-  it('drops a dangling edge (predecessor not present)', () => {
+  it('drops a link (predecessor not present)', () => {
     const { graph, report } = importOk({
       ...BASE,
       tasks: [{ ...twoTasks[1]!, uid: '2', predecessors: [{ uid: '999' }] }],
     });
     expect(graph.dependencies).toHaveLength(0);
-    expect(report.repairs.some((r) => r.detail.includes('dangling'))).toBe(true);
+    expect(report.repairs.some((r) => r.detail.includes('not found'))).toBe(true);
   });
 
   it('breaks a 2-cycle and yields an acyclic graph', () => {
@@ -176,10 +176,10 @@ describe('importMspdi — shared repair branches (reusing the XER validate/repai
       ],
     });
     expect(graph.dependencies).toHaveLength(1);
-    expect(report.repairs.some((r) => r.detail.includes('cycle broken'))).toBe(true);
+    expect(report.repairs.some((r) => r.detail.includes('loop broken'))).toBe(true);
   });
 
-  it('suffixes a duplicate activity code (same WBS code)', () => {
+  it('suffixes a repeated activity code (same WBS code)', () => {
     const { graph, report } = importOk({
       ...BASE,
       tasks: [

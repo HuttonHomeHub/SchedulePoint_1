@@ -23,7 +23,9 @@ import { buildXer, standardClndrData, type XerTableSpec } from './xer.fixtures.j
  */
 
 const joinDelayFindings = (findings: readonly ReportFinding[]) =>
-  findings.filter((f) => f.entity === 'assignment' && f.detail.includes('join delay'));
+  findings.filter(
+    (f) => f.entity === 'assignment' && /join delay|a later start for one resource/.test(f.detail),
+  );
 
 // Excel/OLE serial 46023 === 2026-01-01 (base 1899-12-30) — the sibling suites' convention.
 const NEW_YEAR_SERIAL = 46023;
@@ -95,7 +97,7 @@ describe('import — the join lag is not read, and the report says so', () => {
     expect(lag).toHaveLength(1);
     // The reason names the EVIDENCE gap, not the field — the field's name is exactly what this
     // repository does not know (ADR-0071 §5).
-    expect(lag[0]?.reason).toMatch(/verified no P6 export/i);
+    expect(lag[0]?.reason).toMatch(/is not confirmed/);
   });
 
   it('reports nothing when the file carries no assignments at all', () => {
@@ -129,7 +131,7 @@ describe('import — the join lag is not read, and the report says so', () => {
     expect(result.graph.assignments.every((a) => a.lagMinutes === 0)).toBe(true);
     const lag = joinDelayFindings(result.report.drops);
     expect(lag).toHaveLength(1);
-    expect(lag[0]?.reason).toMatch(/unverified equivalent/i);
+    expect(lag[0]?.reason).toMatch(/is not confirmed/);
   });
 });
 

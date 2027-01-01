@@ -33,9 +33,11 @@ vi.mock('@/lib/download-blob', () => ({ downloadBlob }));
 // The export fetch — the one seam we drive per test; everything else in the interchange barrel stays real
 // (so the notice's `downloadReport` runs the REAL `formatReportText` + `exportReportFilename`).
 const fetchPlanExport = vi.hoisted(() => vi.fn());
+const fetchExportReport = vi.hoisted(() => vi.fn());
 vi.mock('@/features/interchange', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   fetchPlanExport,
+  fetchExportReport,
 }));
 
 vi.mock('@/features/plans', () => ({
@@ -204,6 +206,8 @@ describe('useTsldToolbarContext — schedule interchange export (M4d)', () => {
       blob: new Blob(['<mspdi>'], { type: 'application/xml' }),
       filename: 'north-tower.xml',
       report: LOSSY_REPORT,
+      changes: 1,
+      complete: true,
     });
     const { result } = build();
     act(() => {
@@ -212,10 +216,10 @@ describe('useTsldToolbarContext — schedule interchange export (M4d)', () => {
     await waitFor(() => expect(result.current.exportNotice).not.toBeNull());
     // The lossy announce is polite + short-sentence (S2), and only the FILE was downloaded (no auto report).
     expect(announce).toHaveBeenCalledWith(
-      'Downloaded north-tower.xml. Some data was approximated for Microsoft Project. 1 item changed.',
+      'Downloaded north-tower.xml. 1 thing differs in Microsoft Project.',
     );
     expect(downloadBlob).toHaveBeenCalledTimes(1);
-    expect(result.current.exportNotice?.message).toContain('Download the report');
+    expect(result.current.exportNotice?.message).toContain('The report lists them');
 
     // Clicking "Download report" fires the SECOND download — the report text, named for export, with the
     // EXPORT-direction copy (B1) rather than the import heading.
@@ -229,6 +233,30 @@ describe('useTsldToolbarContext — schedule interchange export (M4d)', () => {
     expect(text).toContain('SchedulePoint — schedule export report');
     expect(text).toContain('Target format:   MSPDI');
     expect(text).not.toContain('Source file:');
+  });
+
+  it('asks for the whole report when the one beside the file was cut short', async () => {
+    fetchPlanExport.mockResolvedValue({
+      blob: new Blob(['x']),
+      filename: 'north-tower.xml',
+      report: LOSSY_REPORT,
+      changes: 612,
+      complete: false,
+    });
+    const whole = { ...LOSSY_REPORT, sourceVersion: 'the whole report' };
+    fetchExportReport.mockResolvedValue(whole);
+    const { result } = build();
+    act(() => {
+      result.current.exportInterchange('mspdi');
+    });
+    await waitFor(() =>
+      expect(result.current.exportNotice?.message).toContain('612 things differ'),
+    );
+    act(() => {
+      result.current.exportNotice?.downloadReport();
+    });
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(2));
+    expect(await (downloadBlob.mock.calls[1] as [Blob])[0].text()).toContain('the whole report');
   });
 
   it('toggles interchangeExporting true→false around the fetch', async () => {
