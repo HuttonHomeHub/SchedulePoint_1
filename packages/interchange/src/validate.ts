@@ -63,6 +63,31 @@ function disambiguate(value: string, used: ReadonlySet<string>, maxLength: numbe
 }
 
 /**
+ * A free name for a repeated one, made from where the activity sits: `Level 0 (Block B)`, then
+ * `Excavate (Block B, Level 0)` when the nearest parent is not enough. A number says nothing about
+ * which of six "Level 0"s it is, so it is the last resort: no parents, no room, or still repeated.
+ */
+function nameWithParents(
+  activity: ImportActivity,
+  byKey: ReadonlyMap<string, ImportActivity>,
+  used: ReadonlySet<string>,
+): string {
+  const ancestors: string[] = [];
+  const seen = new Set([activity.key]);
+  let parent = activity.parentKey === null ? undefined : byKey.get(activity.parentKey);
+  // The parent tree has not been checked for cycles yet, so the walk carries its own guard.
+  while (parent !== undefined && !seen.has(parent.key)) {
+    seen.add(parent.key);
+    ancestors.unshift(parent.name);
+    const candidate = `${activity.name} (${ancestors.join(', ')})`;
+    if (candidate.length > ACTIVITY_NAME_MAX_LENGTH) break;
+    if (!used.has(candidate)) return candidate;
+    parent = parent.parentKey === null ? undefined : byKey.get(parent.parentKey);
+  }
+  return disambiguate(activity.name, used, ACTIVITY_NAME_MAX_LENGTH);
+}
+
+/**
  * De-duplicate activity **codes and names**, which are independently unique per plan
  * (`uq_activities_plan_code`, `uq_activities_plan_name`).
  *
@@ -79,6 +104,7 @@ function repairDuplicateCodesAndNames(
 ): ImportActivity[] {
   const usedCodes = new Set<string>();
   const usedNames = new Set<string>();
+  const byKey = new Map(activities.map((activity) => [activity.key, activity] as const));
   return activities.map((activity) => {
     let repaired = activity;
 
@@ -88,21 +114,21 @@ function repairDuplicateCodesAndNames(
         kind: 'repair',
         entity: 'activity',
         sourceRef: activity.key,
-        detail: `duplicate activity code "${repaired.code}" renamed to "${candidate}"`,
-        reason: 'activity codes must be unique within a plan',
+        detail: `repeated activity code "${repaired.code}" renamed to "${candidate}"`,
+        reason: 'every activity in a plan needs its own code',
       });
       repaired = { ...repaired, code: candidate };
     }
     usedCodes.add(repaired.code);
 
     if (usedNames.has(repaired.name)) {
-      const candidate = disambiguate(repaired.name, usedNames, ACTIVITY_NAME_MAX_LENGTH);
+      const candidate = nameWithParents(activity, byKey, usedNames);
       findings.push({
         kind: 'repair',
         entity: 'activity',
         sourceRef: activity.key,
-        detail: `duplicate activity name "${repaired.name}" renamed to "${candidate}"`,
-        reason: 'activity names must be unique within a plan',
+        detail: `repeated activity name "${repaired.name}" renamed to "${candidate}"`,
+        reason: 'every activity in a plan needs its own name',
       });
       repaired = { ...repaired, name: candidate };
     }
@@ -128,8 +154,8 @@ function repairDanglingEdges(
       kind: 'repair',
       entity: 'relationship',
       sourceRef: edge.key,
-      detail: `dangling edge ${edge.predecessorKey}→${edge.successorKey} (${edge.type}) dropped: ${which} not found`,
-      reason: 'dependency endpoint does not exist',
+      detail: `link ${edge.predecessorKey}→${edge.successorKey} (${edge.type}) dropped: ${which} not found`,
+      reason: 'the link points at an activity that is not in the file',
     });
     return false;
   });
@@ -151,8 +177,8 @@ function repairDuplicateEdges(
       kind: 'repair',
       entity: 'relationship',
       sourceRef: edge.key,
-      detail: `duplicate ${edge.type} edge ${edge.predecessorKey}→${edge.successorKey} de-duplicated`,
-      reason: 'a dependency of this type already exists between these activities (N04)',
+      detail: `duplicate ${edge.type} link ${edge.predecessorKey}→${edge.successorKey} kept once`,
+      reason: 'the file holds the same link twice',
     });
     return false;
   });
@@ -284,8 +310,8 @@ function repairCycles(
       kind: 'repair',
       entity: 'relationship',
       sourceRef: chosen.key,
-      detail: `cycle broken by dropping ${chosen.type} edge ${predCode}→${succCode}`,
-      reason: 'the dependency graph must be acyclic (ADR-0021)',
+      detail: `loop broken by leaving out the ${chosen.type} link ${predCode}→${succCode}`,
+      reason: 'activities cannot wait for each other in a circle',
     });
     remaining = remaining.filter((edge) => edge.key !== chosen.key);
   }
@@ -350,8 +376,8 @@ function repairWbsParents(
         kind: 'repair',
         entity: 'wbs',
         sourceRef: activity.key,
-        detail: `WBS parent "${activity.parentKey}" of ${activity.code} not found; parent cleared`,
-        reason: 'a WBS parent must be an existing activity (ADR-0038)',
+        detail: `WBS parent "${activity.parentKey}" of ${activity.code} not found; moved to the top level`,
+        reason: 'its summary is not in the file',
       });
       return { ...activity, parentKey: null };
     }
@@ -360,8 +386,8 @@ function repairWbsParents(
         kind: 'repair',
         entity: 'wbs',
         sourceRef: activity.key,
-        detail: `WBS parent of ${activity.code} is not a WBS summary; parent cleared`,
-        reason: 'only a WBS_SUMMARY may be a parent (ADR-0038)',
+        detail: `WBS parent of ${activity.code} is not a WBS summary; moved to the top level`,
+        reason: 'only a WBS summary can hold other activities',
       });
       return { ...activity, parentKey: null };
     }
@@ -381,8 +407,8 @@ function repairWbsParents(
       kind: 'repair',
       entity: 'wbs',
       sourceRef: victim,
-      detail: `WBS parent cycle broken by clearing the parent of ${codeByKey.get(victim) ?? victim}`,
-      reason: 'the WBS parent tree must be acyclic (ADR-0038)',
+      detail: `a loop of WBS summaries was broken at ${codeByKey.get(victim) ?? victim}`,
+      reason: 'a summary cannot sit inside itself',
     });
   }
 
@@ -409,7 +435,7 @@ function repairSummaryEndpointEdges(
       entity: 'relationship',
       sourceRef: edge.key,
       detail: `edge ${edge.predecessorKey}→${edge.successorKey} (${edge.type}) dropped: ${which} is a WBS summary`,
-      reason: 'a WBS summary carries no logic (ADR-0038)',
+      reason: 'a WBS summary carries no logic',
     });
     return false;
   });
@@ -434,8 +460,8 @@ function repairConstraints(
         kind: 'repair',
         entity: 'constraint',
         sourceRef: activity.key,
-        detail: `${slot} constraint on ${activity.code} dropped: type and date must both be set`,
-        reason: 'a constraint type and date are paired (ADR-0035 §7)',
+        detail: `${slot} constraint on ${activity.code} left out: it had only a type or only a date`,
+        reason: 'a constraint needs both a type and a date',
       });
       changed = true;
     };
@@ -500,8 +526,8 @@ function repairProgress(
         kind: 'repair',
         entity: 'progress',
         sourceRef: activity.key,
-        detail: `percent-complete ${p.percentComplete} on ${activity.code} clamped to ${clampedPct}`,
-        reason: 'percent complete must be within [0, 100] (ADR-0035 §6)',
+        detail: `percent-complete ${p.percentComplete} on ${activity.code} set to ${clampedPct}`,
+        reason: 'percent complete runs from 0 to 100',
       });
       p.percentComplete = clampedPct;
       changed = true;
@@ -513,8 +539,8 @@ function repairProgress(
           kind: 'repair',
           entity: 'progress',
           sourceRef: activity.key,
-          detail: `physical percent-complete ${p.physicalPercentComplete} on ${activity.code} clamped to ${clampedPhys}`,
-          reason: 'physical percent complete must be within [0, 100] (ADR-0042)',
+          detail: `physical percent-complete ${p.physicalPercentComplete} on ${activity.code} set to ${clampedPhys}`,
+          reason: 'physical percent complete runs from 0 to 100',
         });
         p.physicalPercentComplete = clampedPhys;
         changed = true;
@@ -532,7 +558,7 @@ function repairProgress(
         entity: 'progress',
         sourceRef: activity.key,
         detail: `${activity.code} is complete without an actual finish; set to the data date (${dataDate})`,
-        reason: 'a complete activity needs an actual finish (N08, ADR-0035 §6)',
+        reason: 'a complete activity needs an actual finish',
       });
       changed = true;
     }
@@ -544,7 +570,7 @@ function repairProgress(
         entity: 'progress',
         sourceRef: activity.key,
         detail: `${activity.code} is complete with remaining duration > 0; remaining set to 0`,
-        reason: 'a complete activity has no remaining duration (N18, ADR-0035 §6)',
+        reason: 'a complete activity has no remaining duration',
       });
       changed = true;
     }
@@ -555,7 +581,7 @@ function repairProgress(
         entity: 'progress',
         sourceRef: activity.key,
         detail: `resume date on ${activity.code} precedes its suspend date; resume cleared`,
-        reason: 'a resume date cannot precede its suspend date (ADR-0035 §6)',
+        reason: 'a resume date cannot precede its suspend date',
       });
       p.resumeDate = null;
       changed = true;
@@ -596,7 +622,7 @@ function repairResourcesAndAssignments(
         entity: 'resource',
         sourceRef: resource.key,
         detail: `resource "${resource.name}" calendar "${resource.calendarKey}" not found; calendar cleared`,
-        reason: 'unresolved resource calendar reference (ADR-0039)',
+        reason: 'its calendar is not in the file',
       });
       return { ...resource, calendarKey: null };
     }
@@ -621,7 +647,7 @@ function repairResourcesAndAssignments(
       entity: 'assignment',
       sourceRef: assignment.key,
       detail: `assignment ${assignment.activityKey}↦${assignment.resourceKey} dropped: ${which} not found`,
-      reason: 'an assignment endpoint does not exist (ADR-0039)',
+      reason: 'the activity or the resource is not in the file',
     });
     return false;
   });
@@ -639,7 +665,7 @@ function repairResourcesAndAssignments(
       entity: 'assignment',
       sourceRef: assignment.key,
       detail: `duplicate assignment of resource ${assignment.resourceKey} to activity ${assignment.activityKey} dropped`,
-      reason: 'an activity may be assigned a resource once (ADR-0039)',
+      reason: 'an activity may be assigned a resource once',
     });
     return false;
   });
@@ -652,7 +678,7 @@ function repairResourcesAndAssignments(
         entity: 'assignment',
         sourceRef: assignment.key,
         detail: `driving flag cleared on ${assignment.activityKey}↦${assignment.resourceKey}: a MATERIAL resource cannot drive`,
-        reason: 'a MATERIAL resource can never drive an activity (ADR-0039)',
+        reason: 'a material cannot set how long an activity takes',
       });
       return { ...assignment, isDriving: false };
     }
@@ -672,7 +698,7 @@ function repairResourcesAndAssignments(
       entity: 'assignment',
       sourceRef: assignment.key,
       detail: `driving flag cleared on ${assignment.activityKey}↦${assignment.resourceKey}: activity already has a driver`,
-      reason: 'at most one driving assignment per activity (ADR-0039)',
+      reason: 'only one resource can set how long an activity takes',
     });
     return { ...assignment, isDriving: false };
   });
@@ -720,7 +746,7 @@ function repairDayWindows(
     if (w.startMinute < w.endMinute) return true;
     report(
       `${where}: empty window ${w.startMinute}–${w.endMinute} dropped`,
-      'a working window must start before it ends (ADR-0036 §2)',
+      'a working window must start before it ends',
     );
     return false;
   });
@@ -732,7 +758,7 @@ function repairDayWindows(
   if (reordered) {
     report(
       `${where}: windows re-ordered by start time`,
-      'working windows are stored in start order within a day (ADR-0036 §2)',
+      'working windows are stored in start order within a day',
     );
   }
 
@@ -744,7 +770,7 @@ function repairDayWindows(
       report(
         `${where}: overlapping windows ${previous.startMinute}–${previous.endMinute} and ` +
           `${window.startMinute}–${window.endMinute} merged into ${previous.startMinute}–${endMinute}`,
-        'working windows within a day may not overlap (ADR-0036 §2)',
+        'working windows within a day may not overlap',
       );
       merged[merged.length - 1] = { startMinute: previous.startMinute, endMinute };
       continue;
@@ -807,7 +833,7 @@ function repairCalendars(calendars: ImportCalendar[], findings: ReportFinding[])
     if (hoursPerDay !== undefined && hoursPerDay < MIN_HOURS_PER_DAY) {
       report(
         `standard working day of ${hoursPerDay} h raised to ${MIN_HOURS_PER_DAY} h`,
-        `a standard working day below ${MIN_HOURS_PER_DAY} h rounds to zero stored minutes (ADR-0068)`,
+        `a standard working day below ${MIN_HOURS_PER_DAY} h rounds to zero stored minutes`,
       );
       hoursPerDay = MIN_HOURS_PER_DAY;
     }

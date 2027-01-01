@@ -10,6 +10,28 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2027-01-01 — Import and export follow the other programs' own formats
+
+**What was decided** (owner's choice of findings, whole-app review area 1,
+[`reviews/app-review/01-import-export.md`](reviews/app-review/01-import-export.md)). These adjust ADR-0050's mapping
+without changing its shape (one canonical model, a report that hides nothing).
+
+- **A Project file's data date** is its status date; without one, its start date, or the day it was saved once work has
+  been reported. The saved date was read first, and every file has one.
+- **Exported rows are numbered.** P6 and Project key by integer and our ids are UUIDs, so keys no longer survive a round
+  trip; what they connect does, and the tests compare that. FC-7's byte-for-byte pin became "an old export and a new one
+  import as the same plan".
+- **Exports carry calculated dates and float**, and an XER carries the top WBS row P6 requires. Our own import reads that
+  row back as the plan, not as a summary.
+- **P6 percent complete is worked out from the durations** when the file does not state it.
+- **The report header is capped at 2,000 bytes** and a new route gives the whole report, because nginx refuses a response
+  whose headers pass 4 KB.
+- **The report is written for planners.** Findings true of every file of a kind are marked `routine`. Its words are not
+  pinned by tests; what it reports is.
+
+**Consequence.** Nothing here was checked in P6 or Microsoft Project: no copy was available and no real file is in the
+repository. A real file from either should be tried when one turns up.
+
 ## 2026-11-30 — `main` is protected: the repository moves to `dev` and `main`
 
 **What was decided** (owner, same day). This **reverses the 2026-09-11 decision not to protect

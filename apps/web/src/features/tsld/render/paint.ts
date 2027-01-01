@@ -173,10 +173,8 @@ export interface TsldPalette {
    * `todayInk` gives the Today pill: the pair inverts together per theme, so the label always
    * reads on its own fill without a per-theme contrast decision. */
   dataDateInk: string;
-  // The refresh introduces NO other colour: the in-bar progress band + front divider draw in the
-  // bar's own paired label ink (`labelInside*` / the lens `barInk` override), so their contrast is
-  // guaranteed by the same 1:1 fill↔ink pairing labels rely on in both themes and under every
-  // lens; the LOE bracket caps + WBS-summary tabs draw in the bar's own resolved fill, so the
+  // The refresh introduces NO other colour: the progress band + front divider draw in
+  // `labelInside` on every bar, which reads against the page the band covers; the LOE bracket caps + WBS-summary tabs draw in the bar's own resolved fill, so the
   // Colour-by lenses recolour the whole glyph as one shape (the lens owns colour, M4 owns shape).
   // ── Time-axis gridline tiers (tsld-toolbar-canvas-refinements F5) ──
   // `gridLine` above is kept and still resolves `--border`; the export strokes its axis with it.
@@ -1034,8 +1032,8 @@ function paintNodes(
  *   every glyph carries the same stroke language.
  *
  * Progress (`percentComplete`): a shape-bounded band along the bar bottom + a band-height
- * hairline divider at the progress front, drawn in the bar's paired **ink** ({@link barInkColour})
- * so contrast is guaranteed on every fill in both themes and under every lens. Drawn at the bar's
+ * hairline divider at the progress front, drawn in one dark ink on every bar,
+ * because a thin bar's band covers its whole height and is read against the page. Drawn at the bar's
  * alpha (a dimmed bar's detail recedes with it) and culled below `PROGRESS_MIN_PX_PER_DAY` /
  * on too-narrow bars — the label LOD philosophy. Everything here is rects, lines and one rounded
  * path — no shadow/blur (the ADR-0026 draw budget).
@@ -1045,7 +1043,6 @@ function drawRefreshedBar(
   activity: RenderActivity,
   rect: Rect,
   palette: TsldPalette,
-  scene: TsldScene,
   view: Viewport,
 ): void {
   const glyph = barGlyphKind(activity.type);
@@ -1085,14 +1082,17 @@ function drawRefreshedBar(
   }
   // **Progress is a second, shorter bar along the same line, not an in-bar band** (M3-T3, CQ-6's
   // default). `progressGeometry`'s band is inset 2 px top and bottom inside the bar, which needs
-  // 8 px before the band itself; a thin bar has 5. So the completed portion is redrawn in the
-  // bar's paired ink over the bar's own full height, with a hairline divider at the front standing
+  // 8 px before the band itself; a thin bar has 5. So the completed portion is redrawn in
+  // one dark ink over the bar's own full height, with a hairline divider at the front standing
   // 2 px proud top and bottom — a **shape** cue (WCAG 1.4.1) that survives at this thickness where
   // the old in-bar divider, clamped to a band that no longer exists, would not.
   if (view.pxPerDay >= PROGRESS_MIN_PX_PER_DAY) {
     const progress = progressGeometry(line, activity.percentComplete ?? 0);
     if (progress) {
-      ctx.fillStyle = barInkColour(activity, palette, scene.barInk);
+      // One dark ink for every bar, not the bar's paired label ink. The band is the bar's whole height,
+      // so it is read against the PAGE, not the fill: the critical pair's ink is white, and finished
+      // critical work vanished from the diagram, leaving only its nodes.
+      ctx.fillStyle = palette.labelInside;
       const { band, front } = progress;
       ctx.fillRect(band.x, band.y, band.w, band.h);
       if (front) ctx.fillRect(front.x, front.y, front.w, front.h);
@@ -1948,7 +1948,7 @@ export function paintScene(
     // The bar body (shape/progress/emphasis/glyphs) — the lens fill above still decides the
     // colour. Restores alpha itself, before the outline, so the criticality shape cue survives a
     // filter dim.
-    drawRefreshedBar(ctx, activity, rect, palette, scene, view);
+    drawRefreshedBar(ctx, activity, rect, palette, view);
   }
 
   // Layer 3.1: the NODES (NetPoint grammar M2-T3, spec §4.2 G4) — after every bar body, so a shared
@@ -2170,7 +2170,7 @@ export function paintScene(
           // fail contrast (e.g. white-on-warning-yellow at 2.02:1). `barInkColour` applies the paired,
           // contrast-safe override when the lens carries one (non-default modes only), else falls back
           // to today's criticality ink (absent map / Criticality mode ⇒ byte-for-byte parity, WCAG
-          // 1.4.3) — the SAME chain the in-bar progress band draws with.
+          // 1.4.3).
           ctx.fillStyle = barInkColour(byId.get(item.activityId)!, palette, scene.barInk);
         } else {
           ctx.fillStyle = palette.labelBeside;

@@ -27,6 +27,7 @@ import { SwimlaneRepository } from '../swimlanes/swimlane.repository';
 
 import { INTERCHANGE_EXPORT } from './interchange-permissions';
 import { EXPORT_NOTES_MAX_BYTES } from './interchange.constants';
+import { withPlannerLabels } from './report-labels';
 
 /** Machine-readable reasons carried in an export {@link ValidationError}'s `details.reason`. */
 export const EXPORT_ERROR = {
@@ -158,7 +159,12 @@ export class ExportService {
       },
       'interchange export produced a file',
     );
-    return { bytes: result.bytes, filename, contentType: spec.contentType, report: result.report };
+    return {
+      bytes: result.bytes,
+      filename,
+      contentType: spec.contentType,
+      report: withPlannerLabels(result.report, graph),
+    };
   }
 
   /**
@@ -292,6 +298,18 @@ export class ExportService {
         // The engine-derived span of a summary or LOE (ADR-0197), for the one format that states it. The
         // mapper gates on type and on the format, so a stale value on another type is never emitted.
         derivedDurationMinutes: a.derivedDurationMinutes,
+        // What the engine worked out, so another tool can draw the plan without scheduling it. Null on a
+        // plan that has never been calculated.
+        computed:
+          a.earlyStart === null || a.earlyFinish === null
+            ? null
+            : {
+                earlyStart: formatCalendarDate(a.earlyStart),
+                earlyFinish: formatCalendarDate(a.earlyFinish),
+                lateStart: dateOrNull(a.lateStart),
+                lateFinish: dateOrNull(a.lateFinish),
+                totalFloatMinutes: a.totalFloatMinutes,
+              },
         calendarKey: calendarKeyOrNull(a.calendarId),
         // A WBS parent is always a same-plan active activity (the cascade soft-deletes the subtree), so it
         // is in the graph; null out defensively if the referenced row is somehow absent.

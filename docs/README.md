@@ -36,6 +36,7 @@ source of truth for standards; these documents expand on specific areas.
 | [guides/](guides/)                                             | The owner's step-by-step guides: backups, the export, the clear-out, alerts |
 | [ORGANISATION_EXPORT_FORMAT.md](ORGANISATION_EXPORT_FORMAT.md) | The promised format of the organisation export (ADR-0194)                   |
 | [RELEASE_1_0.md](RELEASE_1_0.md)                               | What the 1.0 cut needs, and the owner's checklist                           |
+| [reviews/](reviews/app-review/README.md)                       | The whole-app review: the map, the order and each area's findings           |
 | [HANDOFF.md](HANDOFF.md)                                       | Where the last session stopped, for the next one                            |
 | [RECONCILE.md](RECONCILE.md)                                   | The periodic drift check — trigger, checklist, findings                     |
 | [TOOLBAR_ROADMAP.md](TOOLBAR_ROADMAP.md)                       | Which plan-toolbar controls are still placeholders                          |

@@ -82,11 +82,44 @@ describe('InterchangeReportTable', () => {
     expect(screen.getByText('In a swimlane').nextElementSibling).toHaveTextContent('41');
   });
 
+  it('folds lines that differ only by name, and keeps every one of them', () => {
+    const repeated = ['B', 'C', 'D', 'E'].map((block) => ({
+      kind: 'repair' as const,
+      entity: 'activity',
+      sourceRef: `L0-${block}`,
+      detail: `repeated activity name "Level 0" renamed to "Level 0 (Block ${block})"`,
+    }));
+    render(<InterchangeReportTable report={{ ...report, repairs: repeated }} />);
+    expect(screen.getByRole('heading', { name: 'Corrected (4)' })).toBeInTheDocument();
+    expect(screen.getByText('and 3 more like this')).toBeInTheDocument();
+    for (const block of ['B', 'C', 'D', 'E'])
+      expect(screen.getByText(new RegExp(`Block ${block}`))).toBeInTheDocument();
+  });
+
+  it('still says which activity each folded line is about', () => {
+    const same = ['A1', 'A2', 'A3'].map((code) => ({
+      kind: 'approximation' as const,
+      entity: 'assignment',
+      sourceRef: code,
+      detail: 'the output per hour was not written',
+    }));
+    render(<InterchangeReportTable report={{ ...report, approximations: same }} />);
+    expect(screen.getByText(/A2: the output per hour/)).toBeInTheDocument();
+    expect(screen.getByText(/A3: the output per hour/)).toBeInTheDocument();
+  });
+
+  it('puts what is true of every file last, and out of the counts', () => {
+    const routine = { ...report.drops[0]!, detail: 'true of any P6 file', routine: true as const };
+    render(<InterchangeReportTable report={{ ...report, drops: [...report.drops, routine] }} />);
+    expect(screen.getByRole('heading', { name: 'Left out (1)' })).toBeInTheDocument();
+    expect(screen.getByText('True of every file of this kind (1)')).toBeInTheDocument();
+  });
+
   it('renders each finding section as a labelled region with its count', () => {
     render(<InterchangeReportTable report={report} />);
-    expect(screen.getByRole('heading', { name: 'Approximations (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Repairs (0)' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Dropped (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Changed to fit (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Corrected (0)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Left out (1)' })).toBeInTheDocument();
   });
 
   it('lists each finding line, reusing the report detail + reason', () => {
@@ -98,7 +131,7 @@ describe('InterchangeReportTable', () => {
 
   it('shows an empty state for a section with no findings', () => {
     render(<InterchangeReportTable report={report} />);
-    expect(screen.getByText('No repairs were needed.')).toBeInTheDocument();
+    expect(screen.getByText('Nothing needed correcting.')).toBeInTheDocument();
   });
 
   it('renders a report without advisories exactly as one with an empty advisories array (FC-5 (a))', () => {
@@ -111,7 +144,7 @@ describe('InterchangeReportTable', () => {
       <InterchangeReportTable report={{ ...report, advisories: [] }} />,
     );
     expect(withoutIds(empty.innerHTML)).toBe(absentHtml);
-    expect(screen.queryByRole('heading', { name: /^Advisories/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Worth checking/ })).not.toBeInTheDocument();
   });
 
   it('exposes every finding list with explicit list and listitem roles (ADR-0122)', () => {

@@ -116,22 +116,29 @@ describe.skipIf(!hasDatabase)('M0 P2 — the cross-plan compare path at scale', 
       { cwd: REPO_ROOT, stdio: 'ignore' },
     );
 
-    // Rev C is Rev B with the project renamed (so it lands as a SECOND plan in one project — plan
+    // Rev C is Rev B with the project's ID and title renamed (so it lands as a SECOND plan in one project — plan
     // names are unique per project) and a slice of durations changed, so the two sides genuinely
     // differ. A benchmark over two identical schedules reports the fastest number the mechanism
     // can produce and says nothing about the case it exists for (ADR-0125 F3).
     const source = readFileSync(revB, 'utf8');
     let edits = 0;
+    // The duration is found by its column: rows are keyed by plain numbers, so "24" may be an id.
+    const taskFields = /^%T\tTASK\n%F\t(.*)$/m.exec(source)?.[1]?.split('\t') ?? [];
+    const durationAt = taskFields.indexOf('target_drtn_hr_cnt') + 1; // +1 for the %R token
+    expect(durationAt).toBeGreaterThan(0);
     const revCText = source
-      .replace('Scale programme', 'Scale programme REV C')
+      .replaceAll('Scale programme', 'Scale programme REV C')
       .split('\n')
       .map((line) => {
         if (!line.startsWith('%R\t') || !line.includes('TT_Task') || edits >= 200) return line;
+        const cells = line.split('\t');
+        if (cells[durationAt] !== '24') return line;
         edits += 1;
-        // Widen this task's duration. The column order comes from the generator's own %F row.
-        return line.replace(/\t24\t/, '\t48\t');
+        cells[durationAt] = '48';
+        return cells.join('\t');
       })
       .join('\n');
+    expect(edits).toBeGreaterThan(0);
     const revC = join(dir, 'rev-c.xer');
     writeFileSync(revC, revCText, 'utf8');
 

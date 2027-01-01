@@ -15,6 +15,7 @@ import type {
 import { branch, leaf, type MspdiNode } from './mspdi-serialiser.js';
 import { noteBodiesToPlainNotes } from './note-text.js';
 import type { ReportFinding } from './report.js';
+import { workingClock } from './working-clock.js';
 
 /**
  * The **canonical → MSPDI element emitter** (ADR-0050 M4b, Task 4b.2 + M4c) — the inverse of
@@ -38,6 +39,76 @@ import type { ReportFinding } from './report.js';
 
 /** The MSPDI `<SaveVersion>` we advertise — a widely-readable recent MS Project schema (2013 = 14.0). */
 export const EXPORT_MSPDI_VERSION = '14.0';
+
+/**
+ * Microsoft documents every `UID` but the project's as an integer, unique within its own kind;
+ * SchedulePoint's ids are 36-character UUIDs. One function numbers them by first use, so a reference
+ * and the element it points at always agree and the same plan always writes the same file.
+ */
+type MspIdentifiers = (kind: 'calendar' | 'task' | 'resource' | 'assignment', id: string) => string;
+
+function mspIdentifiers(): MspIdentifiers {
+  const numbers = new Map<string, Map<string, number>>();
+  return (kind, id) => {
+    let ofKind = numbers.get(kind);
+    if (ofKind === undefined) numbers.set(kind, (ofKind = new Map<string, number>()));
+    let value = ofKind.get(id);
+    if (value === undefined) ofKind.set(id, (value = ofKind.size + 1));
+    return String(value);
+  };
+}
+
+/** Element order as Microsoft's schema documents it, for the elements written here. */
+const PROJECT_ELEMENT_ORDER = [
+  'SaveVersion',
+  'Name',
+  'Title',
+  'ScheduleFromStart',
+  'StartDate',
+  'FinishDate',
+  'CalendarUID',
+  'MinutesPerDay',
+  'StatusDate',
+  'CurrentDate',
+  'Calendars',
+  'Tasks',
+  'Resources',
+  'Assignments',
+];
+const TASK_ELEMENT_ORDER = [
+  'UID',
+  'ID',
+  'Name',
+  'Type',
+  'WBS',
+  'OutlineLevel',
+  'Start',
+  'Finish',
+  'Duration',
+  'DurationFormat',
+  'Milestone',
+  'Summary',
+  'PercentComplete',
+  'ActualStart',
+  'ActualFinish',
+  'RemainingDuration',
+  'ConstraintType',
+  'CalendarUID',
+  'ConstraintDate',
+  'Deadline',
+  'Notes',
+  'PhysicalPercentComplete',
+  'PredecessorLink',
+];
+
+/** A stable sort into `order`; repeated elements (predecessor links) keep their own order. */
+function inOrder(nodes: readonly MspdiNode[], order: readonly string[]): MspdiNode[] {
+  const rank = (node: MspdiNode): number => {
+    const index = order.indexOf(node.name);
+    return index === -1 ? order.length : index;
+  };
+  return [...nodes].sort((a, b) => rank(a) - rank(b));
+}
 
 /** Canonical relationship type → MSP `<PredecessorLink><Type>` number (the inverse of LINK_TYPE_TO_CANONICAL). */
 const TYPE_TO_LINK_NUMBER: Readonly<Record<CanonicalRelationshipType, string>> = {
@@ -144,7 +215,7 @@ function exceptionWeekDayNode(exception: CanonicalCalendar['exceptions'][number]
     leaf('DayWorking', working ? '1' : '0'),
     branch('TimePeriod', [
       leaf('FromDate', toMspDateTime(exception.date)),
-      leaf('ToDate', toMspDateTime(exception.date)),
+      leaf('ToDate', `${exception.date}T23:59:00`),
     ]),
   ];
   if (working) {
@@ -154,7 +225,7 @@ function exceptionWeekDayNode(exception: CanonicalCalendar['exceptions'][number]
 }
 
 /** A `<Calendar>` element from a canonical calendar: UID + Name + `<WeekDays>` (base week + exceptions). */
-function calendarNode(calendar: CanonicalCalendar): MspdiNode {
+function calendarNode(calendar: CanonicalCalendar, ids: MspIdentifiers): MspdiNode {
   const weekDays: MspdiNode[] = MSP_DAY_ORDER.map(([dayNumber, key]) =>
     baseWeekDayNode(dayNumber, calendar.workWeek[key]),
   );
@@ -162,16 +233,18 @@ function calendarNode(calendar: CanonicalCalendar): MspdiNode {
     weekDays.push(exceptionWeekDayNode(exception));
   }
   return branch('Calendar', [
-    leaf('UID', calendar.id),
+    leaf('UID', ids('calendar', calendar.id)),
     leaf('Name', calendar.name),
+    leaf('IsBaseCalendar', '1'),
+    leaf('BaseCalendarUID', '-1'),
     branch('WeekDays', weekDays),
   ]);
 }
 
 /** A `<PredecessorLink>` (nested in the successor task) from a canonical relationship. */
-function predecessorLinkNode(relationship: CanonicalRelationship): MspdiNode {
+function predecessorLinkNode(relationship: CanonicalRelationship, ids: MspIdentifiers): MspdiNode {
   return branch('PredecessorLink', [
-    leaf('PredecessorUID', relationship.predecessorId),
+    leaf('PredecessorUID', ids('task', relationship.predecessorId)),
     leaf('Type', TYPE_TO_LINK_NUMBER[relationship.type]),
     leaf('LinkLag', minutesToLinkLag(relationship.lagMinutes)),
   ]);
@@ -242,8 +315,8 @@ function constraintNodes(activity: CanonicalActivity, findings: ReportFinding[])
         kind: 'approximation',
         entity: 'constraint',
         sourceRef: activity.id,
-        detail: `constraint "${activity.constraintType}" has no Microsoft Project equivalent and was dropped`,
-        reason: 'MSP has no mandatory-constraint type (ADR-0035 §7)',
+        detail: `constraint "${activity.constraintType}" has no Microsoft Project equivalent and was left out`,
+        reason: 'Project has no mandatory constraint',
       });
     } else {
       nodes.push(leaf('ConstraintType', number));
@@ -262,9 +335,8 @@ function constraintNodes(activity: CanonicalActivity, findings: ReportFinding[])
         kind: 'approximation',
         entity: 'constraint',
         sourceRef: activity.id,
-        detail:
-          'as-late-as-possible could not be exported alongside a primary constraint (MSP has one constraint slot)',
-        reason: 'MSP carries a single constraint per task (ADR-0035 §12)',
+        detail: 'as-late-as-possible could not be exported alongside a primary constraint',
+        reason: 'Project allows one constraint on a task',
       });
     }
   }
@@ -277,17 +349,16 @@ function constraintNodes(activity: CanonicalActivity, findings: ReportFinding[])
         kind: 'approximation',
         entity: 'constraint',
         sourceRef: activity.id,
-        detail: `secondary Finish-No-Later-Than constraint exported as an MSP deadline (${activity.secondaryConstraintDate})`,
-        reason:
-          'MSP has one constraint slot; a secondary constraint rides <Deadline> (ADR-0035 §12)',
+        detail: `second constraint, finish no later than, written as a deadline (${activity.secondaryConstraintDate})`,
+        reason: 'Project allows one constraint on a task',
       });
     } else {
       findings.push({
         kind: 'approximation',
         entity: 'constraint',
         sourceRef: activity.id,
-        detail: `secondary "${activity.secondaryConstraintType}" constraint could not be represented in Microsoft Project and was dropped`,
-        reason: 'MSP can only express a secondary finish bound as a deadline (ADR-0035 §12)',
+        detail: `secondary "${activity.secondaryConstraintType}" constraint has no Microsoft Project equivalent and was left out`,
+        reason: 'Project allows one constraint on a task',
       });
     }
   }
@@ -321,8 +392,8 @@ function progressNodes(
       kind: 'approximation',
       entity: 'progress',
       sourceRef: activity.id,
-      detail: `percent-complete type "${progress.percentCompleteType}" is re-read as duration-based on import`,
-      reason: 'MSP has a single percent-complete measure (ADR-0042)',
+      detail: `percent-complete type "${progress.percentCompleteType}" will be read as duration-based`,
+      reason: 'Project has one kind of percent complete',
     });
   }
   if (progress.suspendDate !== null || progress.resumeDate !== null) {
@@ -331,7 +402,7 @@ function progressNodes(
       entity: 'progress',
       sourceRef: activity.id,
       detail: 'suspend/resume dates were not exported',
-      reason: 'MSP has no suspend/resume progress concept (ADR-0035 §6)',
+      reason: 'Project has no suspend and resume dates',
     });
   }
   if (progress.expectedFinish !== null) {
@@ -340,7 +411,7 @@ function progressNodes(
       entity: 'progress',
       sourceRef: activity.id,
       detail: 'expected-finish date was not exported',
-      reason: 'MSP has no expected-finish progress concept (ADR-0035 §6)',
+      reason: 'Project has no expected finish',
     });
   }
 
@@ -348,36 +419,46 @@ function progressNodes(
 }
 
 /** A `<Resource>` element from a canonical resource (ADR-0039). */
-function resourceNode(resource: CanonicalResource, findings: ReportFinding[]): MspdiNode {
+function resourceNode(
+  resource: CanonicalResource,
+  ids: MspIdentifiers,
+  findings: ReportFinding[],
+): MspdiNode {
   if (resource.costPerUnit !== null || resource.maxUnitsPerHour !== null) {
     findings.push({
       kind: 'approximation',
       entity: 'resource',
       sourceRef: resource.id,
-      detail: `resource "${resource.name}" cost/max-units rate was not exported`,
-      reason: 'the MSPDI resource mapping carries no rate the importer reads (ADR-0039/0042)',
+      detail: `resource "${resource.name}" cost and maximum units were not written`,
+      reason: 'SchedulePoint does not write resource rates to these files yet',
     });
   }
   const children: MspdiNode[] = [
-    leaf('UID', resource.id),
+    leaf('UID', ids('resource', resource.id)),
+    leaf('ID', ids('resource', resource.id)),
     leaf('Name', resource.name),
     leaf('Type', KIND_TO_RESOURCE_NUMBER[resource.kind]),
   ];
   if (resource.code !== null) children.push(leaf('Code', resource.code));
-  if (resource.calendarId !== null) children.push(leaf('CalendarUID', resource.calendarId));
+  if (resource.calendarId !== null)
+    children.push(leaf('CalendarUID', ids('calendar', resource.calendarId)));
   return branch('Resource', children);
 }
 
 /** An `<Assignment>` element from a canonical assignment (ADR-0039/0040). */
-function assignmentNode(assignment: CanonicalAssignment, findings: ReportFinding[]): MspdiNode {
+function assignmentNode(
+  assignment: CanonicalAssignment,
+  ids: MspIdentifiers,
+  findings: ReportFinding[],
+): MspdiNode {
   // MSP has neither a driving flag nor a per-assignment production rate — both are honest approximations.
   if (assignment.isDriving) {
     findings.push({
       kind: 'approximation',
       entity: 'assignment',
       sourceRef: assignment.id,
-      detail: 'the driving-resource flag was not exported',
-      reason: 'MSP has no driving-assignment concept (ADR-0039)',
+      detail: 'which resource sets the duration was not written',
+      reason: 'Project has no driving resource',
     });
   }
   if (assignment.unitsPerHour !== null) {
@@ -385,37 +466,46 @@ function assignmentNode(assignment: CanonicalAssignment, findings: ReportFinding
       kind: 'approximation',
       entity: 'assignment',
       sourceRef: assignment.id,
-      detail: 'the units-per-hour production rate was not exported',
-      reason: 'MSP has no per-assignment production rate (ADR-0040)',
+      detail: 'the output per hour was not written',
+      reason: 'Project has no output rate for an assignment',
     });
   }
   return branch('Assignment', [
-    leaf('UID', assignment.id),
-    leaf('TaskUID', assignment.activityId),
-    leaf('ResourceUID', assignment.resourceId),
-    leaf('Work', unitsToIsoWork(assignment.budgetedUnits)),
+    leaf('UID', ids('assignment', assignment.id)),
+    leaf('TaskUID', ids('task', assignment.activityId)),
+    leaf('ResourceUID', ids('resource', assignment.resourceId)),
     leaf('ActualWork', unitsToIsoWork(assignment.actualUnits)),
+    leaf('Work', unitsToIsoWork(assignment.budgetedUnits)),
   ]);
 }
 
 /** Emit the full-plan MSPDI `<Project>` tree (Project/Calendars/Tasks/Resources/Assignments) from a model. */
 export function emitMspdiFromCanonical(model: CanonicalModel): MspdiEmitResult {
   const findings: ReportFinding[] = [];
+  const ids = mspIdentifiers();
+  const calendarById = new Map(model.calendars.map((c) => [c.id, c] as const));
+  const clock = (activity: CanonicalActivity, date: string, edge: 'start' | 'finish'): string =>
+    `${date}T${workingClock(
+      calendarById.get(activity.calendarId ?? model.project.defaultCalendarId ?? ''),
+      date,
+      edge,
+    )}:00`;
 
   // --- Calendars ------------------------------------------------------------------------------------
-  const calendarNodes: MspdiNode[] = model.calendars.map(calendarNode);
+  const calendarNodes: MspdiNode[] = model.calendars.map((calendar) => calendarNode(calendar, ids));
   // MSPDI has no P6 `clndr_type` equivalent — `IsBaseCalendar`/`BaseCalendarUID` express calendar
   // INHERITANCE, not an organisation-vs-project tier — so the tier cannot be written to the file
   // (ADR-0053 §5). Reported once per file rather than silently flattened: an MSPDI round trip loses
   // the tier, an XER round trip does not.
   if (model.calendars.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'calendar',
       sourceRef: null,
       detail:
-        'the organisation/project calendar tier was not written to the file; re-importing this file creates every calendar in the target project',
-      reason: 'MSPDI carries no calendar tier (no P6 clndr_type equivalent, ADR-0053 §5)',
+        'the file does not say which calendars are shared; importing it again makes them all project calendars',
+      reason: 'Project files have no place for this',
     });
   }
   // The standard working day (ADR-0068) is likewise unwritable. MS Project's `<HoursPerDay>` is a
@@ -426,12 +516,12 @@ export function emitMspdiFromCanonical(model: CanonicalModel): MspdiEmitResult {
   const hourCalendars = model.calendars.filter((c) => c.hoursPerDay !== undefined);
   if (hourCalendars.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'calendar',
       sourceRef: null,
-      detail: `the standard working day (hours per day) was not written for ${hourCalendars.length} calendar(s); re-importing this file re-reads every duration in days at the receiving tool's default`,
-      reason:
-        'MSPDI has no per-calendar hours-per-day (its HoursPerDay is a project-wide default, ADR-0068)',
+      detail: `the hours in a day were written once for the whole file, not for each of ${hourCalendars.length} calendar(s)`,
+      reason: 'Project keeps one figure for the whole file',
     });
   }
 
@@ -471,17 +561,29 @@ export function emitMspdiFromCanonical(model: CanonicalModel): MspdiEmitResult {
         entity: 'activity',
         sourceRef: activity.code,
         detail: `"${activity.name}" is a Level of Effort; written as an ordinary task with its ${activity.derivedDurationMinutes === undefined ? 'stored' : 'derived'} duration`,
-        reason: 'MSPDI has no level-of-effort activity type (ADR-0035 §21)',
+        reason: 'Project has no level of effort',
       });
     }
 
     const children: MspdiNode[] = [
-      leaf('UID', activity.id),
+      leaf('UID', ids('task', activity.id)),
+      leaf('ID', String(taskNodes.length + 1)),
       leaf('Name', activity.name),
+      leaf('Type', '0'),
       // The adapter reads the code from <WBS> (falling back to <ID>); emit it as <WBS>.
       leaf('WBS', activity.code),
       leaf('OutlineLevel', String(level)),
     ];
+    if (activity.computed !== undefined) {
+      const { earlyStart, earlyFinish } = activity.computed;
+      // A start milestone is a moment: writing its finish at the end of the day would give it a length.
+      const finishEdge = activity.type === 'START_MILESTONE' ? 'start' : 'finish';
+      const startEdge = activity.type === 'FINISH_MILESTONE' ? 'finish' : 'start';
+      children.push(
+        leaf('Start', clock(activity, earlyStart, startEdge)),
+        leaf('Finish', clock(activity, earlyFinish, finishEdge)),
+      );
+    }
     if (isSummary) children.push(leaf('Summary', '1'));
     if (isMilestone) children.push(leaf('Milestone', '1'));
     // A summary's and an LOE's stored duration is `0` (ADR-0197); where the engine derived their span
@@ -491,8 +593,11 @@ export function emitMspdiFromCanonical(model: CanonicalModel): MspdiEmitResult {
         'Duration',
         minutesToIsoDuration(activity.derivedDurationMinutes ?? activity.durationMinutes),
       ),
+      // 7 = days: how Project shows the duration, not how it is stored.
+      leaf('DurationFormat', '7'),
     );
-    if (activity.calendarId !== null) children.push(leaf('CalendarUID', activity.calendarId));
+    if (activity.calendarId !== null)
+      children.push(leaf('CalendarUID', ids('calendar', activity.calendarId)));
 
     // Constraints + progress ride the real-activity <Task>s (a summary carries neither).
     if (!isSummary) children.push(...constraintNodes(activity, findings));
@@ -505,36 +610,52 @@ export function emitMspdiFromCanonical(model: CanonicalModel): MspdiEmitResult {
     }
 
     for (const relationship of linksBySuccessor.get(activity.id) ?? []) {
-      children.push(predecessorLinkNode(relationship));
+      children.push(predecessorLinkNode(relationship, ids));
     }
 
-    taskNodes.push(branch('Task', children));
+    taskNodes.push(branch('Task', inOrder(children, TASK_ELEMENT_ORDER)));
   }
 
   // --- Resources + assignments ----------------------------------------------------------------------
   const resourceNodes: MspdiNode[] = model.resources.map((resource) =>
-    resourceNode(resource, findings),
+    resourceNode(resource, ids, findings),
   );
   const assignmentNodes: MspdiNode[] = model.assignments.map((assignment) =>
-    assignmentNode(assignment, findings),
+    assignmentNode(assignment, ids, findings),
   );
 
   // --- The <Project> root ---------------------------------------------------------------------------
+  const computed = model.activities.flatMap((a) => (a.computed === undefined ? [] : [a.computed]));
+  const planStart = [model.project.dataDate, ...computed.map((c) => c.earlyStart)].sort()[0] ?? '';
+  const planFinish = computed
+    .map((c) => c.earlyFinish)
+    .sort()
+    .at(-1);
   const projectChildren: MspdiNode[] = [
     leaf('SaveVersion', EXPORT_MSPDI_VERSION),
-    leaf('UID', model.project.id),
-    leaf('Name', model.project.name),
+    leaf('Name', `${model.project.name}.xml`),
+    leaf('Title', model.project.name),
+    leaf('ScheduleFromStart', '1'),
+    leaf('StartDate', `${planStart}T08:00:00`),
+    ...(planFinish === undefined ? [] : [leaf('FinishDate', `${planFinish}T17:00:00`)]),
+    // The status date is Project's data date. The current date is only when the file was made, and
+    // this exporter has no clock, so it says the same.
+    leaf('StatusDate', toMspDateTime(model.project.dataDate)),
     leaf('CurrentDate', toMspDateTime(model.project.dataDate)),
   ];
+  const dayHours = calendarById.get(model.project.defaultCalendarId ?? '')?.hoursPerDay;
+  if (dayHours !== undefined) {
+    projectChildren.push(leaf('MinutesPerDay', String(Math.round(dayHours * 60))));
+  }
   if (model.project.defaultCalendarId !== null) {
-    projectChildren.push(leaf('CalendarUID', model.project.defaultCalendarId));
+    projectChildren.push(leaf('CalendarUID', ids('calendar', model.project.defaultCalendarId)));
   }
   projectChildren.push(branch('Calendars', calendarNodes));
   projectChildren.push(branch('Tasks', taskNodes));
   if (resourceNodes.length > 0) projectChildren.push(branch('Resources', resourceNodes));
   if (assignmentNodes.length > 0) projectChildren.push(branch('Assignments', assignmentNodes));
 
-  const root = branch('Project', projectChildren);
+  const root = branch('Project', inOrder(projectChildren, PROJECT_ELEMENT_ORDER));
 
   return { root, findings };
 }

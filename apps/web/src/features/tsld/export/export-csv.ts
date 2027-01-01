@@ -45,6 +45,8 @@ export interface CsvCellContext {
  * to a raw string cell (pre-quoting). */
 export interface ScheduleColumn {
   header: string;
+  /** The cell is a number the app made, never typed text, so a leading minus is a sign and not a formula. */
+  numeric?: true;
   cell: (activity: ActivitySummary, ctx: CsvCellContext) => string;
 }
 
@@ -104,21 +106,22 @@ export const SCHEDULE_COLUMNS: readonly ScheduleColumn[] = [
     // the engine-derived span, blank where the engine wrote none (ADR-0197, the column's own
     // uncalculated convention above). Every other type keeps the stored figure.
     header: 'Duration (days)',
+    numeric: true,
     cell: (a) => {
       const stated = statedDuration(a);
       return stated === null ? '' : String(stated.durationDays);
     },
   },
   { header: 'Status', cell: (a) => ACTIVITY_STATUS_LABELS[a.status] },
-  { header: '% complete', cell: (a) => String(a.percentComplete) },
+  { header: '% complete', numeric: true, cell: (a) => String(a.percentComplete) },
   { header: 'Start', cell: (a) => dateCell(barDatesFor(a, CSV_BAR_DATE_SOURCE).start) },
   { header: 'Finish', cell: (a) => dateCell(barDatesFor(a, CSV_BAR_DATE_SOURCE).finish) },
   { header: 'Early start', cell: (a) => dateCell(a.earlyStart) },
   { header: 'Early finish', cell: (a) => dateCell(a.earlyFinish) },
   { header: 'Late start', cell: (a) => dateCell(a.lateStart) },
   { header: 'Late finish', cell: (a) => dateCell(a.lateFinish) },
-  { header: 'Total float', cell: (a) => intCell(a.totalFloat) },
-  { header: 'Free float', cell: (a) => intCell(a.freeFloat) },
+  { header: 'Total float', numeric: true, cell: (a) => intCell(a.totalFloat) },
+  { header: 'Free float', numeric: true, cell: (a) => intCell(a.freeFloat) },
   { header: 'Critical', cell: (a) => (a.isCritical ? 'Yes' : 'No') },
   {
     header: 'Constraint type',
@@ -126,13 +129,47 @@ export const SCHEDULE_COLUMNS: readonly ScheduleColumn[] = [
   },
   { header: 'Constraint date', cell: (a) => dateCell(a.constraintDate) },
   { header: 'WBS parent', cell: (a, ctx) => ctx.resolveWbsParent(a.parentId) },
-  { header: 'Budgeted expense', cell: (a) => moneyCell(a.budgetedExpense) },
-  { header: 'Actual expense', cell: (a) => moneyCell(a.actualExpense) },
+  { header: 'Budgeted expense', numeric: true, cell: (a) => moneyCell(a.budgetedExpense) },
+  { header: 'Actual expense', numeric: true, cell: (a) => moneyCell(a.actualExpense) },
 ];
 
 /** Join one row's raw cells into an RFC-4180 record (each cell neutralised + quoted). */
 function csvRow(cells: readonly string[]): string {
   return cells.map(csvCell).join(',');
+}
+
+const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
+
+/**
+ * Programme order: each WBS summary followed by what it holds, and within one, by start, then finish,
+ * then code. The list arrives in no order a reader would recognise, and the file kept it.
+ */
+export function inProgrammeOrder(activities: readonly ActivitySummary[]): ActivitySummary[] {
+  const ids = new Set(activities.map((a) => a.id));
+  const childrenOf = new Map<string | null, ActivitySummary[]>();
+  for (const activity of activities) {
+    const parent =
+      activity.parentId !== null && ids.has(activity.parentId) ? activity.parentId : null;
+    const list = childrenOf.get(parent);
+    if (list === undefined) childrenOf.set(parent, [activity]);
+    else list.push(activity);
+  }
+  // An undated activity goes last among its siblings, not first.
+  const key = (a: ActivitySummary): string => {
+    const { start, finish } = barDatesFor(a, CSV_BAR_DATE_SOURCE);
+    return `${start ?? '9999'}|${finish ?? '9999'}|${a.code ?? ''}|${a.id}`;
+  };
+  const ordered: ActivitySummary[] = [];
+  const visit = (parent: string | null): void => {
+    const keyed = (childrenOf.get(parent) ?? []).map((a) => [key(a), a] as const);
+    keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const [, activity] of keyed) {
+      ordered.push(activity);
+      visit(activity.id);
+    }
+  };
+  visit(null);
+  return ordered;
 }
 
 /**
@@ -152,12 +189,21 @@ export function buildScheduleCsv(
 ): string {
   const { scope, resolveWbsParent, isMatching } = options;
   const rows =
-    scope === 'matching' && isMatching ? activities.filter((a) => isMatching(a)) : activities;
+    scope === 'matching' && isMatching
+      ? inProgrammeOrder(activities).filter((a) => isMatching(a))
+      : inProgrammeOrder(activities);
   const ctx: CsvCellContext = { resolveWbsParent };
 
   const lines: string[] = [csvRow(SCHEDULE_COLUMNS.map((column) => column.header))];
   for (const activity of rows) {
-    lines.push(csvRow(SCHEDULE_COLUMNS.map((column) => column.cell(activity, ctx))));
+    lines.push(
+      SCHEDULE_COLUMNS.map((column) => {
+        const value = column.cell(activity, ctx);
+        // The formula guard puts an apostrophe before a minus, which turned negative float into text a
+        // spreadsheet could not add up. Only a plain number is let past it.
+        return column.numeric === true && PLAIN_NUMBER.test(value) ? value : csvCell(value);
+      }).join(','),
+    );
   }
   return CSV_BOM + lines.join(CSV_NEWLINE);
 }

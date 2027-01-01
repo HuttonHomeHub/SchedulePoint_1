@@ -17,7 +17,13 @@ import {
   type ResourceCollisionResolution,
   type RestoreLayout,
 } from '@repo/interchange';
-import { drawnSpanDays, packAroundCarried, packLanes, type PackItem } from '@repo/layout';
+import {
+  drawnSpanDays,
+  finishMilestoneDayShift,
+  packAroundCarried,
+  packLanes,
+  type PackItem,
+} from '@repo/layout';
 import { SWIMLANE_LIMIT } from '@repo/types';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 
@@ -71,6 +77,7 @@ import { firstFreeImportedName, importedNameProbePrefix } from './imported-name'
 import { INTERCHANGE_IMPORT } from './interchange-permissions';
 import { INTERCHANGE_MAX_UPLOAD_BYTES } from './interchange.constants';
 import { describeMatchedResources, libraryCalendarIdsToRead } from './matched-resources';
+import { withPlannerLabels } from './report-labels';
 import {
   describeCodeMatchRateDifference,
   matchImportResources,
@@ -124,7 +131,15 @@ export interface InterchangeImportOptions {
    * `IGNORE` makes the import take a foreign file's path exactly, with the omission reported.
    */
   readonly restoreLayout?: RestoreLayout;
+  /** The name to give the plan. Omitted = the file's own, refused if the project already has it. */
+  readonly planName?: string;
 }
+
+/** The plan-name ceiling the plans API enforces (`CreatePlanDto`), honoured by the importer. */
+const PLAN_NAME_MAX_LENGTH = 200;
+
+/** How many variants of a taken plan name the dry-run looks for before leaving it to the planner. */
+const PLAN_NAME_TRIES = 50;
 
 /**
  * How an import treats a calendar the target tier already holds (ADR-0208, amending ADR-0053 §5): it
@@ -191,15 +206,16 @@ export class InterchangeService {
     const { organization, project } = await this.resolveTarget(principal, orgSlug, projectId);
     const parsed = this.parse(file, organization.id, projectId, principal, options);
 
-    // A plan name the project already holds fails the commit on `uq_plans_project_name`, after the
-    // planner has accepted a clean preview. Refused here with the same 409 the hand-made path gives
-    // (`PlansService.create`), rather than a report finding — the import cannot proceed under this
-    // name, and a finding would add a kind to the report contract (docs/TECH_DEBT.md #541).
-    if (
-      await this.plans.existsActiveNameInProject(project.id, parsed.graph.plan.name, this.prisma)
-    ) {
+    // A name the planner typed is refused here if it is taken, with the same 409 the hand-made path
+    // gives. The FILE's own name being taken is not an error: the same programme comes back every month,
+    // so the report offers a free variant and the planner confirms or changes it.
+    const fileName = parsed.graph.plan.name;
+    if (options.planName !== undefined && (await this.isPlanNameTaken(project.id, fileName))) {
       throw planNameTakenError();
     }
+    const planName =
+      options.planName ??
+      (await this.freePlanName(project.id, fileName.slice(0, PLAN_NAME_MAX_LENGTH)));
 
     // Decide the resource matches first (ADR-0208 D7): a calendar only matched resources would hold is
     // not created, so the REVIEWED report must already say so. An unanswered collision counts as an
@@ -225,6 +241,7 @@ export class InterchangeService {
     // discovering it as a conflict at the one moment the whole graph is about to be written.
     const resourceCollisions = match.collisions;
     if (resourceCollisions.length > 0) report.resourceCollisions = resourceCollisions;
+    report.planName = planName;
 
     this.logger.info(
       {
@@ -241,7 +258,26 @@ export class InterchangeService {
       },
       'interchange dry-run parsed a file',
     );
-    return report;
+    return withPlannerLabels(report, parsed.graph);
+  }
+
+  private isPlanNameTaken(projectId: string, name: string): Promise<boolean> {
+    return this.plans.existsActiveNameInProject(projectId, name, this.prisma);
+  }
+
+  /** `name`, or the first `<name> (imported <date>)` the project does not have. */
+  private async freePlanName(projectId: string, name: string): Promise<string> {
+    const today = new Date().toISOString().slice(0, 10);
+    const taken = new Set<string>();
+    // One lookup per name already taken. Past the limit the last one tried is offered, and the commit
+    // refuses it as it would any taken name: a planner can still type their own.
+    let candidate = name;
+    for (let tries = 0; tries < PLAN_NAME_TRIES; tries += 1) {
+      candidate = firstFreeImportedName(name, taken, today, PLAN_NAME_MAX_LENGTH) ?? name;
+      if (!(await this.isPlanNameTaken(projectId, candidate))) return candidate;
+      taken.add(candidate);
+    }
+    return candidate;
   }
 
   /**
@@ -571,7 +607,7 @@ export class InterchangeService {
       { organizationId: organization.id, projectId: project.id, planId, userId: principal.userId },
       'interchange commit succeeded',
     );
-    return { planId, report };
+    return { planId, report: withPlannerLabels(report, graph) };
   }
 
   /**
@@ -789,8 +825,7 @@ export class InterchangeService {
               entity: 'activity',
               sourceRef: null,
               detail: `${String(refusedSwimlanes)} swimlane name(s) could not be created and their activities were left in no swimlane`,
-              reason:
-                'a swimlane name must satisfy the database name rules and be unique ignoring case',
+              reason: 'a swimlane name must be 1 to 80 characters and not repeat another',
             },
           ];
     // Map source key → id (deterministic lane per source order), batch-insert. The pure pipeline already
@@ -1327,7 +1362,7 @@ export class InterchangeService {
           detail: `calendar “${calendar.name}” was matched to the existing calendar “${resolution.existingName}”`,
           reason:
             'it has the same working week, exceptions and hours per day, so a copy would differ ' +
-            'only in its name (ADR-0208)',
+            'only in its name',
         });
       } else if (resolution.name !== calendar.name) {
         findings.push({
@@ -1338,7 +1373,7 @@ export class InterchangeService {
           reason:
             'a calendar of that name already exists here and could not be reused: an import reuses ' +
             'only an active calendar with the same working week, exceptions and hours per day, ' +
-            'because two calendars sharing a name can have different working weeks (ADR-0208)',
+            'because two calendars sharing a name can have different working weeks',
         });
       }
     }
@@ -1812,7 +1847,11 @@ export class InterchangeService {
         code: result.error.code,
       });
     }
-    return { graph: result.graph, report: result.report };
+    const graph =
+      options.planName === undefined
+        ? result.graph
+        : { ...result.graph, plan: { ...result.graph.plan, name: options.planName } };
+    return { graph, report: result.report };
   }
 
   /** Parse an optional `YYYY-MM-DD` graph date to a UTC-midnight `Date`; a null stays null. */
@@ -1920,7 +1959,7 @@ function layoutInputsOf(activities: readonly LayoutRow[]): {
 
   const drawn = activities.flatMap((activity) => {
     if (activity.visualEffectiveFinish === null) return [];
-    const span = drawnSpanDays(
+    const drawnSpan = drawnSpanDays(
       {
         type: activity.type,
         start: isoOf(activity.visualEffectiveStart),
@@ -1928,7 +1967,15 @@ function layoutInputsOf(activities: readonly LayoutRow[]): {
       },
       dayOf,
     );
-    return span === null ? [] : [{ key: keyOf(activity), span, activity }];
+    if (drawnSpan === null) return [];
+    // A finish milestone sits at the END of its day, exactly where the bar before it stops, so the two
+    // could share a row by the days alone: the milestone was then hidden under the bar's end, and the
+    // diagram, which compares dates, opened with an overlap warning. It takes its own day as well.
+    const span = {
+      startDay: drawnSpan.startDay - finishMilestoneDayShift(activity.type),
+      endDay: drawnSpan.endDay,
+    };
+    return [{ key: keyOf(activity), span, activity }];
   });
   return {
     idOfCode: new Map(activities.map((a) => [keyOf(a), a.id] as const)),

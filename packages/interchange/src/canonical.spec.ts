@@ -110,7 +110,7 @@ const report: InterchangeReport = {
       entity: 'activity',
       sourceRef: 'A1',
       detail: 'duration "5d" → 2400min',
-      reason: 'hours/days normalised to working-minutes (ADR-0036)',
+      reason: 'hours/days normalised to working-minutes',
     },
   ],
   repairs: [],
@@ -120,7 +120,7 @@ const report: InterchangeReport = {
       entity: 'resource',
       sourceRef: null,
       detail: '3 resource assignments not imported',
-      reason: 'resources are out of M1 scope (ADR-0050)',
+      reason: 'resources are out of M1 scope',
     },
   ],
 };

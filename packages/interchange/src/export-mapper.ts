@@ -135,8 +135,8 @@ function mapCalendar(
       kind: 'drop',
       entity: 'calendar',
       sourceRef: calendar.key,
-      detail: `${droppedLabels} calendar exception label(s) were dropped`,
-      reason: 'the interchange formats carry no exception label (ADR-0050)',
+      detail: `${droppedLabels} holiday name(s) were left out; the dates are kept`,
+      reason: 'P6 and Project files have no place for a holiday’s name',
     });
   }
 
@@ -210,8 +210,7 @@ function mapSwimlanes(graph: ExportGraph, findings: ReportFinding[]): MappedSwim
       entity: 'project',
       sourceRef: null,
       detail: `${String(refused)} swimlane(s) were not written to the exported file`,
-      reason:
-        'a swimlane name must be 1 to 80 characters without control characters and unique ignoring case (xer-layout-fields)',
+      reason: 'a swimlane name must be 1 to 80 characters and not repeat another',
     });
   }
   return { model: { source, wbsLevel: null, names }, nameOfKey };
@@ -257,8 +256,7 @@ function reportUnwrittenCodes(graph: ExportGraph, findings: ReportFinding[]): vo
       entity: 'project',
       sourceRef: null,
       detail: `${String(types)} code type(s) and the values set on activities were not written to the exported file`,
-      reason:
-        'an export does not write P6 activity codes yet; writing them waits for a real P6 file to confirm the format (ADR-0210)',
+      reason: 'SchedulePoint does not write activity codes yet',
     });
   }
   if (graph.swimlaneCodeName !== undefined) {
@@ -267,8 +265,7 @@ function reportUnwrittenCodes(graph: ExportGraph, findings: ReportFinding[]): vo
       entity: 'project',
       sourceRef: null,
       detail: `the plan's swimlanes come from the code ${graph.swimlaneCodeName}, which is not written; the exported file has no swimlanes made from it`,
-      reason:
-        'a code is not written by an export yet, so neither are swimlanes made from one (ADR-0210)',
+      reason: 'a code is not written by an export yet, so neither are swimlanes made from one',
     });
   }
 }
@@ -344,7 +341,7 @@ function mapNotes(
     reason:
       format === 'XER'
         ? 'P6 memos carry text only, so the author and date of each note stay in SchedulePoint'
-        : 'an MSPDI task note carries text only, so the author and date of each note stay in SchedulePoint',
+        : 'a Project task note carries text only, so the author and date of each note stay in SchedulePoint',
   });
 
   if (format === 'MSPDI') {
@@ -368,7 +365,7 @@ function mapNotes(
         sourceRef: null,
         detail: `the notes of ${joined} ${joined === 1 ? 'activity' : 'activities'} were joined into one task note each, separated by a rule`,
         reason:
-          'an MSPDI task has a single Notes field, so re-importing this file gives one note, not several',
+          'a Project task has one note, so re-importing this file gives one note, not several',
       });
     }
     if (cleaned > 0) {
@@ -376,8 +373,8 @@ function mapNotes(
         kind: 'approximation',
         entity: 'note',
         sourceRef: null,
-        detail: `characters XML 1.0 forbids were removed from the notes of ${cleaned} ${cleaned === 1 ? 'activity' : 'activities'}`,
-        reason: 'the file would otherwise not be well-formed XML',
+        detail: `characters the file format does not allow were removed from the notes of ${cleaned} ${cleaned === 1 ? 'activity' : 'activities'}`,
+        reason: 'the file could not be opened otherwise',
       });
     }
   }
@@ -462,6 +459,7 @@ export function mapExportGraphToCanonical(
     activity.derivedDurationMinutes != null
       ? { derivedDurationMinutes: activity.derivedDurationMinutes }
       : {}),
+    ...(activity.computed == null ? {} : { computed: activity.computed }),
   }));
 
   // The hand-placement (one-planning-surface; amended by layout-interchange M3). Reported **only when
@@ -485,9 +483,8 @@ export function mapExportGraphToCanonical(
       kind: 'approximation',
       entity: 'activity',
       sourceRef: null,
-      detail: `${String(placedActivities.length)} hand-placed start(s) and ${String(lanes)} lane(s) written as SchedulePoint layout fields; P6 and other tools show every activity at its computed dates`,
-      reason:
-        'a hand-placement is a SchedulePoint concept; only SchedulePoint reads these fields back (layout-interchange)',
+      detail: `${String(placedActivities.length)} hand-placed start(s) and ${String(lanes)} lane(s) are in the file for SchedulePoint to read back; P6 and other tools show every activity at its calculated dates`,
+      reason: 'other tools have no hand placement',
     });
   } else if (placedActivities.length > 0) {
     findings.push({
@@ -495,8 +492,7 @@ export function mapExportGraphToCanonical(
       entity: 'activity',
       sourceRef: null,
       detail: `${String(placedActivities.length)} activity(ies) carry a hand-placed start, which is not written to the exported file`,
-      reason:
-        'this format has no field for a hand-placement; the receiving tool will read every activity at its computed dates (one-planning-surface)',
+      reason: 'Project will show every activity at its calculated dates',
     });
   }
 
@@ -513,10 +509,9 @@ export function mapExportGraphToCanonical(
       sourceRef: null,
       detail:
         swimlanes.model.source === 'WBS'
-          ? 'the plan takes its swimlanes from the WBS; the source and level were written as a SchedulePoint layout field, but lanes inside swimlanes are not carried (they are packed again on import) and hand-made swimlanes kept on the plan are not written'
-          : `${String(swimlanes.model.names.length)} swimlane(s) and ${String(members)} membership(s) written as SchedulePoint layout fields; P6 and other tools show no swimlanes`,
-      reason:
-        'a swimlane is a SchedulePoint concept; only SchedulePoint reads these fields back (swimlanes M4-T5)',
+          ? 'the plan takes its swimlanes from the WBS; SchedulePoint will read that back, but will lay the lanes out afresh; hand-made swimlanes are not written'
+          : `${String(swimlanes.model.names.length)} swimlane(s) and ${String(members)} membership(s) are in the file for SchedulePoint to read back; P6 and other tools show no swimlanes`,
+      reason: 'other tools have no swimlanes',
     });
   } else if (
     (graph.plan.swimlaneSource ?? 'NONE') !== 'NONE' ||
@@ -527,8 +522,7 @@ export function mapExportGraphToCanonical(
       entity: 'project',
       sourceRef: null,
       detail: "the plan's swimlanes are not written to the exported file",
-      reason:
-        'this format has no field for a swimlane; the receiving tool shows none (swimlanes M4-T5)',
+      reason: 'this format has no field for a swimlane; the receiving tool shows none',
     });
   }
 
@@ -577,8 +571,7 @@ export function mapExportGraphToCanonical(
       entity: 'assignment',
       sourceRef: null,
       detail: `${String(laggedAssignments.length)} resource assignment(s) carry a join delay, which is not written to the exported file`,
-      reason:
-        'no interchange format this repository has verified carries a per-assignment lag; the receiving tool will read every resource as starting with its activity (ADR-0071 §5)',
+      reason: 'other tools will show every resource starting with its activity',
     });
   }
 

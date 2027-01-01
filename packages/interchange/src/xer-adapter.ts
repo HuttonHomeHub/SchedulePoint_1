@@ -64,7 +64,7 @@ const TABLE = {
  */
 const TASK_TYPE_TO_CANONICAL: Readonly<Record<string, CanonicalActivityType>> = {
   TT_Task: 'TASK',
-  TT_Rsrc: 'RESOURCE_DEPENDENT', // resource-dependent scheduling (ADR-0039, M2).
+  TT_Rsrc: 'RESOURCE_DEPENDENT', // resource-dependent scheduling.
   TT_Mile: 'START_MILESTONE',
   TT_FinMile: 'FINISH_MILESTONE',
   // Level of Effort (ADR-0035 §21). P6 gives an LOE a `target_drtn_hr_cnt` like any other task and
@@ -260,7 +260,7 @@ function reportUnreadCodes(document: XerDocument, projId: string): ReportFinding
       sourceRef: null,
       detail,
       reason:
-        'SchedulePoint cannot keep these yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file (ADR-0050)',
+        'SchedulePoint does not bring in P6 codes yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file',
     },
   ];
 }
@@ -338,12 +338,34 @@ function mapConstraintSlot(
       kind: 'approximation',
       entity: 'constraint',
       sourceRef: taskId,
-      detail: `constraint "${rawType}" is not supported and was dropped`,
-      reason: 'unmapped constraint kind (ADR-0035 §7)',
+      detail: `constraint "${rawType}" is not one SchedulePoint has, and was left out`,
+      reason: 'the activity keeps its dates and logic without it',
     });
     return { kind: 'none' };
   }
   return { kind: 'constraint', type, date: isoDateField(row, dateField) ?? null };
+}
+
+/**
+ * The activity's percent complete. SchedulePoint's own XER states it in `complete_pct`. P6 does not:
+ * it calculates duration percent complete from the original and remaining durations, so without the
+ * column the same sum is done here. Before this, finished P6 work arrived as "Complete, 0%".
+ */
+function percentCompleteOf(
+  row: ReadonlyMap<string, string>,
+  status: CanonicalActivityStatus,
+  type: CanonicalPercentCompleteType,
+  physical: number | undefined,
+): number {
+  const stated = numField(row, 'complete_pct');
+  if (stated !== undefined) return Math.round(stated);
+  if (status === 'COMPLETE') return 100;
+  if (status !== 'IN_PROGRESS') return 0;
+  if (type === 'PHYSICAL') return Math.round(physical ?? 0);
+  const original = numField(row, 'target_drtn_hr_cnt');
+  const remaining = numField(row, 'remain_drtn_hr_cnt');
+  if (original === undefined || remaining === undefined || original <= 0) return 0;
+  return Math.round(Math.min(1, Math.max(0, (original - remaining) / original)) * 100);
 }
 
 /**
@@ -363,8 +385,6 @@ function mapProgress(
       ? 'NOT_STARTED'
       : (lookup(STATUS_CODE_TO_CANONICAL, statusCode) ?? 'NOT_STARTED');
 
-  const pct = numField(row, 'complete_pct');
-  const percentComplete = pct === undefined ? 0 : Math.round(pct);
   const phys = numField(row, 'phys_complete_pct');
   const physicalPercentComplete = phys === undefined ? null : Math.round(phys);
   const pctTypeCode = field(row, 'complete_pct_type');
@@ -373,6 +393,8 @@ function mapProgress(
       ? 'DURATION'
       : (lookup(PCT_TYPE_TO_CANONICAL, pctTypeCode) ?? 'DURATION');
 
+  const percentComplete = percentCompleteOf(row, status, percentCompleteType, phys);
+
   const actualStart = isoDateField(row, 'act_start_date') ?? null;
   const actualFinish = isoDateField(row, 'act_end_date') ?? null;
   const suspendDate = isoDateField(row, 'suspend_date') ?? null;
@@ -380,8 +402,12 @@ function mapProgress(
   const expectedFinish = isoDateField(row, 'reend_date') ?? expectedFinishFromConstraint;
 
   const remainHours = numField(row, 'remain_drtn_hr_cnt');
+  // P6 writes a remaining duration on every task. On one that has not started and still has all of it to
+  // do, that is not progress, and keeping it would hold the activity to a length nobody reported.
+  const nothingDone =
+    status === 'NOT_STARTED' && remainHours === numField(row, 'target_drtn_hr_cnt');
   const remainingDurationMinutes =
-    remainHours === undefined ? null : hoursToMinutes(remainHours, false).minutes;
+    remainHours === undefined || nothingDone ? null : hoursToMinutes(remainHours, false).minutes;
 
   // A NOT_STARTED activity with no progress signal at all carries no progress (null) — the domain default.
   const isDefault =
@@ -446,7 +472,7 @@ export function adaptXerToCanonical(
       entity: 'project',
       sourceRef: null,
       detail: `${projectRows.length - 1} additional project(s) in the file were not imported`,
-      reason: 'one plan per import — the first project is used (ADR-0050)',
+      reason: 'one import makes one plan, from the first project in the file',
     });
   }
 
@@ -490,7 +516,7 @@ export function adaptXerToCanonical(
         entity: 'calendar',
         sourceRef: clndrId,
         detail: `unrecognised calendar type "${clndrType ?? ''}" treated as a project calendar`,
-        reason: 'unmapped P6 clndr_type (ADR-0053 §5)',
+        reason: 'the file’s calendar type was not recognised',
       });
     }
     const resolvedSourceType: CanonicalCalendarSourceType = sourceType ?? 'PROJECT';
@@ -521,19 +547,20 @@ export function adaptXerToCanonical(
         kind: 'approximation',
         entity: 'calendar',
         sourceRef: clndrId,
-        detail: `no readable weekly work pattern; approximated as Mon–Fri ${Math.min(24, Math.max(1, Math.round(hoursPerDay ?? 8)))}h/day`,
-        reason: 'clndr_data absent or unreadable (ADR-0050)',
+        detail: `no readable weekly work pattern; set to Mon–Fri ${Math.min(24, Math.max(1, Math.round(hoursPerDay ?? 8)))}h/day`,
+        reason: 'the file gives no working hours for it',
       });
     }
   }
   if (calendars.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'calendar',
       sourceRef: null,
       detail:
-        'P6 calendar attributes beyond weekly work windows + dated exceptions (hours-per-week, base-calendar inheritance) were not imported',
-      reason: 'not expressible in the SchedulePoint calendar model (ADR-0036)',
+        'each calendar’s working hours and holidays came across; its weekly hour total and its link to a base calendar did not',
+      reason: 'SchedulePoint calendars do not hold these',
     });
   }
 
@@ -543,9 +570,25 @@ export function adaptXerToCanonical(
       ? projectClndrId
       : (defaultFlaggedCalendarId ?? calendars[0]?.id ?? null);
 
+  // P6 keeps a project's title on its top WBS row; `proj_short_name` is the project ID.
+  const projectNode = rowsOf(document, TABLE.projwbs).find(
+    (row) => field(row, 'proj_node_flag') === 'Y' && (field(row, 'proj_id') ?? projId) === projId,
+  );
+  // SchedulePoint writes that row only because P6 needs one. In a file straight from SchedulePoint it
+  // stands for the plan itself, so importing it as a summary would add a bar the plan never had.
+  const ownRootId =
+    projectNode !== undefined && document.header.fields.includes('SchedulePoint')
+      ? field(projectNode, 'wbs_id')
+      : undefined;
+  const parentKeyOf = (wbsId: string | undefined): string | null =>
+    wbsId === undefined || wbsId === ownRootId ? null : `wbs:${wbsId}`;
+
   const project: CanonicalProject = {
     id: projId,
-    name: field(firstProject, 'proj_short_name') ?? projId,
+    name:
+      (projectNode === undefined ? undefined : field(projectNode, 'wbs_name')) ??
+      field(firstProject, 'proj_short_name') ??
+      projId,
     dataDate,
     defaultCalendarId,
   };
@@ -564,10 +607,9 @@ export function adaptXerToCanonical(
   for (const row of rowsOf(document, TABLE.projwbs)) {
     if (!isThisProjectWbs(row)) continue;
     const wbsId = field(row, 'wbs_id');
-    if (wbsId === undefined) continue;
+    if (wbsId === undefined || wbsId === ownRootId) continue;
     const parentWbsId = field(row, 'parent_wbs_id');
-    const parentId =
-      parentWbsId === undefined || parentWbsId === wbsId ? null : `wbs:${parentWbsId}`;
+    const parentId = parentWbsId === wbsId ? null : parentKeyOf(parentWbsId);
     wbsSummaries.push({
       id: `wbs:${wbsId}`,
       code: field(row, 'wbs_short_name') ?? wbsId,
@@ -595,7 +637,7 @@ export function adaptXerToCanonical(
         entity: 'activity',
         sourceRef: null,
         detail: 'a TASK row with no task_id was not imported',
-        reason: 'missing stable identifier',
+        reason: 'the row has no identifier, so nothing can refer to it',
       });
       continue;
     }
@@ -609,8 +651,8 @@ export function adaptXerToCanonical(
         kind: 'approximation',
         entity: 'activity',
         sourceRef: taskId,
-        detail: `activity type "${rawType}" is not supported; imported as TASK`,
-        reason: 'unmapped activity type (ADR-0050)',
+        detail: `activity type "${rawType}" is not one SchedulePoint has; imported as a task`,
+        reason: 'the nearest type was used',
       });
     }
 
@@ -631,7 +673,7 @@ export function adaptXerToCanonical(
           entity: 'activity',
           sourceRef: taskId,
           detail: `duration ${hours}h → ${durationMinutes}min${coerced.clamped ? ' (clamped to range)' : ' (rounded)'}`,
-          reason: 'hours coerced to working-minutes (ADR-0036)',
+          reason: 'SchedulePoint works in whole minutes',
         });
       }
     }
@@ -644,7 +686,7 @@ export function adaptXerToCanonical(
         entity: 'activity',
         sourceRef: taskId,
         detail: `activity had no task_code; using its id "${taskId}" as the code`,
-        reason: 'code is required (ADR-0050)',
+        reason: 'every activity needs a code',
       });
     }
 
@@ -659,14 +701,14 @@ export function adaptXerToCanonical(
           entity: 'activity',
           sourceRef: taskId,
           detail: `activity calendar "${calendarId}" is unknown; falls back to the plan default`,
-          reason: 'unresolved calendar reference',
+          reason: 'its calendar is not in the file',
         });
       }
     }
 
     // WBS parent: a real activity's `wbs_id` → its summary parent (see the WBS key-prefix note above).
     const wbsId = field(row, 'wbs_id');
-    const parentId = wbsId === undefined ? null : `wbs:${wbsId}`;
+    const parentId = parentKeyOf(wbsId);
 
     // Constraints (primary + secondary, ADR-0035 §7–§12) + ALAP + Expected-Finish routing.
     const primary = mapConstraintSlot(row, 'cstr_type', 'cstr_date', taskId, findings);
@@ -774,7 +816,7 @@ export function adaptXerToCanonical(
         entity: 'relationship',
         sourceRef: field(row, 'task_pred_id') ?? null,
         detail: 'a TASKPRED row with a missing endpoint id was not imported',
-        reason: 'malformed relationship (ADR-0050)',
+        reason: 'the link is incomplete in the file',
       });
       continue;
     }
@@ -787,8 +829,8 @@ export function adaptXerToCanonical(
         kind: 'approximation',
         entity: 'relationship',
         sourceRef: field(row, 'task_pred_id') ?? `${predId}->${succId}`,
-        detail: `relationship type "${rawType ?? '(none)'}" is not supported; imported as FS`,
-        reason: 'unmapped relationship kind (ADR-0050)',
+        detail: `relationship type "${rawType ?? '(none)'}" is not one SchedulePoint has; imported as finish to start`,
+        reason: 'the commonest type was used',
       });
     }
 
@@ -800,7 +842,7 @@ export function adaptXerToCanonical(
         entity: 'relationship',
         sourceRef: field(row, 'task_pred_id') ?? `${predId}->${succId}`,
         detail: `lag ${lagHours}h → ${coerced.minutes}min${coerced.clamped ? ' (clamped to range)' : ' (rounded)'}`,
-        reason: 'hours coerced to working-minutes (ADR-0036)',
+        reason: 'SchedulePoint works in whole minutes',
       });
     }
 
@@ -823,7 +865,7 @@ export function adaptXerToCanonical(
         entity: 'resource',
         sourceRef: null,
         detail: 'a RSRC row with no rsrc_id was not imported',
-        reason: 'missing stable identifier',
+        reason: 'the row has no identifier, so nothing can refer to it',
       });
       continue;
     }
@@ -835,8 +877,8 @@ export function adaptXerToCanonical(
         kind: 'approximation',
         entity: 'resource',
         sourceRef: rsrcId,
-        detail: `resource type "${rawKind}" is not supported; imported as LABOUR`,
-        reason: 'unmapped resource kind (ADR-0039)',
+        detail: `resource type "${rawKind}" is not one SchedulePoint has; imported as labour`,
+        reason: 'the nearest kind was used',
       });
     }
     const code = field(row, 'rsrc_short_name') ?? null;
@@ -866,7 +908,7 @@ export function adaptXerToCanonical(
         entity: 'assignment',
         sourceRef: field(row, 'taskrsrc_id') ?? null,
         detail: 'a TASKRSRC row with a missing task_id/rsrc_id was not imported',
-        reason: 'malformed assignment (ADR-0039)',
+        reason: 'the assignment is incomplete in the file',
       });
       continue;
     }
@@ -898,12 +940,12 @@ export function adaptXerToCanonical(
   // silent" rule inverted.
   if (assignments.length > 0) {
     findings.push({
+      routine: true,
       kind: 'drop',
       entity: 'assignment',
       sourceRef: null,
-      detail: 'a per-assignment join delay was not read; every resource joins with its activity',
-      reason:
-        'this repository has verified no P6 export carrying an assignment lag, so the XER column name and units are unknown and will not be guessed (ADR-0071 §5)',
+      detail: 'every resource starts with its activity; a later start for one resource is not read',
+      reason: 'how P6 writes this is not confirmed, and it is not guessed at',
     });
   }
 

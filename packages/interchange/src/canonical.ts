@@ -236,6 +236,21 @@ export const canonicalActivityLayoutSchema = z
   .strict();
 export type CanonicalActivityLayout = z.infer<typeof canonicalActivityLayoutSchema>;
 
+/**
+ * What the engine calculated for an activity (export only). No parser writes it: an import is always
+ * recalculated here, so another tool's dates are never trusted as ours.
+ */
+export const canonicalComputedDatesSchema = z
+  .object({
+    earlyStart: isoDateSchema,
+    earlyFinish: isoDateSchema,
+    lateStart: isoDateSchema.nullable(),
+    lateFinish: isoDateSchema.nullable(),
+    totalFloatMinutes: z.number().int().nullable(),
+  })
+  .strict();
+export type CanonicalComputedDates = z.infer<typeof canonicalComputedDatesSchema>;
+
 export const canonicalActivitySchema = z
   .object({
     /** Source-local identifier, unique within the file (the parser's stable row key). */
@@ -275,6 +290,8 @@ export const canonicalActivitySchema = z
      * engine wrote one — so a foreign file, an import and the XER emitter never see it.
      */
     derivedDurationMinutes: z.number().int().min(0).optional(),
+    /** The calculated dates and float, so another tool can draw the plan without scheduling it. Export only. */
+    computed: canonicalComputedDatesSchema.optional(),
   })
   .strict();
 export type CanonicalActivity = z.infer<typeof canonicalActivitySchema>;

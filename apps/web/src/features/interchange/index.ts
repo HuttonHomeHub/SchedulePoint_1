@@ -8,6 +8,7 @@ export {
   type InterchangeCommitResult,
 } from './api/use-interchange';
 export {
+  fetchExportReport,
   fetchPlanExport,
   parseInterchangeReportHeader,
   fallbackExportFilename,

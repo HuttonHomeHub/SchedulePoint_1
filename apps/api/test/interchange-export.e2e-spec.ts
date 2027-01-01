@@ -267,6 +267,12 @@ describe.skipIf(!hasDatabase)('Interchange export API (e2e)', () => {
 
     // The report rides in the header as compact JSON.
     const report = JSON.parse(res.headers['x-interchange-report'] as string) as InterchangeReport;
+    // The header is kept short enough for any proxy, so the count beside it says whether it is whole,
+    // and the full report has its own route.
+    const findings = [...report.approximations, ...report.repairs, ...report.drops].length;
+    expect(Number(res.headers['x-interchange-report-findings'])).toBe(findings);
+    const full = await actor.agent.get(`${exportUrl(planId, 'xer')}/report`).expect(200);
+    expect(full.body.data).toMatchObject({ detectedFormat: 'XER', mapped: report.mapped });
     expect(report.mapped).toMatchObject({ activities: 2, relationships: 1, calendars: 1 });
 
     // The strongest correctness gate: re-import the exported bytes and recover the network.

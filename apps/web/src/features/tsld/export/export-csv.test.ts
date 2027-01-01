@@ -46,6 +46,30 @@ describe('buildScheduleCsv', () => {
     expect(csv.charCodeAt(0)).toBe(0xfeff);
   });
 
+  it('lists each summary followed by what it holds, by date, whatever order they arrive in', () => {
+    const csv = buildScheduleCsv(
+      [
+        act({ id: '4', code: 'B2', parentId: '1', visualEffectiveStart: '2026-03-01' }),
+        act({ id: '5', code: 'Z9', visualEffectiveStart: null, visualEffectiveFinish: null }),
+        act({ id: '3', code: 'B1', parentId: '1', visualEffectiveStart: '2026-02-01' }),
+        act({ id: '2', code: 'C1', visualEffectiveStart: '2026-02-15' }),
+        act({ id: '1', code: 'B', type: 'WBS_SUMMARY', visualEffectiveStart: '2026-02-01' }),
+      ],
+      NO_PARENT,
+    );
+    expect(
+      lines(csv)
+        .slice(1)
+        .map((line) => line.split(',')[0]),
+    ).toEqual(['B', 'B1', 'B2', 'C1', 'Z9']);
+  });
+
+  it('writes negative float as a number, and still disarms a formula in a name', () => {
+    const row = lines(buildScheduleCsv([act({ name: '-1+1', totalFloat: -28 })], NO_PARENT))[1]!;
+    expect(row.split(',')).toContain('-28');
+    expect(row).toContain("'-1+1");
+  });
+
   it('writes a header row in the declared column order', () => {
     const csv = buildScheduleCsv([], NO_PARENT);
     const [header] = lines(csv);

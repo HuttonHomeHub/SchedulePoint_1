@@ -19,7 +19,9 @@ import type { Principal } from '../../common/auth/principal';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/permissions.decorator';
 
+import { InterchangeReportResponseDto } from './dto/interchange-report-response.dto';
 import { ExportService } from './export.service';
+import { reportHeader } from './report-header';
 
 /**
  * The schedule-interchange EXPORT surface, nested under a plan (ADR-0050 M4a). The read-only mirror of the
@@ -101,14 +103,46 @@ export class PlanExportController {
     );
 
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-    // The interchange report bundled with the download (CQ-2). Compact JSON with no raw newlines, so it is a
-    // valid single-line header value; the browser client reads it back and parses it. Exposed via CORS
-    // (app-setup) so a cross-origin fetch can see it.
-    res.setHeader('X-Interchange-Report', JSON.stringify(report));
+    // The report bundled with the download (CQ-2), kept to a size every proxy accepts. When it holds
+    // fewer findings than the count beside it, the client reads the rest from `export/:format/report`.
+    // Both are exposed via CORS (app-setup) so a cross-origin fetch can see them.
+    const header = reportHeader(report);
+    res.setHeader('X-Interchange-Report', header.value);
+    res.setHeader('X-Interchange-Report-Findings', String(header.findings));
 
     return new StreamableFile(Buffer.from(bytes), {
       type: contentType,
       disposition: `attachment; filename="${filename}"`,
     });
+  }
+
+  @Get('export/:format/report')
+  @RequirePermissions('interchange:export')
+  @Throttle(PLAN_EXPORT_THROTTLE)
+  @ApiOperation({
+    summary: 'The full report of what an export changes or leaves out (any member).',
+    description:
+      'The same report the export carries in `X-Interchange-Report`, whole. That header is kept short ' +
+      'so a proxy accepts it; `X-Interchange-Report-Findings` says how many findings there are.',
+  })
+  @ApiParam({ name: 'format', enum: ['xer', 'mspdi'] })
+  @ApiOkResponse({ type: InterchangeReportResponseDto })
+  @ApiForbiddenResponse({ description: 'Insufficient role in this organisation.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Unsupported format, or the plan is too large to export (EXPORT_TOO_LARGE).',
+  })
+  async report(
+    @CurrentUser() principal: Principal,
+    @Param('orgSlug') orgSlug: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
+    @Param('format') format: string,
+  ): Promise<InterchangeReportResponseDto> {
+    const { report } = await this.service.exportPlan(
+      principal,
+      orgSlug,
+      planId,
+      format.toLowerCase(),
+    );
+    return InterchangeReportResponseDto.from(report);
   }
 }

@@ -119,7 +119,11 @@ export function configureHttpApp(app: NestExpressApplication): void {
     // carries the download filename and `X-Interchange-Report` the interchange report for a file response
     // (schedule-interchange export, ADR-0050 M4a) — both are non-simple headers a browser hides unless
     // exposed. Additive: absent for every JSON response.
-    exposedHeaders: ['Content-Disposition', 'X-Interchange-Report'],
+    exposedHeaders: [
+      'Content-Disposition',
+      'X-Interchange-Report',
+      'X-Interchange-Report-Findings',
+    ],
   });
 
   const auth = app.get<AuthInstance>(AUTH_INSTANCE);

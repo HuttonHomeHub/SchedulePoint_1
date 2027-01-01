@@ -56,6 +56,11 @@ function activityRow(overrides: Partial<Record<string, unknown>> = {}): Record<s
     constraintType: null,
     constraintDate: null,
     visualStart: null,
+    earlyStart: new Date(Date.UTC(2026, 1, 2)),
+    earlyFinish: new Date(Date.UTC(2026, 1, 6)),
+    lateStart: null,
+    lateFinish: null,
+    totalFloatMinutes: 480,
     // NOT NULL on the real table (default 0), so every row the service reads has one.
     laneIndex: 0,
     swimlaneId: null,
@@ -312,12 +317,12 @@ describe('ExportService.exportPlan', () => {
     // ONE of the two rows is placed — so the count proves the field was READ, not merely that the
     // finding fires whenever any activity exists.
     expect(xer.report.approximations.map((f) => f.detail)).toContain(
-      '1 hand-placed start(s) and 2 lane(s) written as SchedulePoint layout fields; P6 and other tools show every activity at its computed dates',
+      '1 hand-placed start(s) and 2 lane(s) are in the file for SchedulePoint to read back; P6 and other tools show every activity at its calculated dates',
     );
     const text = Buffer.from(xer.bytes).toString('utf8');
-    expect(text).toMatch(/^%R\t1\tact-1\t[^\t]*\t\t\t2026-02-09\t$/m);
-    expect(text).toMatch(/^%R\t2\tact-1\t[^\t]*\t\t3\t\t$/m);
-    expect(text).toMatch(/^%R\t2\tact-2\t[^\t]*\t\t1\t\t$/m);
+    expect(text).toMatch(/^%R\t1\t1\t[^\t]*\t\t\t2026-02-09\t$/m);
+    expect(text).toMatch(/^%R\t2\t1\t[^\t]*\t\t3\t\t$/m);
+    expect(text).toMatch(/^%R\t2\t2\t[^\t]*\t\t1\t\t$/m);
 
     const mspdi = await service.exportPlan(member, ORG_SLUG, PLAN_ID, 'mspdi');
     expect(mspdi.report.drops.map((f) => f.detail)).toContain(

@@ -3,9 +3,15 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Updated 2027-01-01**, at the end of the Gantt work. Everything after that section is from earlier sessions.
+**Updated 2027-01-01**, when the whole-app review began. Everything after that section is from earlier sessions.
 
-## The current work: the Gantt, in two pull requests (the owner, 2026-12-31)
+## The current work: a review of the whole app, one area at a time (the owner, 2027-01-01)
+
+Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
+The order is agreed and area 1 (import and export) is reviewed; the owner chose findings 1 to 8, 10 and 12 to 15, built on `claude/app-review-map` and on port 3003 for the owner to try before the pull request merges. Change nothing in the app until the owner has
+chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
+
+## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
 
 The owner asked for the Gantt to be polished after an XER viewer they liked, in place of a whole-app redesign that was
 proposed and parked the same day (draft in `~/sp-ux/shelved/new-look/` on the development box).
@@ -19,9 +25,8 @@ are cut short in the table on a small laptop, and the legend describes the diagr
 
 **Ask the owner with clickable questions**, never a typed list. A standing rule from 2026-12-31.
 
-**Found and parked by the owner; do not start unasked:** an exported XER carries no calculated dates or float, so other
-viewers draw an empty chart; and a plan with a long export report fails with a 502, because the report travels in the
-`X-Interchange-Report` response header and nginx refuses it ("upstream sent too big header").
+The two export faults parked here (no calculated dates in an XER, and a 502 on a long report) are fixed in the app review's
+area 1.
 
 ## How UI and UX work goes now (the owner, 2026-12-30)
 

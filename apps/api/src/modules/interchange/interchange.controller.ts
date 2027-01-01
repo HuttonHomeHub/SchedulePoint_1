@@ -84,6 +84,7 @@ export class InterchangeController {
         [INTERCHANGE_FILE_FIELD]: { type: 'string', format: 'binary' },
         globalCalendarScope: { type: 'string', enum: [...CALENDAR_SCOPES], default: 'PROJECT' },
         restoreLayout: { type: 'string', enum: [...RESTORE_LAYOUT_OPTIONS], default: 'RESTORE' },
+        planName: { type: 'string', maxLength: 200 },
         resourceResolutions: { type: 'string', example: '{"RSRC:1234":"REUSE_EXISTING"}' },
       },
     },
@@ -139,6 +140,7 @@ export class InterchangeController {
         [INTERCHANGE_FILE_FIELD]: { type: 'string', format: 'binary' },
         globalCalendarScope: { type: 'string', enum: [...CALENDAR_SCOPES], default: 'PROJECT' },
         restoreLayout: { type: 'string', enum: [...RESTORE_LAYOUT_OPTIONS], default: 'RESTORE' },
+        planName: { type: 'string', maxLength: 200 },
         resourceResolutions: { type: 'string', example: '{"RSRC:1234":"REUSE_EXISTING"}' },
       },
     },
@@ -200,5 +202,6 @@ function toImportOptions(options: InterchangeImportOptionsDto): InterchangeImpor
       ? {}
       : { resourceResolutions: options.resourceResolutions }),
     ...(options.restoreLayout === undefined ? {} : { restoreLayout: options.restoreLayout }),
+    ...(options.planName === undefined ? {} : { planName: options.planName }),
   };
 }

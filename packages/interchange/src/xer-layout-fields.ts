@@ -253,7 +253,7 @@ export function decodeLayoutFields(
       entity: 'project',
       sourceRef: null,
       detail: `${String(foreign)} user-defined field type(s) were not imported`,
-      reason: 'user-defined fields are outside the mapping contract (ADR-0050)',
+      reason: 'SchedulePoint has no user-defined fields',
     });
   }
   if (newerVersion > 0) {
@@ -262,7 +262,7 @@ export function decodeLayoutFields(
       entity: 'activity',
       sourceRef: null,
       detail: `${String(newerVersion)} SchedulePoint layout field(s) were written by a newer SchedulePoint and not applied`,
-      reason: 'this version reads the v1 layout fields only',
+      reason: 'this version does not know that layout',
     });
   }
   if (duplicateTypes > 0) {
@@ -341,7 +341,7 @@ export function decodeLayoutFields(
 
     if (type.field === 'placedStart') {
       if (type.table === 'PROJWBS') {
-        summaryPlacements += 1; // a summary's dates are a rollup; it is never placed (ADR-0038)
+        summaryPlacements += 1; // a summary's dates are a rollup; it is never placed
         continue;
       }
       const text = cell(row, 'udf_text');
@@ -397,7 +397,7 @@ export function decodeLayoutFields(
   discarded(
     summaryPlacements,
     'placed start(s) on a WBS summary were discarded',
-    'a WBS summary is never hand-placed (ADR-0038)',
+    'a WBS summary is never hand-placed',
   );
 
   // --- Swimlanes: names resolved, folded and clipped ------------------------------------------------

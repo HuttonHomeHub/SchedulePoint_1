@@ -47,7 +47,7 @@ export class NoteCollector {
         entity: 'note',
         sourceRef: null,
         detail: `formatting was removed from ${plural(this.formatted, 'note')}`,
-        reason: 'activity notes are plain text (ADR-0046)',
+        reason: 'activity notes are plain text',
       });
     }
     if (this.longNotes > 0) {
@@ -56,7 +56,7 @@ export class NoteCollector {
         entity: 'note',
         sourceRef: null,
         detail: `${plural(this.longNotes, 'long note')} ${this.longNotes === 1 ? 'was' : 'were'} split into ${this.longPieces} notes`,
-        reason: 'a note holds at most 5,000 characters (ADR-0046)',
+        reason: 'a note holds at most 5,000 characters',
       });
     }
     const dropped = (count: number, reason: string): void => {

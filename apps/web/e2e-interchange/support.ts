@@ -113,7 +113,7 @@ export function zeroDurationXerFile(): { name: string; mimeType: string; buffer:
 /**
  * {@link validXer} plus P6's classification codes, with the columns public sources confirm and nothing
  * else (`docs/specs/p6-activity-codes/m0-record.md`): two code types ("Area", "Trade") and three values
- * set on activities. The import cannot keep them yet, so the report must name them under Dropped.
+ * set on activities. The import cannot keep them yet, so the report must name them under Left out.
  */
 export function codesXerFile(): { name: string; mimeType: string; buffer: Buffer } {
   const text = validXer().replace(

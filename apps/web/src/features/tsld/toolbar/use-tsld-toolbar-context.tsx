@@ -1,3 +1,4 @@
+import type { InterchangeReport } from '@repo/interchange';
 import type { ActivitySummary } from '@repo/types';
 import { useMemo, useState } from 'react';
 
@@ -42,9 +43,9 @@ import {
   exportErrorMessage,
   exportReportFilename,
   fallbackExportFilename,
+  fetchExportReport,
   fetchPlanExport,
   formatReportText,
-  reportFindingCount,
   type InterchangeExportFormat,
 } from '@/features/interchange';
 import type { PenLockView } from '@/features/plan-lock';
@@ -983,27 +984,36 @@ export function useTsldToolbarContext({
           format,
           fallbackName: fallbackExportFilename(plan.name, format),
         })
-          .then(({ blob, filename, report }) => {
+          .then(({ blob, filename, report, changes, complete }) => {
             downloadBlob(blob, filename);
-            // Surface the fidelity report unobtrusively without hiding that an export (MSPDI especially)
-            // approximated/dropped out-of-scope data. Clean export ⇒ just a polite confirmation. Lossy
-            // export ⇒ a VISIBLE, opt-in notice with a "Download report" button (NOT a silent second
-            // download — the browser's multi-download guard can block that, making the announcement a lie).
-            const findings = report ? reportFindingCount(report) : 0;
-            if (report && findings > 0) {
-              const itemWord = findings === 1 ? 'item' : 'items';
-              announce(
-                `Downloaded ${filename}. Some data was approximated for ${formatLabel}. ${findings} ${itemWord} changed.`,
-              );
+            // Say that something changed without hiding it: a clean export is only announced, and a
+            // lossy one leaves a VISIBLE notice with a button (never a silent second download, which a
+            // browser's multiple-download guard can block).
+            if (report && changes > 0) {
+              const message = `Downloaded ${filename}. ${changes} ${changes === 1 ? 'thing differs' : 'things differ'} in ${formatLabel}.`;
+              announce(message);
+              const saveReport = (whole: InterchangeReport): void =>
+                downloadBlob(
+                  new Blob([formatReportText(whole, { direction: 'export' })], {
+                    type: 'text/plain;charset=utf-8',
+                  }),
+                  exportReportFilename(filename),
+                );
               setExportNotice({
-                message: `Downloaded ${filename}. Some data was approximated for ${formatLabel}. ${findings} ${itemWord} changed. Download the report for the details.`,
-                downloadReport: () =>
-                  downloadBlob(
-                    new Blob([formatReportText(report, { direction: 'export' })], {
-                      type: 'text/plain;charset=utf-8',
-                    }),
-                    exportReportFilename(filename),
-                  ),
+                message: `${message} The report lists them.`,
+                downloadReport: () => {
+                  if (complete) {
+                    saveReport(report);
+                    return;
+                  }
+                  void fetchExportReport(orgSlug, planId, format)
+                    .then(saveReport)
+                    .catch((error: unknown) => {
+                      const reason = exportErrorMessage(error);
+                      announce(reason);
+                      setExportError(reason);
+                    });
+                },
               });
             } else {
               announce(`Downloaded ${filename}.`);

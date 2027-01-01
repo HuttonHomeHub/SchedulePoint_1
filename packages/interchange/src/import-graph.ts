@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   canonicalActivityTypeSchema,
+  canonicalComputedDatesSchema,
   canonicalConstraintTypeSchema,
   canonicalProgressSchema,
   canonicalRelationshipTypeSchema,
@@ -204,6 +205,8 @@ export const importActivitySchema = z
      * graph so the pure mapper can hand it to the one format that states a summary's duration.
      */
     derivedDurationMinutes: z.number().int().min(0).nullish(),
+    /** The calculated dates and float. **Export only**, like `derivedDurationMinutes`. */
+    computed: canonicalComputedDatesSchema.nullish(),
   })
   .strict();
 export type ImportActivity = z.infer<typeof importActivitySchema>;

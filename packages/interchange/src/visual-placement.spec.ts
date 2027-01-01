@@ -6,8 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { mapExportGraphToCanonical } from './export-mapper.js';
 import { exportMspdi } from './export-mspdi.js';
 import { exportXer } from './export-xer.js';
-import { buildLaidOutExportGraph, buildRichExportGraph } from './export.fixtures.js';
+import { buildLaidOutExportGraph, buildRichExportGraph, toComparable } from './export.fixtures.js';
 import { importMspdi } from './import-mspdi.js';
+import { importSchedule } from './import-schedule.js';
 import { importXer } from './import-xer.js';
 import { buildMspdi, standardWeekDays } from './mspdi.fixtures.js';
 import type { ReportFinding } from './report.js';
@@ -178,11 +179,11 @@ describe('export — the placement reaches the mapper and is reported honestly p
     const graph = buildLaidOutExportGraph();
     const { findings } = mapExportGraphToCanonical(graph, { carriesLayout: true });
     const placed = graph.activities.filter((a) => a.visualStart != null).length;
-    const layout = findings.filter((f) => f.detail.includes('SchedulePoint layout fields'));
+    const layout = findings.filter((f) => f.detail.includes('for SchedulePoint to read back'));
     expect(layout).toEqual([
       expect.objectContaining({
         kind: 'approximation',
-        detail: `${String(placed)} hand-placed start(s) and ${String(graph.activities.length)} lane(s) written as SchedulePoint layout fields; P6 and other tools show every activity at its computed dates`,
+        detail: `${String(placed)} hand-placed start(s) and ${String(graph.activities.length)} lane(s) are in the file for SchedulePoint to read back; P6 and other tools show every activity at its calculated dates`,
       }),
     ]);
     expect(findings.filter((f) => f.kind === 'drop' && f.detail.includes('hand-placed'))).toEqual(
@@ -212,30 +213,27 @@ describe('export — the placement reaches the mapper and is reported honestly p
   });
 
   /**
-   * **FC-7** (replacing M-G's parity limb, which asserted the placement reached no byte of the file —
-   * now false for XER by design). Every table of the XER **other than the two layout tables** is
-   * byte-identical to what the exporter wrote before this epic, for a fully laid-out rich plan. The
-   * golden was written by the pre-M3 exporter (`a9021394`) from the same graph and is never regenerated.
+   * **FC-7**, as amended 2027-01-01. It pinned every scheduling table byte for byte to the exporter of
+   * before the layout epic. The export now numbers its rows and carries calculated dates, which other
+   * tools need, so the bytes changed by decision. What must still hold is what the bytes stood for: a
+   * file written by the old exporter (the golden, never regenerated) and one written today import as
+   * the same plan, and the layout tables are still there.
    */
-  it('FC-7: every scheduling table is byte-identical to the pre-epic export', () => {
+  it('FC-7: an old export and a new one import as the same plan', () => {
     const golden = readFileSync(
       fileURLToPath(new URL('./golden/fc7-rich-export.pre-epic.xer', import.meta.url)),
       'utf8',
     );
     const exported = exportXer({ graph: buildLaidOutExportGraph() });
     if (!exported.ok) throw new Error(exported.error.code);
+    const before = importSchedule({ content: golden });
+    const now = importSchedule({ content: exported.bytes });
+    if (!before.ok || !now.ok) throw new Error('both files must import');
+    expect(toComparable(now.graph)).toEqual(toComparable(before.graph));
+
     const text = new TextDecoder().decode(exported.bytes);
-    const tablesOf = (xer: string) =>
-      xer
-        .split(/(?=^%T\t)/m)
-        .filter((block) => block.startsWith('%T\t'))
-        .map((block) => block.replace(/%E\s*$/, '').trimEnd());
-    const layoutTables = new Set(['UDFTYPE', 'UDFVALUE']);
-    const nameOf = (block: string) => block.slice(3, block.indexOf('\n'));
-    const now = tablesOf(text);
-    expect(now.filter((b) => !layoutTables.has(nameOf(b)))).toEqual(tablesOf(golden));
-    // And the layout really is there, so a green run cannot mean the new tables went missing.
-    expect(now.map(nameOf).filter((n) => layoutTables.has(n))).toEqual(['UDFTYPE', 'UDFVALUE']);
+    expect(text).toContain('%T\tUDFTYPE');
+    expect(text).toContain('%T\tUDFVALUE');
     // The header line is scheduling content too (version, date).
     expect(text.split('\n')[0]).toBe(golden.split('\n')[0]);
   });

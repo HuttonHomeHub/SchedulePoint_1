@@ -115,6 +115,52 @@ describe('ImportScheduleDialog', () => {
     );
   });
 
+  it('offers the free name the server found, and sends the one the planner leaves', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(200, { data: { ...REPORT, planName: 'Tower (2)' } }))
+      .mockResolvedValueOnce(jsonResponse(201, { data: { planId: 'plan-9', report: REPORT } }));
+    renderDialog();
+    pickFile();
+    const name = await screen.findByLabelText('Plan name');
+    expect(name).toHaveValue('Tower (2)');
+    fireEvent.change(name, { target: { value: '  Tower, January  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
+    await waitFor(() => expect(h.navigate).toHaveBeenCalled());
+    const body = vi.mocked(fetch).mock.calls[1]![1]?.body as FormData;
+    expect(body.get('planName')).toBe('Tower, January');
+  });
+
+  it('will not import without a name, and says so on the field', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse(200, { data: { ...REPORT, planName: 'Tower' } }),
+    );
+    renderDialog();
+    pickFile();
+    const name = await screen.findByLabelText('Plan name');
+    fireEvent.change(name, { target: { value: ' ' } });
+    expect(screen.getByText('Type a name for the plan.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
+    expect(name).toHaveFocus();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts a name taken meanwhile on the field, and clears it when the name changes', async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(200, { data: { ...REPORT, planName: 'Tower' } }))
+      .mockResolvedValueOnce(
+        jsonResponse(409, {
+          error: { code: 'CONFLICT', message: 'x', details: { reason: 'NAME_TAKEN' } },
+        }),
+      );
+    renderDialog();
+    pickFile();
+    const name = await screen.findByLabelText('Plan name');
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm import' }));
+    await waitFor(() => expect(name).toHaveAccessibleDescription(/already has a plan/));
+    fireEvent.change(name, { target: { value: 'Tower B' } });
+    expect(screen.queryByText(/already has a plan/)).not.toBeInTheDocument();
+  });
+
   it('confirm → commit hits the commit endpoint, opens the plan, and closes', async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(jsonResponse(200, { data: REPORT }))
@@ -188,7 +234,7 @@ describe('ImportScheduleDialog', () => {
   it('blocks an oversize file client-side with a friendly message and no upload', () => {
     renderDialog();
     pickFile(MAX_UPLOAD_BYTES + 1);
-    expect(screen.getByRole('alert')).toHaveTextContent(/16 MiB/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/16 MB/);
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -452,18 +498,18 @@ describe('ImportScheduleDialog', () => {
       ],
     };
 
-    it('shows an Advisories group naming each activity by its code, and does not block Confirm', async () => {
+    it('shows a Worth checking group naming each activity by its code, and does not block Confirm', async () => {
       vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { data: ADVISED }));
       renderDialog();
       pickFile();
 
-      const heading = await screen.findByRole('heading', { name: 'Advisories (2)' });
+      const heading = await screen.findByRole('heading', { name: 'Worth checking (2)' });
       const section = heading.closest('section');
       expect(section).not.toBeNull();
       const items = within(section!).getAllByRole('listitem');
       expect(items.map((item) => item.textContent)).toEqual([
-        'activity [A1030]: imported as a task with no duration',
-        'activity [A1040]: imported as a task with no duration',
+        'activity (A1030): imported as a task with no duration',
+        'activity (A1040): imported as a task with no duration',
       ]);
       expect(screen.getByRole('button', { name: 'Confirm import' })).toHaveAttribute(
         'aria-disabled',
@@ -471,13 +517,13 @@ describe('ImportScheduleDialog', () => {
       );
     });
 
-    it('shows no Advisories group for a report that carries none', async () => {
+    it('shows no Worth checking group for a report that carries none', async () => {
       vi.mocked(fetch).mockResolvedValue(jsonResponse(200, { data: REPORT }));
       renderDialog();
       pickFile();
 
       expect(await screen.findByText('214')).toBeInTheDocument();
-      expect(screen.queryByRole('heading', { name: /^Advisories/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: /^Worth checking/ })).not.toBeInTheDocument();
     });
   });
 });

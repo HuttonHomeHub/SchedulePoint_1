@@ -42,6 +42,14 @@ export class ReportFindingResponseDto {
     description: 'Why the finding occurred (the mapping-contract reason).',
   })
   reason?: string;
+
+  @ApiProperty({
+    required: false,
+    description:
+      'Present and true when the finding holds for every file of this kind, so it says nothing about ' +
+      'this one. Shown last, and not counted as a change.',
+  })
+  routine?: true;
 }
 
 /**
@@ -210,6 +218,14 @@ export class InterchangeReportResponseDto {
   })
   sourceFilename!: string | null;
 
+  @ApiProperty({
+    required: false,
+    description:
+      'Dry-run only: the name the plan will take unless you send `planName`. The file’s own name, or ' +
+      'the first free variant of it when the project already has that plan.',
+  })
+  planName?: string;
+
   @ApiProperty({ type: InterchangeCountsResponseDto })
   mapped!: InterchangeCountsResponseDto;
 
@@ -252,6 +268,7 @@ export class InterchangeReportResponseDto {
       detectedFormat: report.detectedFormat,
       sourceVersion: report.sourceVersion,
       sourceFilename: report.sourceFilename,
+      ...(report.planName === undefined ? {} : { planName: report.planName }),
       mapped: {
         activities: report.mapped.activities,
         relationships: report.mapped.relationships,
@@ -314,5 +331,6 @@ function toFinding(finding: ReportFinding): ReportFindingResponseDto {
     sourceRef: finding.sourceRef,
     detail: finding.detail,
     ...(finding.reason === undefined ? {} : { reason: finding.reason }),
+    ...(finding.routine === undefined ? {} : { routine: finding.routine }),
   };
 }

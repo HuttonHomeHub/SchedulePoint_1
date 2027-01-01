@@ -354,6 +354,48 @@ function comparableProgress(
 }
 
 /**
+ * The graph with every key replaced by what the row IS: an activity's code, a calendar's or resource's
+ * name. An exported file numbers its rows afresh, because P6 and Project key by integer, so keys do not
+ * survive a round trip and were never meant to; what they connect must.
+ */
+function keyedByIdentity(graph: ExportGraph): ExportGraph {
+  const activity = new Map(graph.activities.map((a) => [a.key, `activity ${a.code}`] as const));
+  const calendar = new Map(graph.calendars.map((c) => [c.key, `calendar ${c.name}`] as const));
+  const resource = new Map(graph.resources.map((r) => [r.key, `resource ${r.name}`] as const));
+  // A key that resolves to nothing stays visible, so a broken reference fails the comparison.
+  const of = (map: ReadonlyMap<string, string>, key: string): string =>
+    map.get(key) ?? `unresolved ${key}`;
+  const orNull = (map: ReadonlyMap<string, string>, key: string | null): string | null =>
+    key === null ? null : of(map, key);
+  return {
+    ...graph,
+    plan: { ...graph.plan, defaultCalendarKey: orNull(calendar, graph.plan.defaultCalendarKey) },
+    calendars: graph.calendars.map((c) => ({ ...c, key: of(calendar, c.key) })),
+    activities: graph.activities.map((a) => ({
+      ...a,
+      key: of(activity, a.key),
+      calendarKey: orNull(calendar, a.calendarKey),
+      parentKey: orNull(activity, a.parentKey),
+    })),
+    dependencies: graph.dependencies.map((d) => ({
+      ...d,
+      predecessorKey: of(activity, d.predecessorKey),
+      successorKey: of(activity, d.successorKey),
+    })),
+    resources: graph.resources.map((r) => ({
+      ...r,
+      key: of(resource, r.key),
+      calendarKey: orNull(calendar, r.calendarKey),
+    })),
+    assignments: graph.assignments.map((a) => ({
+      ...a,
+      activityKey: of(activity, a.activityKey),
+      resourceKey: of(resource, a.resourceKey),
+    })),
+  };
+}
+
+/**
  * Project an export or re-imported graph onto the shared comparable shape. The parameter is typed
  * `ExportGraph`, which is a structural alias of the import graph, so a re-imported `ImportGraph` is
  * accepted here too (both collapse to the same normalised form). `format` scopes the tolerated loss:
@@ -363,10 +405,11 @@ function comparableProgress(
  * a finding).
  */
 export function toComparable(
-  graph: ExportGraph,
+  original: ExportGraph,
   format: ComparableFormat = 'XER',
 ): ComparableGraph {
   const mspdiLossy = format === 'MSPDI';
+  const graph = keyedByIdentity(original);
   return {
     plan: {
       name: graph.plan.name,

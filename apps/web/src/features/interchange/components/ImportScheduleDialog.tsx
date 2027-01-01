@@ -1,6 +1,6 @@
 import type { InterchangeReport, ResourceCollisionResolution } from '@repo/interchange';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useCommitImport, useDryRunImport } from '../api/use-interchange';
 import {
@@ -17,7 +17,7 @@ import { ResourceCollisionResolver } from './ResourceCollisionResolver';
 import { useAnnounce } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
-import { CheckboxField } from '@/components/ui/form';
+import { CheckboxField, TextField } from '@/components/ui/form';
 import { FormSection } from '@/components/ui/form-layout';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -127,6 +127,9 @@ function ImportFlow({
   // chosen, because the dry-run after unticking reports no layout counts by design.
   const [restoreLayout, setRestoreLayout] = useState(true);
   const [fileHasLayout, setFileHasLayout] = useState(false);
+  // What the planner typed for the plan's name; null until they do, when the report's offer stands.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const planNameRef = useRef<HTMLInputElement>(null);
 
   const layoutOption = (restore: boolean) =>
     restore ? {} : ({ restoreLayout: 'IGNORE' } as const);
@@ -169,6 +172,7 @@ function ImportFlow({
     // A new file starts from the default: its own first dry-run decides whether the option applies.
     setFileHasLayout(false);
     setRestoreLayout(true);
+    setTypedName(null);
     if (!picked) return;
     const sizeError = checkUploadSize(picked);
     if (sizeError) {
@@ -195,14 +199,22 @@ function ImportFlow({
 
   const onConfirm = (): void => {
     if (!file || !dryRun.isSuccess || commit.isPending || unansweredCount > 0) return;
+    if (planName === '') {
+      planNameRef.current?.focus();
+      return;
+    }
     commit.mutate(
       {
         file,
         ...(globalCalendarsShared ? { globalCalendarScope: 'ORG' as const } : {}),
         ...(collisions.length > 0 ? { resourceResolutions: resolutions } : {}),
         ...layoutOption(restoreLayout),
+        ...(planName === null ? {} : { planName }),
       },
       {
+        onError: (error) => {
+          if (toImportError(error).kind === 'name-taken') planNameRef.current?.focus();
+        },
         onSuccess: ({ planId, report }) => {
           announce(`Imported schedule — ${report.mapped.activities} activities. Opening the plan.`);
           onClose();
@@ -215,10 +227,20 @@ function ImportFlow({
     );
   };
 
+  const commitError = commit.isError ? toImportError(commit.error) : null;
+  // Null for a server from before the name could be chosen: it would refuse the field, so none is sent.
+  const offeredName = dryRun.isSuccess ? dryRun.data.planName : undefined;
+  const planName = offeredName === undefined ? null : (typedName ?? offeredName).trim();
+  const nameError =
+    planName === ''
+      ? 'Type a name for the plan.'
+      : commitError?.kind === 'name-taken'
+        ? commitError.message
+        : undefined;
   const errorMessage =
     clientError?.message ??
     (dryRun.isError ? toImportError(dryRun.error).message : null) ??
-    (commit.isError ? toImportError(commit.error).message : null);
+    (commitError !== null && commitError.kind !== 'name-taken' ? commitError.message : null);
 
   const collisions = dryRun.isSuccess ? (dryRun.data.resourceCollisions ?? []) : [];
   const unansweredCount = collisions.filter(
@@ -226,7 +248,8 @@ function ImportFlow({
   ).length;
   // Shaded, not hidden, and with the reason beside it: a Confirm that simply does nothing is the
   // dead end this whole feature exists to remove.
-  const canConfirm = dryRun.isSuccess && !commit.isPending && unansweredCount === 0;
+  const canConfirm =
+    dryRun.isSuccess && !commit.isPending && unansweredCount === 0 && planName !== '';
 
   return (
     <div className="flex flex-col gap-5">
@@ -254,7 +277,8 @@ function ImportFlow({
             className="border-input bg-background text-foreground file:bg-secondary file:text-secondary-foreground focus-visible:ring-ring focus-visible:ring-offset-background block w-full rounded-md border text-sm file:mr-3 file:cursor-pointer file:border-0 file:px-3 file:py-2 file:text-sm file:font-medium focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
           />
           <p id="interchange-file-hint" className="text-muted-foreground text-xs">
-            Primavera P6 (.xer) or Microsoft Project MSPDI (.xml) files up to {MAX_UPLOAD_LABEL}.
+            A Primavera P6 file (.xer), or a Microsoft Project file saved as XML (.xml), up to{' '}
+            {MAX_UPLOAD_LABEL}.
           </p>
         </div>
 
@@ -295,7 +319,7 @@ function ImportFlow({
 
       <FormSection
         title="2 · Review what will be imported"
-        description="Every approximation and every dropped field is listed. Nothing is written until you confirm."
+        description="Everything that will change or be left out is listed. Nothing is saved until you confirm."
       >
         {dryRun.isPending ? (
           <div className="text-muted-foreground flex items-center gap-2 text-sm">
@@ -304,6 +328,19 @@ function ImportFlow({
           </div>
         ) : dryRun.isSuccess ? (
           <div className="flex flex-col gap-3">
+            {planName === null ? null : (
+              <TextField
+                ref={planNameRef}
+                label="Plan name"
+                value={typedName ?? offeredName ?? ''}
+                maxLength={200}
+                onChange={(event) => {
+                  setTypedName(event.target.value);
+                  if (commitError?.kind === 'name-taken') commit.reset();
+                }}
+                {...(nameError === undefined ? {} : { error: nameError })}
+              />
+            )}
             <InterchangeReportTable report={dryRun.data} />
             <div>
               <Button

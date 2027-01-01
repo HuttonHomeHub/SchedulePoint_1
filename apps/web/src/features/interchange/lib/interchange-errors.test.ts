@@ -10,7 +10,7 @@ describe('toImportError', () => {
       new ApiFetchError(413, { code: 'PAYLOAD_TOO_LARGE', message: 'x' }),
     );
     expect(result.kind).toBe('oversize');
-    expect(result.message).toMatch(/16 MiB/);
+    expect(result.message).toMatch(/16 MB/);
   });
 
   it('maps a 422 UNPARSEABLE_FILE to a friendly "not an XER" message', () => {
@@ -25,7 +25,7 @@ describe('toImportError', () => {
     expect(result.message).toMatch(/Primavera P6/);
   });
 
-  it('maps a 422 NO_FILE to a "choose a file" message', () => {
+  it('says a file with nothing in it is empty', () => {
     const result = toImportError(
       new ApiFetchError(422, {
         code: 'VALIDATION_FAILED',
@@ -34,7 +34,30 @@ describe('toImportError', () => {
       }),
     );
     expect(result.kind).toBe('no-file');
-    expect(result.message).toMatch(/Choose a file/);
+    expect(result.message).toMatch(/This file is empty/);
+  });
+
+  it.each([
+    ['UNSUPPORTED_MPP', /Save As and choose XML/],
+    ['MALFORMED_STRUCTURE', /incomplete or damaged/],
+    ['UNRECOGNISED_FORMAT', /not a schedule file/],
+    ['A_NEWER_CODE', /what the server said/],
+  ])('says what is wrong with a file the server refused: %s', (code, message) => {
+    const result = toImportError(
+      new ApiFetchError(422, {
+        code: 'VALIDATION_FAILED',
+        message: 'what the server said',
+        details: { reason: 'UNPARSEABLE_FILE', code },
+      }),
+    );
+    expect(result.kind).toBe('unparseable');
+    expect(result.message).toMatch(message);
+  });
+
+  it('stops a .mpp and an empty file before uploading them', () => {
+    expect(checkUploadSize(new File(['x'], 'Plan.MPP'))?.message).toMatch(/Save As and choose XML/);
+    expect(checkUploadSize(new File([], 'plan.xer'))?.message).toMatch(/empty/);
+    expect(checkUploadSize(new File(['x'], 'plan.xer'))).toBeNull();
   });
 
   it('maps a synthetic network failure (status 0) to a connection message', () => {

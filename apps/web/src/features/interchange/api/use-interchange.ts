@@ -40,6 +40,9 @@ const RESOURCE_RESOLUTIONS_FIELD = 'resourceResolutions';
  */
 const RESTORE_LAYOUT_FIELD = 'restoreLayout';
 
+/** The multipart form field carrying the plan name. MUST match the API's `InterchangeImportOptionsDto`. */
+const PLAN_NAME_FIELD = 'planName';
+
 /** One interchange upload: the picked file plus the import options that shape the mapping. */
 export interface InterchangeUpload {
   file: File;
@@ -53,6 +56,8 @@ export interface InterchangeUpload {
   resourceResolutions?: Record<string, ResourceCollisionResolution>;
   /** `IGNORE` imports a SchedulePoint XER without its layout. Omit to restore it (the default). */
   restoreLayout?: 'IGNORE';
+  /** The name for the new plan. Omitted, the plan takes the file's own. */
+  planName?: string;
 }
 
 /**
@@ -77,6 +82,7 @@ async function postFile<T>(path: string, upload: InterchangeUpload): Promise<T> 
   if (upload.restoreLayout !== undefined) {
     form.append(RESTORE_LAYOUT_FIELD, upload.restoreLayout);
   }
+  if (upload.planName !== undefined) form.append(PLAN_NAME_FIELD, upload.planName);
 
   let response: Response;
   try {

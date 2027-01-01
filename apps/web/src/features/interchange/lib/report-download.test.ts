@@ -36,11 +36,11 @@ describe('formatReportText', () => {
     const text = formatReportText(report());
     expect(text).toContain('Activities:     214');
     expect(text).toContain('Relationships:  231');
-    expect(text).toContain('Approximations (1)');
+    expect(text).toContain('Changed to fit (1)');
     expect(text).toContain('lag "3d" → 4320min');
-    expect(text).toContain('Repairs (1)');
-    expect(text).toContain('edge A→B dropped — unknown successor');
-    expect(text).toContain('Dropped (0)');
+    expect(text).toContain('Corrected (1)');
+    expect(text).toContain('edge A→B dropped. Why: unknown successor');
+    expect(text).toContain('Left out (0)');
     expect(text).toContain('None');
   });
 
@@ -64,8 +64,8 @@ describe('formatReportText', () => {
     expect(text).not.toContain('Source file:');
     expect(text).not.toContain('Source format:');
     // The finding-list rendering is shared across directions.
-    expect(text).toContain('Approximations (1)');
-    expect(text).toContain('Dropped (0)');
+    expect(text).toContain('Changed to fit (1)');
+    expect(text).toContain('Left out (0)');
   });
 });
 

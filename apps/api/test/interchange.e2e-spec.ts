@@ -120,7 +120,7 @@ function twoIdenticalCalendarsXer(projectName: string): string {
   ].join('\n');
 }
 
-/** Valid XER with a dangling edge (successor references a missing task) → repaired + reported. */
+/** Valid XER with a link (successor references a missing task) → repaired + reported. */
 function xerWithDanglingEdge(): string {
   return [
     'ERMHDR\t18.8\t2026-01-01\tProject\tadmin\tdb\tdbname\tProjectMgmt\tUSD',
@@ -579,7 +579,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
     expect('advisories' in none.body.data).toBe(false);
   });
 
-  it('reports repairs for a file with a dangling edge (still 200)', async () => {
+  it('reports repairs for a file with a link (still 200)', async () => {
     const { actor } = await adminWithOrg();
     const projectId = await makeProject(actor);
 
@@ -590,7 +590,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
 
     expect(res.body.data.mapped.relationships).toBe(0);
     expect(
-      (res.body.data.repairs as { detail: string }[]).some((r) => r.detail.includes('dangling')),
+      (res.body.data.repairs as { detail: string }[]).some((r) => r.detail.includes('not found')),
     ).toBe(true);
   });
 
@@ -624,7 +624,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
         sourceRef: null,
         detail: '1 code type (Area) and 2 values set on activities were not imported',
         reason:
-          'SchedulePoint cannot keep these yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file (ADR-0050)',
+          'SchedulePoint does not bring in P6 codes yet. Your activities, dates, logic and WBS are unaffected, and the codes stay in the original file',
       },
     ]);
   });
@@ -1398,20 +1398,30 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
     expect(await prisma.activityDependency.count({ where: { planId } })).toBe(1);
   });
 
-  it('refuses the DRY-RUN with the same 409 when the plan name is taken, but not for a deleted plan (#541)', async () => {
+  it('offers a free name on the DRY-RUN when the file’s is taken, and commits under it; a typed one is refused (#541)', async () => {
     const { actor } = await adminWithOrg();
     const projectId = await makeProject(actor);
-    await actor.agent
-      .post(commitUrl(projectId))
-      .attach('file', Buffer.from(validXer(), 'utf8'), 'sample.xer')
-      .expect(201);
+    const send = (url: string, planName?: string) => {
+      const request = actor.agent
+        .post(url)
+        .attach('file', Buffer.from(validXer(), 'utf8'), 'sample.xer');
+      return planName === undefined ? request : request.field('planName', planName);
+    };
+    await send(commitUrl(projectId)).expect(201);
 
-    const clash = await actor.agent
-      .post(dryRunUrl(projectId))
-      .attach('file', Buffer.from(validXer(), 'utf8'), 'sample.xer')
-      .expect(409);
+    // The same programme comes back every month, so its name being taken is not an error.
+    const offered = await send(dryRunUrl(projectId)).expect(200);
+    const free = offered.body.data.planName as string;
+    expect(free).toMatch(/^Sample \(imported \d{4}-\d{2}-\d{2}\)$/);
+
+    const clash = await send(dryRunUrl(projectId), 'Sample').expect(409);
     expect(clash.body.error.message).toBe('A plan with this name already exists for this project.');
     expect(clash.body.error.details).toMatchObject({ reason: 'NAME_TAKEN' });
+    await send(dryRunUrl(projectId), '   ').expect(422);
+
+    const second = await send(commitUrl(projectId), free).expect(201);
+    const plan = await prisma.plan.findUniqueOrThrow({ where: { id: second.body.data.planId } });
+    expect(plan.name).toBe(free);
 
     // The unique is partial on live rows, so a plan in the bin frees the name and the preview agrees.
     await prisma.plan.updateMany({ where: { projectId }, data: { deletedAt: new Date() } });
@@ -1842,7 +1852,10 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
       true,
     );
     expect(
-      findings.some((f) => /Enterprise 5-Day/.test(f.detail) && /promote/i.test(f.detail)),
+      findings.some(
+        (f) =>
+          /Enterprise 5-Day/.test(f.detail) && /move it to the organisation library/.test(f.detail),
+      ),
     ).toBe(true);
   });
 
@@ -2047,7 +2060,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
       ]);
       expect(persisted).toEqual(reviewed);
       expect(calendarRepairs(second.body.data.report.repairs)[0]?.reason).toBe(
-        'it has the same working week, exceptions and hours per day, so a copy would differ only in its name (ADR-0208)',
+        'it has the same working week, exceptions and hours per day, so a copy would differ only in its name',
       );
 
       // The provenance row counts the reuse (ADR-0208 D4).
@@ -2285,7 +2298,7 @@ describe.skipIf(!hasDatabase)('Interchange API (e2e)', () => {
     // E17 (every calendar left out) is unreachable through either parser: the XER adapter defaults the plan to
     // its first calendar and MSPDI to its project calendar. It is covered by library-match.spec.ts and by
     // `createManyForImport([])` being a no-op, so there is no e2e for it.
-    const TIER_SENTENCE = 'was created in the shared organisation library';
+    const TIER_SENTENCE = 'goes in the shared organisation library';
     const crewShiftCopies = (orgId: string) =>
       prisma.calendar.count({
         where: {
