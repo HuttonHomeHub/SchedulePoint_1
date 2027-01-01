@@ -6,10 +6,11 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step                         | State                                                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                      |
-| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). Fixed, all but 9 and 11; **waiting for the owner to try it on port 3003**. |
+| Step                         | State                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
+| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                        |
+| 3. Area 2, Progress          | Reviewed: [findings](02-progress.md). **Waiting for the owner to choose what to fix.**           |
 
 ## How each area is done
 
