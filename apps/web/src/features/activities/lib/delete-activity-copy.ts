@@ -1,4 +1,4 @@
-import type { ActivitySummary } from '@repo/types';
+import type { ActivitySummary, DependencySummary } from '@repo/types';
 
 /**
  * The confirmation copy for deleting an activity — the ONE definition, because the same dialog is
@@ -19,10 +19,16 @@ import type { ActivitySummary } from '@repo/types';
 export function deleteActivityDescription(
   activity: Pick<ActivitySummary, 'id' | 'name' | 'type'>,
   planActivities: readonly Pick<ActivitySummary, 'id' | 'parentId'>[],
+  links: readonly Pick<DependencySummary, 'predecessor' | 'successor'>[] = [],
 ): string {
   const name = `“${activity.name}”`;
   if (activity.type !== 'WBS_SUMMARY') {
-    return `Delete ${name}? You can restore it later.`;
+    // Its links go with it, and a chain it stood in the middle of is left in two.
+    const count = links.filter(
+      (link) => link.predecessor.id === activity.id || link.successor.id === activity.id,
+    ).length;
+    if (count === 0) return `Delete ${name}? You can restore it later.`;
+    return `Delete ${name}? Its ${count === 1 ? 'link goes' : `${String(count)} links go`} with it. You can restore them together later.`;
   }
 
   // The subject's own absence means the list has not arrived (or is stale) — NOT that the summary

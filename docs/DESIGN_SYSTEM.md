@@ -320,11 +320,15 @@ So, for any command surface:
   glyph's corner (`h-3.5`, out past the funnel at `-top-2.5 -right-2`, capped at `9+`) — no width — with the
   sentence ("2 filters on") as its `aria-describedby`.
 - **Whether a label shows is declared on the item and decided in one place.** Every registry item
-  carries `labelVisibility: 'always' | 'never' | 'roomy' | 'roomy-fine'` (default `'always'`; the old `'auto'` and
+  carries `labelVisibility: 'always' | 'never' | 'roomy' | 'roomy-fine' | 'fits'` (default `'always'`; the old `'auto'` and
   the `{ atLeast }` band form are gone). One resolver, `resolveLabelVisibility`, and one class helper,
   `toolbarLabelClass`, both in `toolbar-styles.ts`, serve `Deck`, `Toolbar` and every trigger.
   `'never'` is for the glyphs that are genuinely universal (zoom ±, fit, undo, redo).
-- **`'roomy'` is a container query on the deck, and it is the only width-dependent label there is.**
+- **`'fits'` is the selection bar's own** (2027-01-01): labelled while the dock under the diagram is at least
+  `--container-selection-bar` (66 rem) wide, which is when every name fits on one line, and icon-only below it,
+  through `@max-selection-bar/dock:`. Logic, Progress, Edit and Delete stay `'always'`. No button leaves the bar
+  at any width, and each keeps its name for a screen reader and in its tooltip.
+- **`'roomy'` is a container query on the deck, and it is the only width-dependent label there is on the deck.**
   The label is `sr-only` below `--container-roomy` (**79 rem**, `globals.css`: the deck's own measured
   width in a 1280 px window), via the **named** variant `@max-roomy/deck:` — never an arbitrary
   `@max-[…]` value, because the design system has no arbitrary values. The deck declares

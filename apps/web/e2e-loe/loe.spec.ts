@@ -51,8 +51,12 @@ test('a planner composes a level-of-effort span from two picked driver activitie
   // (3) Pick Excavate as the start driver, then Pour slab as the finish driver — composes the LOE
   // (+ SS + FF edges) as one action and recalcs; a third option appears in the diagram.
   await pickLoeSpan(page, 'Excavate', 'Pour slab');
+  // It is asked for a name, as everything drawn here is.
+  const form = page.getByRole('form', { name: 'Name the new activity' });
+  await form.getByLabel('Name').fill('Site management');
+  await form.getByRole('button', { name: 'Add to plan' }).click();
   await expect(diagram.getByRole('option')).toHaveCount(3, { timeout: 15_000 });
-  await expect(diagram.getByRole('option', { name: /^Level of effort/ })).toBeVisible();
+  await expect(diagram.getByRole('option', { name: /^Site management/ })).toBeVisible();
 
   // (4) The authoring toolbar + diagram hosting the multi-step pick affordance stay accessible.
   const results = await new AxeBuilder({ page })

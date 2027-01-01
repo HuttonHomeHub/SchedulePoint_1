@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { edgeScrollSpeed, hitTestLink, linkLineOf } from '../interaction/drag-aids';
 import {
   IDLE,
   reduce,
@@ -154,7 +155,7 @@ export interface TsldCanvasHandle {
    * {@link centerOnDate}, a bar in a lane below the fold ends up visible. Returns false when the
    * activity has no drawn position or the canvas is unmeasured.
    */
-  centerOnActivity: (id: string) => boolean;
+  centerOnActivity: (id: string, options?: { ifOutOfSight?: boolean }) => boolean;
   /**
    * Frame a single activity at a readable scale (`docs/specs/canvas-search-navigation/` M3).
    *
@@ -297,6 +298,12 @@ export interface TsldCanvasProps {
    */
   selectedIds?: readonly string[] | undefined;
   onSelect: (id: string | null, modifier?: SelectModifier) => void;
+  /** A link was clicked, away from any bar. Absent, a link is not a thing to click. */
+  onSelectLink?: ((id: string) => void) | undefined;
+  /** The link whose card is open. */
+  selectedLinkId?: string | null | undefined;
+  /** A bar was right-clicked, or its menu asked for with the pen's button, at this viewport point. */
+  onBarMenu?: ((id: string, at: { x: number; y: number }) => void) | undefined;
   /**
    * A committed marquee sweep, already resolved to ids (`docs/specs/canvas-multi-select/` M2-T3).
    *
@@ -755,6 +762,8 @@ function linkPickRect(
   return (source && activityRect(source, view, dataDate)) || null;
 }
 
+const NO_LINKS: ReadonlyMap<RenderEdge, Point[]> = new Map();
+
 /** Build the body-grab (current day span + lane) the machine needs to reposition an activity. */
 function bodyGrab(
   activities: readonly RenderActivity[],
@@ -927,6 +936,9 @@ export function TsldCanvas({
   selectedId,
   selectedIds,
   onSelect,
+  onSelectLink,
+  selectedLinkId = null,
+  onBarMenu,
   onSelectRegion,
   onPressComplete,
   onActivateBar,
@@ -1071,6 +1083,23 @@ export function TsldCanvas({
   const coarseRef = useRef(coarse);
   const republishRoomRef = useRef<() => void>(() => {});
   const viewRef = useRef<Viewport>(DEFAULT_VIEWPORT);
+  /** The links as the last frame drew them. */
+  const linkLinesRef = useRef<ReadonlyMap<RenderEdge, Point[]>>(NO_LINKS);
+  const machineCtx = () => ({
+    mode,
+    view: viewRef.current,
+    dataDate,
+    ...(createType ? { createType } : {}),
+    ...(linkType ? { linkType } : {}),
+    ...(laneRange ? { laneRange } : {}),
+  });
+  // Read by the frame loop, which is set up once and must see today's tool and lane limits.
+  const machineCtxRef = useRef(machineCtx);
+  const linkTypeRef = useRef<DependencyType>(linkType ?? 'FS');
+  useLayoutEffect(() => {
+    machineCtxRef.current = machineCtx;
+    linkTypeRef.current = linkType ?? 'FS';
+  });
   const sizeRef = useRef<Size>({ width: 0, height: 0 });
   // The workspace scale the backing stores were last sized at (`measure`), read by the paint loop.
   const scaleRef = useRef(1);
@@ -1189,6 +1218,7 @@ export function TsldCanvas({
     swimlaneMarks,
     // M5 hover-driven incident-link highlight — null until the idle-hover branch publishes.
     hoverId: null,
+    selectedLinkId,
     // The visible lag-anchor handles ride the SAME gate as their grab zones (`lagArmed`), so the
     // picture never advertises a drag the surface can't perform; `activeLagId` is null until a
     // hover / drag emphasises one.
@@ -1315,6 +1345,7 @@ export function TsldCanvas({
       // hasn't moved, so the hovered bar's ties should not flicker off. Flag-off this is
       // always null (the branch that writes it never runs), keeping the scene byte-identical.
       hoverId: hoverIdRef.current,
+      selectedLinkId,
       lagHandles: lagArmed,
       // Preserved across a rebuild for the same reason as `hoverId`: the pointer hasn't moved (and
       // a drag may be in flight), so the emphasised handle must not blink back to rest.
@@ -1328,6 +1359,7 @@ export function TsldCanvas({
   }, [
     activities,
     edges,
+    selectedLinkId,
     dataDate,
     // The flag-derived layers, now that they come from `sceneLayers` rather than being read
     // inline as build-time constants. They are booleans off a `useMemo` keyed on `view`, so they
@@ -1465,13 +1497,23 @@ export function TsldCanvas({
         dirtyRef.current = true;
         interactionDirtyRef.current = true;
       },
-      centerOnActivity: (id: string): boolean => {
+      centerOnActivity: (id: string, options): boolean => {
         const size = sizeRef.current;
         if (size.width <= 1) return false;
         const activity = sceneRef.current.activities.find((a) => a.id === id);
         if (!activity) return false;
         const rect = activityRect(activity, viewRef.current, sceneRef.current.dataDate);
         if (!rect) return false;
+        // Already in sight: moving the view would only move everything else from under the reader.
+        if (
+          options?.ifOutOfSight === true &&
+          rect.x >= 0 &&
+          rect.y >= 0 &&
+          rect.x + rect.w <= size.width &&
+          rect.y + rect.h <= size.height
+        ) {
+          return true;
+        }
         // The same `revealOffset` the selection-reveal effect and `zoomToActivity` use, for the lane axis.
         viewRef.current = pan(
           viewRef.current,
@@ -2197,6 +2239,39 @@ export function TsldCanvas({
       node.style.transform = `translateX(${String(clampMarkLeft(cursorAnchorRef.current, width, sizeRef.current.width))}px)`;
     };
 
+    /**
+     * Dragging something against the edge brings the plan to it. The gesture is measured against the
+     * viewport, so the viewport moves and the same pointer is read again; the two gestures that hold a
+     * point on the SCREEN (a bar's vertical travel, a sweep's corner) have it moved with the plan.
+     */
+    const edgeScroll = (): void => {
+      const g = gestureRef.current;
+      const p = cursorPointRef.current;
+      if (!gestureActiveRef.current || p === null || g.kind === 'linkPicking') return;
+      const { width, height } = sizeRef.current;
+      const vertical = g.kind === 'repositioning' || g.kind === 'marqueeing';
+      const dx = edgeScrollSpeed(p.x, width);
+      const dy = vertical ? edgeScrollSpeed(p.y, height) : 0;
+      if (dx === 0 && dy === 0) return;
+      // Nothing scrolls for a press that has not become a drag.
+      if ('movedPastThreshold' in g && !g.movedPastThreshold) return;
+      viewRef.current = pan(viewRef.current, dx, dy);
+      const held: GestureState =
+        g.kind === 'repositioning'
+          ? { ...g, grabY: g.grabY + dy }
+          : g.kind === 'marqueeing'
+            ? { ...g, originPoint: { x: g.originPoint.x + dx, y: g.originPoint.y + dy } }
+            : g;
+      gestureRef.current = reduce(
+        held,
+        { type: 'pointerMove', point: p },
+        machineCtxRef.current(),
+      ).state;
+      syncGestureSource();
+      dirtyRef.current = true;
+      interactionDirtyRef.current = true;
+    };
+
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       // Skip all paint/measure work while the surface is hidden (e.g. the short-body swap has given
@@ -2224,12 +2299,18 @@ export function TsldCanvas({
         interactionDirtyRef.current = true;
         reportZoomStop();
       }
+      edgeScroll();
       // Snapshot before the paint clears it: everything that moves the selection anchor (pan, zoom,
       // resize, selection change) also sets `dirtyRef`, so we recompute the anchor only on those
       // frames — never on the many idle frames of a held selection (perf review).
       const movedThisFrame = dirtyRef.current;
       if (dirtyRef.current) {
-        paintScene(ctx, sceneRef.current, viewRef.current, size, paletteRef.current!, dpr);
+        linkLinesRef.current = NO_LINKS;
+        paintScene(ctx, sceneRef.current, viewRef.current, size, paletteRef.current!, dpr, {
+          onLinksDrawn: (lines) => {
+            linkLinesRef.current = lines;
+          },
+        });
         dirtyRef.current = false;
       }
       // Keep the date ruler pixel-synced to the same viewport snapshot the painter just used, so the
@@ -2274,7 +2355,16 @@ export function TsldCanvas({
             point: cursorPointRef.current,
             view: viewRef.current,
             dataDate: sceneRef.current.dataDate,
+            isWorkingDay: sceneRef.current.isWorkingDay,
           }),
+          linkLine: linkLineOf(
+            gestureRef.current,
+            cursorPointRef.current,
+            viewRef.current,
+            sceneRef.current.activities,
+            sceneRef.current.dataDate,
+            linkTypeRef.current,
+          ),
           // The live marquee sweep (M2-T5). Read straight off the gesture state, which keeps raw
           // screen points — so the rectangle drawn is the rectangle the release will resolve, with
           // no second derivation that could disagree at the boundary. Null in every other state.
@@ -2604,6 +2694,8 @@ export function TsldCanvas({
   }, [writeBusy]);
 
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  /** A press on a bar with the Link tool on: released on another bar, it links the two. */
+  const linkDragRef = useRef<{ id: string; x: number; y: number; moved: boolean } | null>(null);
   // The bar the last run of presses plain-selected, and how many in a row (ADR-0218 D4). A `dblclick`
   // is only an activation when this reads two on one bar: a press that moved the bar, resized it,
   // dragged the ground, swept a marquee, picked a link end or carried a modifier resets it, so the
@@ -2617,14 +2709,6 @@ export function TsldCanvas({
   const localPoint = (e: React.PointerEvent | React.MouseEvent): Point => {
     return pointInLayout(e, canvasRef.current!);
   };
-  const machineCtx = () => ({
-    mode,
-    view: viewRef.current,
-    dataDate,
-    ...(createType ? { createType } : {}),
-    ...(linkType ? { linkType } : {}),
-    ...(laneRange ? { laneRange } : {}),
-  });
   // `ctrl` folds Ctrl and Cmd into one field on purpose (M2-T1): they are the same intent on two
   // platforms, and a downstream consumer that had to check both would eventually check one.
   const modifiersOf = (e: React.PointerEvent): Modifiers => ({
@@ -2672,6 +2756,9 @@ export function TsldCanvas({
   };
 
   const onSceneRelease = (e: React.PointerEvent<HTMLCanvasElement>): void => {
+    // A dragged link ends as its second click does, below: on another bar it is made, anywhere else
+    // the pick is dropped. An unmoved press was only ever a click.
+    linkDragRef.current = null;
     if (gestureActiveRef.current) {
       gestureActiveRef.current = false;
       drag.current = null;
@@ -2681,6 +2768,9 @@ export function TsldCanvas({
       // check until the surface has a real measured size (avoids a degenerate 1×1).
       const measured = width > 1 && height > 1;
       const outOfBounds = measured && (p.x < 0 || p.y < 0 || p.x > width || p.y > height);
+      const pressed = gestureRef.current;
+      const pressedLagOf =
+        pressed.kind === 'lagDragging' && !pressed.movedPastThreshold ? pressed.dependencyId : null;
       const { state, intent, select, selectModifier } = reduce(
         gestureRef.current,
         outOfBounds ? { type: 'escape' } : { type: 'pointerUp' },
@@ -2704,6 +2794,11 @@ export function TsldCanvas({
         return;
       }
       notePlainSelect(!intent && select && !selectModifier ? select : null);
+      // A lag's mark pressed and not dragged is a click on its link.
+      if (pressedLagOf !== null && !intent && !outOfBounds) {
+        onSelectLink?.(pressedLagOf);
+        return;
+      }
       if (intent) onIntent?.(intent, clampAnchor(p, sizeRef.current));
       else if (select) {
         // The modifier the press CARRIED, captured by the machine at press (ADR-0218 D5): an unmoved
@@ -2749,6 +2844,15 @@ export function TsldCanvas({
     // reads it as start-to-start (M0-T1's derived flag makes the overlap impossible).
     const modifier = selectModifierOf(e);
     const target = hitTest(sceneRef.current.activities, p, viewRef.current, dataDate);
+    const linkId =
+      target === null && !modifier && mode === 'select' && onSelectLink
+        ? hitTestLink(linkLinesRef.current, p)
+        : null;
+    if (linkId !== null) {
+      plainSelectRef.current = null;
+      onSelectLink?.(linkId);
+      return;
+    }
     notePlainSelect(modifier ? null : target);
     if (target) pointerSelectRef.current = target;
     if (modifier) onSelect(target, modifier);
@@ -2941,8 +3045,16 @@ export function TsldCanvas({
           // A create popover is open — the canvas is inert until it commits or cancels, so an
           // in-progress name (and its ghost) is never lost to a stray drag.
           if (pending) return;
+          // The right button asks for a menu (`onContextMenu`) and starts nothing.
+          if (e.button === 2) return;
           drag.current = { x: e.clientX, y: e.clientY, moved: false };
           canvasRef.current?.setPointerCapture?.(e.pointerId);
+          linkDragRef.current = null;
+          if (editing && mode === 'link' && gestureRef.current.kind === 'idle' && !writeBusy) {
+            const pressed = localPoint(e);
+            const id = hitTest(sceneRef.current.activities, pressed, viewRef.current, dataDate);
+            if (id !== null) linkDragRef.current = { id, ...pressed, moved: false };
+          }
           // The Link tool (M5) AND the LOE tool (Stage D) are click-driven (handled on pointer-up), not
           // drag gestures — so a press must NOT run the gesture reducer here, else it would clear an
           // in-progress pick before the second click's release lands. Panning still works via `drag`.
@@ -2967,13 +3079,27 @@ export function TsldCanvas({
             // Downgrade an unarmed edge zone to a body hit (ADR-0052 §1: there is no edge-drag
             // link; linking is the two-click tool) so a press there repositions (if wired) or
             // selects, as a press anywhere else on the bar does.
-            const hit: HitZone = isHandle && rawHit.id ? { kind: 'body', id: rawHit.id } : rawHit;
+            const zone: HitZone = isHandle && rawHit.id ? { kind: 'body', id: rawHit.id } : rawHit;
+            // With Select on, a press on a bar already in the set moves the set: it is what was just
+            // selected for. Anywhere else still sweeps, and dragging nothing but ground never moves work.
+            const movesSet =
+              mode === 'marquee' &&
+              editing &&
+              canReposition &&
+              !writeBusy &&
+              !e.ctrlKey &&
+              !e.metaKey &&
+              zone.id !== undefined &&
+              zone.id !== null &&
+              (sceneRef.current.selectedIds?.includes(zone.id) === true ||
+                sceneRef.current.selectedId === zone.id);
+            const hit: HitZone = movesSet && zone.id ? { kind: 'body', id: zone.id } : zone;
             // A body grab in select mode needs the activity's current geometry to reposition it —
             // but only when a reposition handler is wired, else it falls through to M1 select. A
             // bar-end resize grab (ADR-0052 M2 finish, M3 start) needs the same geometry (its
             // start + span).
             const body =
-              mode === 'select' &&
+              (mode === 'select' || movesSet) &&
               hit.id &&
               ((canReposition && hit.kind === 'body') ||
                 hit.kind === 'resizeFinish' ||
@@ -3040,6 +3166,24 @@ export function TsldCanvas({
             cursorPointRef.current = localPoint(e);
             interactionDirtyRef.current = true;
           }
+          const linkDrag = linkDragRef.current;
+          if (linkDrag !== null) {
+            const p = localPoint(e);
+            cursorPointRef.current = p;
+            interactionDirtyRef.current = true;
+            if (
+              !linkDrag.moved &&
+              Math.abs(p.x - linkDrag.x) + Math.abs(p.y - linkDrag.y) > CLICK_MOVE_THRESHOLD_PX
+            ) {
+              // The same pick the first click makes, so the ring, the line, the sentence and the held
+              // recalculation are one thing however the link is drawn.
+              linkDrag.moved = true;
+              gestureRef.current = { kind: 'linkPicking', predecessorId: linkDrag.id };
+              syncGestureSource();
+              onLinkPickStep?.(linkDrag.id);
+            }
+            return;
+          }
           if (gestureActiveRef.current) {
             const p = localPoint(e);
             const { state } = reduce(
@@ -3064,6 +3208,15 @@ export function TsldCanvas({
             // time-axis drags). Inline style wins over the className cursor and clears back to it
             // ('' → class fallback) off the zone. Flag-off / not armed ⇒ no classify, no style
             // write — byte-for-byte today's hover behaviour.
+            const overLink =
+              mode === 'select' &&
+              onSelectLink !== undefined &&
+              hitTest(sceneRef.current.activities, localPoint(e), viewRef.current, dataDate) ===
+                null &&
+              hitTestLink(linkLinesRef.current, localPoint(e)) !== null;
+            if (!(resizeArmed || lagArmed) && canvasRef.current) {
+              canvasRef.current.style.cursor = overLink ? 'pointer' : '';
+            }
             if (resizeArmed || lagArmed) {
               const hover = classifyAt(localPoint(e), resizeArmed, lagArmed);
               const surface = canvasRef.current;
@@ -3076,7 +3229,9 @@ export function TsldCanvas({
                     hover.kind === 'resizeStart' ||
                     hover.kind === 'lagAnchor')
                     ? 'ew-resize'
-                    : '';
+                    : overLink
+                      ? 'pointer'
+                      : '';
               }
               // Emphasise the hovered lag handle from the SAME classify (no extra hit-test) — the
               // visual twin of the cursor change, so the point announces itself before the press.
@@ -3125,11 +3280,31 @@ export function TsldCanvas({
           interactionDirtyRef.current = true;
         }}
         onPointerUp={(e) => {
+          if (e.button === 2) return;
           onSceneRelease(e);
           pressComplete();
         }}
         onClick={pressComplete}
         onDoubleClick={activateBar}
+        onContextMenu={(e) => {
+          // Shift+right-click keeps the browser's own menu, as on a Gantt row (ADR-0177 D3).
+          if (!onBarMenu || e.shiftKey || pending || mode === 'add-activity') return;
+          const g = gestureRef.current;
+          // A hold on touch arrives mid-gesture: a drag under way is a drag, an unmoved press is let go.
+          if (gestureActiveRef.current && 'movedPastThreshold' in g && g.movedPastThreshold) return;
+          const id = hitTest(sceneRef.current.activities, localPoint(e), viewRef.current, dataDate);
+          if (id === null) return;
+          e.preventDefault();
+          if (gestureActiveRef.current) {
+            gestureActiveRef.current = false;
+            gestureRef.current = IDLE;
+            syncGestureSource();
+            interactionDirtyRef.current = true;
+          }
+          drag.current = null;
+          linkDragRef.current = null;
+          onBarMenu(id, { x: e.clientX, y: e.clientY });
+        }}
         onPointerLeave={() => {
           // Drop the hover ring when the pointer leaves the surface (M4). Flag-off the ref is
           // never set, so this is a no-op — today's behaviour byte-for-byte.
@@ -3154,6 +3329,13 @@ export function TsldCanvas({
         }}
         onPointerCancel={() => {
           setActiveLagId(null); // a cancelled drag leaves no handle stuck emphasised
+          if (linkDragRef.current?.moved) {
+            gestureRef.current = IDLE;
+            syncGestureSource();
+            interactionDirtyRef.current = true;
+            onLinkPickStep?.(null);
+          }
+          linkDragRef.current = null;
           if (!gestureActiveRef.current) return;
           gestureActiveRef.current = false;
           drag.current = null;

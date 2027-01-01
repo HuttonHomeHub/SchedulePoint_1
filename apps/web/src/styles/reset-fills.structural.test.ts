@@ -68,6 +68,8 @@ const ALLOWED = new Set([
   'features/tsld/components/CreateActivityPopover.tsx',
   // Rendered in the same place as the popover above and passing for the same measured reason.
   'features/activities/components/ActivityQuickCard.tsx',
+  // The same card for a link, over the same diagram.
+  'features/dependencies/components/LinkCard.tsx',
   // Rendered inside a dialog, which is top-layer.
   'features/interchange/components/InterchangeReportTable.tsx',
   // A page in its own right, outside every scope.

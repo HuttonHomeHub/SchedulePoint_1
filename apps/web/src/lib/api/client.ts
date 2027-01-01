@@ -69,6 +69,9 @@ export async function apiFetchEnvelope<T, M = Record<string, unknown>>(
 /** The largest page a cursor-paginated list endpoint serves (PaginationQueryDto `@Max(100)`). */
 const MAX_PAGE_LIMIT = 100;
 
+/** The largest page of a plan's activities or links, which are always read whole (`PlanRowsQueryDto`). */
+export const PLAN_ROWS_PAGE = 1000;
+
 /**
  * Hard stop on the paging loop in {@link apiFetchAllPages} — a defensive backstop against a server
  * that never stops returning `hasMore`. At {@link MAX_PAGE_LIMIT} rows/page this bounds a single
@@ -118,7 +121,7 @@ export async function apiFetchAllPagesWithMeta<T, M>(
  * server reports no more, appending `limit`/`cursor` onto any query string the caller already set.
  * The list endpoints order deterministically by id, so the concatenation is stable across pages.
  */
-export async function apiFetchAllPages<T>(path: string): Promise<T[]> {
+export async function apiFetchAllPages<T>(path: string, pageSize = MAX_PAGE_LIMIT): Promise<T[]> {
   const rows: T[] = [];
   let cursor: string | null = null;
   const separator = path.includes('?') ? '&' : '?';
@@ -126,7 +129,7 @@ export async function apiFetchAllPages<T>(path: string): Promise<T[]> {
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const cursorParam: string = cursor === null ? '' : `&cursor=${encodeURIComponent(cursor)}`;
     const envelope: { data: T[]; meta?: PageMeta } = await apiFetchEnvelope<T[], PageMeta>(
-      `${path}${separator}limit=${MAX_PAGE_LIMIT}${cursorParam}`,
+      `${path}${separator}limit=${pageSize}${cursorParam}`,
     );
     if (envelope.data) rows.push(...envelope.data);
     const next = envelope.meta;

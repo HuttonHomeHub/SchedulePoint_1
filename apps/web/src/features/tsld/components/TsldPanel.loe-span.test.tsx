@@ -63,7 +63,7 @@ function Harness({
 }
 
 describe('TsldPanel — LOE endpoint-pick keyboard path (Stage D)', () => {
-  it('Enter picks the start driver then the finish driver, committing the span', () => {
+  it('Enter picks the start driver then the finish driver, then asks for a name', () => {
     const onLoeSpan = vi.fn().mockResolvedValue({ applied: true, conflict: null });
     render(<Harness onLoeSpan={onLoeSpan} />);
     const listbox = screen.getByRole('listbox', { name: 'Activities in the diagram' });
@@ -73,11 +73,19 @@ describe('TsldPanel — LOE endpoint-pick keyboard path (Stage D)', () => {
     expect(onLoeSpan).not.toHaveBeenCalled(); // not committed on the first pick
 
     fireEvent.keyDown(listbox, { key: 'ArrowDown' }); // move to B
-    fireEvent.keyDown(listbox, { key: 'Enter' }); // picks B as the finish driver → commit
+    fireEvent.keyDown(listbox, { key: 'Enter' }); // picks B as the finish driver
+
+    // Typed straight away, a name lands in the field and not on the list's shortcut keys.
+    expect(onLoeSpan).not.toHaveBeenCalled();
+    const name = screen.getByLabelText('Name');
+    expect(name).toHaveFocus();
+    fireEvent.change(name, { target: { value: 'Site management' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
 
     expect(onLoeSpan).toHaveBeenCalledExactlyOnceWith({
       startDriverId: 'a',
       finishDriverId: 'b',
+      name: 'Site management',
     });
   });
 

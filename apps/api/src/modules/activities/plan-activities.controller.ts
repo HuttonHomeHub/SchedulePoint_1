@@ -30,7 +30,7 @@ import { ApiLockedResponse } from '../../common/decorators/api-locked-response.d
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestContext } from '../../common/decorators/request-context.decorator';
 import { Paginated } from '../../common/dto/paginated';
-import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { PlanRowsQueryDto } from '../../common/dto/plan-rows-query.dto';
 import { ResourceEnvelope } from '../../common/dto/resource-envelope';
 import { ORG_SCOPED_JSON_LIMIT } from '../../common/http/body-limits';
 
@@ -75,7 +75,7 @@ export class PlanActivitiesController {
     @CurrentUser() principal: Principal,
     @Param('orgSlug') orgSlug: string,
     @Param('planId', ParseUUIDPipe) planId: string,
-    @Query() query: PaginationQueryDto,
+    @Query() query: PlanRowsQueryDto,
   ): Promise<Paginated<ActivityResponseDto>> {
     const { items, meta, canReadCost } = await this.service.list(principal, orgSlug, planId, query);
     return new Paginated(

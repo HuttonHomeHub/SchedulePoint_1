@@ -28,8 +28,11 @@ function activity(over: Partial<ActivitySummary> = {}): ActivitySummary {
     code: null,
     durationDays: 3,
     durationMinutes: 1440,
-    earlyStart: '2026-01-05',
-    earlyFinish: '2026-01-07',
+    // The network's own dates, which a hand-placed bar is not on and the sentence must never say.
+    earlyStart: '2025-12-01',
+    earlyFinish: '2025-12-03',
+    visualEffectiveStart: '2026-01-05',
+    visualEffectiveFinish: '2026-01-07',
     lateStart: '2026-01-05',
     lateFinish: '2026-01-07',
     totalFloat: 0,
@@ -79,7 +82,9 @@ describe('useRecalcOutcomeAnnouncer', () => {
 
     act(() => result.current.noteEdit('a1'));
     recalculate(rerender, base, {
-      activities: [activity({ earlyStart: '2026-01-12', earlyFinish: '2026-01-14' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-01-12', visualEffectiveFinish: '2026-01-14' }),
+      ],
     });
 
     expect(announce).toHaveBeenCalledExactlyOnceWith('“Excavate” now 12 Jan 2026 to 14 Jan 2026.');
@@ -101,7 +106,9 @@ describe('useRecalcOutcomeAnnouncer', () => {
 
     act(() => result.current.noteEdit('a1'));
     recalculate(rerender, base, {
-      activities: [activity({ earlyStart: '2026-01-12', earlyFinish: '2026-01-14' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-01-12', visualEffectiveFinish: '2026-01-14' }),
+      ],
       projectFinish: '2026-03-20',
     });
 
@@ -155,7 +162,9 @@ describe('useRecalcOutcomeAnnouncer', () => {
     const { rerender } = setup(base);
 
     recalculate(rerender, base, {
-      activities: [activity({ earlyStart: '2026-01-12', earlyFinish: '2026-01-14' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-01-12', visualEffectiveFinish: '2026-01-14' }),
+      ],
       projectFinish: '2026-03-20',
     });
 
@@ -174,14 +183,18 @@ describe('useRecalcOutcomeAnnouncer', () => {
     act(() => result.current.noteEdit('a1'));
     const moved: RecalcOutcomeAnnouncerInput = {
       ...base,
-      activities: [activity({ earlyStart: '2026-01-12', earlyFinish: '2026-01-14' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-01-12', visualEffectiveFinish: '2026-01-14' }),
+      ],
     };
     recalculate(rerender, base, moved);
     expect(announce).toHaveBeenCalledOnce();
 
     // A second recalculation with no new edit — somebody else's, or a queued run.
     recalculate(rerender, moved, {
-      activities: [activity({ earlyStart: '2026-02-02', earlyFinish: '2026-02-04' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-02-02', visualEffectiveFinish: '2026-02-04' }),
+      ],
     });
     expect(announce).toHaveBeenCalledOnce();
   });
@@ -203,7 +216,9 @@ describe('useRecalcOutcomeAnnouncer', () => {
     const { result, rerender } = setup(base);
     const moved: RecalcOutcomeAnnouncerInput = {
       ...base,
-      activities: [activity({ earlyStart: '2026-01-12', earlyFinish: '2026-01-14' })],
+      activities: [
+        activity({ visualEffectiveStart: '2026-01-12', visualEffectiveFinish: '2026-01-14' }),
+      ],
     };
 
     act(() => result.current.noteEdit('a1'));
@@ -256,7 +271,7 @@ describe('useRecalcOutcomeAnnouncer', () => {
   it('withholds the dates of a plan that has never been calculated', () => {
     const base: RecalcOutcomeAnnouncerInput = {
       pending: false,
-      activities: [activity({ earlyStart: null, earlyFinish: null })],
+      activities: [activity({ visualEffectiveStart: null, visualEffectiveFinish: null })],
       projectFinish: null,
       announce,
     };

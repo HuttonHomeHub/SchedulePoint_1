@@ -81,10 +81,34 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
     keys: typing "Site management" made a task called "agement".
 13. **After a resize, a screen reader is told the wrong dates**: "Roof now 04 Jan to 12 Jan" for a bar on 25 January to
     2 February. Not shown on screen.
-14. **Link refusals use jargon and name nothing**: "This dependency would create a cycle in the schedule", for a loop and for
-    an activity linked to itself alike.
+14. **Link refusals use jargon and name nothing**: "This dependency would create a cycle in the schedule". The sentence also
+    stays up after the next pick has begun, so clicking the same bar twice looked refused when it had only been let go.
 15. **Select, then Ctrl+A, highlights the page's text** instead of the activities, and Delete then does nothing.
 16. **Deleting an activity does not say its links go too**, and a chain is left broken in the middle.
+
+## What was changed
+
+| #   | Now                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Ten edits in 40 seconds on the 2,175-activity plan: none refused. A save no longer reloads the plan; a recalculation does, once, in 3 requests and not 22. |
+| 2   | The bar you drag or resize becomes the selected one.                                                                                                       |
+| 3   | With Select on, dragging a bar in the set moves the set. Dragging from anywhere else still draws a box.                                                    |
+| 4   | Clicking a link opens a card beside it: what it does in words, type, lag, Remove link, All details.                                                        |
+| 5   | With Link on, drag from bar to bar. A line follows the pointer, by drag or by two clicks.                                                                  |
+| 6   | A level of effort reaches its finish as drawn. Summaries had the same fault and the same fix.                                                              |
+| 7   | The label while drawing counts working days.                                                                                                               |
+| 8   | Undo and redo move the view only when the change is out of sight.                                                                                          |
+| 9   | Dragging to the edge scrolls.                                                                                                                              |
+| 10  | Right-click opens the bar's actions, the same list as the buttons. Shift and right-click gives the browser's menu.                                         |
+| 11  | One line at 1280, 36 px and not 76. Four buttons keep their names, the rest are icons, and none is hidden.                                                 |
+| 12  | A level of effort is asked for its name.                                                                                                                   |
+| 13  | The dates read out are the ones drawn.                                                                                                                     |
+| 14  | "“Dig” already comes before “Walls”, so “Walls” can’t also come before “Dig”."                                                                             |
+| 15  | Ctrl+A selects every activity from the toolbar too.                                                                                                        |
+| 16  | "Delete “Pour”? Its 2 links go with it."                                                                                                                   |
+
+Left: at 1024 wide the buttons still take three short lines. Plans already saved keep their old level-of-effort and summary
+dates until their next recalculation.
 
 ## Not tested
 

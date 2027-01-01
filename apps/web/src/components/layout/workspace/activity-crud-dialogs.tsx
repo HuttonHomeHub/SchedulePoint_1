@@ -372,7 +372,13 @@ export function ActivityCrudDialogs({
         onConfirm={confirmDelete}
         title="Delete activity"
         description={
-          deleting ? deleteActivityDescription(deleting, model.activities.data ?? []) : ''
+          deleting
+            ? deleteActivityDescription(
+                deleting,
+                model.activities.data ?? [],
+                model.dependencies.data ?? [],
+              )
+            : ''
         }
         pending={deleteActivity.isPending}
         pendingLabel="Deleting…"

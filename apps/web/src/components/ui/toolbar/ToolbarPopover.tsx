@@ -177,7 +177,12 @@ export function ToolbarPopover({
   });
   // Icon-only: the caller's `title` only (the tip names it). Labelled and shaded with a reason: none,
   // since the tip is the reason (ADR-0204). Otherwise the caller's `title`, else the reason.
-  const titleAttr = iconOnly ? title : reasonTip ? undefined : (title ?? disabledReason);
+  // A name that comes and goes with the dock's width keeps the native tip for when it has gone.
+  const titleAttr = iconOnly
+    ? title
+    : reasonTip
+      ? undefined
+      : (title ?? disabledReason ?? (labelState === 'fits' ? label : undefined));
   const fullDescribedBy =
     [tip.triggerProps['aria-describedby'], describedBy].filter(Boolean).join(' ') || undefined;
   // **The item's own state outranks the transient fact that its panel is showing** — the same rule

@@ -65,17 +65,22 @@ function canReach(from: string, to: string, edges: readonly LegalityEdge[]): boo
 }
 
 /**
- * The conflict-banner message for an illegal link — the **exact** string the server would return
- * for the same rejection ({@link DEPENDENCY_CONFLICT_MESSAGES}), so the client pre-check and the
- * server 409/422 fallback read identically (one voice, UX review).
+ * Why an illegal link was not drawn, naming the two activities. The server's own sentence
+ * ({@link DEPENDENCY_CONFLICT_MESSAGES}) cannot: it is the fallback for what the loaded plan does not show,
+ * and until 2027-01-01 it was this one too, which told a planner about "a cycle in the schedule".
  */
-export function linkIllegalMessage(reason: LinkIllegalReason): string {
+export function linkIllegalMessage(
+  reason: LinkIllegalReason,
+  names: { predecessor: string; successor: string },
+): string {
+  const from = `“${names.predecessor}”`;
+  const to = `“${names.successor}”`;
   switch (reason) {
     case 'self':
       return DEPENDENCY_CONFLICT_MESSAGES.SELF;
     case 'duplicate':
-      return DEPENDENCY_CONFLICT_MESSAGES.DUPLICATE;
+      return `${from} and ${to} already have a link of this type.`;
     case 'cycle':
-      return DEPENDENCY_CONFLICT_MESSAGES.CYCLE;
+      return `${to} already comes before ${from}, so ${from} can’t also come before ${to}.`;
   }
 }

@@ -10,6 +10,23 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2027-01-01 — The diagram answers the hand: links, drags and right-clicks
+
+**What was decided** (the owner, from sixteen findings and two pairs of drawings;
+[`reviews/app-review/03-drawing-and-linking.md`](reviews/app-review/03-drawing-and-linking.md)).
+
+- **A link is a thing to click.** Its card sits beside it, clear of both bars, says in words what the link does, and saves
+  a type or a lag at once. Undo takes each back. Away from any bar only: a bar always wins the click.
+- **With Link on, a drag from bar to bar is the two clicks.** It makes the same pick, so there is one path to a link.
+- **The selection bar names four buttons on a laptop** (Logic, Progress, Edit, Delete) and shows the rest as icons, on one
+  line. This amends the rule that every button there carries its name; that no button is hidden still holds.
+- **A level of effort and a summary are drawn over what they span as drawn.** Both are derived, so their drawn dates come
+  from the drawn dates of their work and not from the network's early dates. Early and late dates are unchanged, and so
+  is every stored result but those bars' drawn dates, which the next recalculation writes. In a plan where nothing is
+  placed the drawn dates are the early dates, as before.
+- **A saved activity goes into the plan's list as it comes back**, merged over the row held, and only the recalculation
+  reads the list again.
+
 ## 2027-01-01 — The weekly update is a third view of the plan
 
 **What was decided** (the owner, from three drawings on the real app;

@@ -93,14 +93,17 @@ export function groupOrderViolation<Ctx>(
  *   (`Toolbar`) `'roomy'` resolves to `'always'`. Because the label can vanish with no JavaScript
  *   involved, the control always mounts a `description` tooltip, and only a plain `onActivate`
  *   item — the one rendered by `ToolbarButton`, which owns that tooltip — may declare it.
+ * - `'fits'` — for the selection bar: labelled when the dock under the diagram is at least
+ *   `--container-selection-bar` wide, which is when the whole bar fits on one line with its names, and
+ *   icon-only below that. Only the dock carries the query, so the deck reads it as `'always'`.
  */
-export type ToolbarLabelVisibility = 'always' | 'never' | 'roomy' | 'roomy-fine';
+export type ToolbarLabelVisibility = 'always' | 'never' | 'roomy' | 'roomy-fine' | 'fits';
 
 /**
  * What {@link resolveLabelVisibility} hands a control to paint: `'visible'` (a label), `'hidden'`
  * (icon only) or `'roomy'` (a label the deck's container query hides below `--container-roomy`).
  */
-export type ToolbarLabelState = 'visible' | 'hidden' | 'roomy' | 'roomy-fine';
+export type ToolbarLabelState = 'visible' | 'hidden' | 'roomy' | 'roomy-fine' | 'fits';
 
 /**
  * Which toolbar an item is rendered by. **`strip`** is the command deck (`Deck`, the default);

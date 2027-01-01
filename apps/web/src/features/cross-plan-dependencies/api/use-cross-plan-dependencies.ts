@@ -12,7 +12,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 
-import { apiFetch, apiFetchAllPages } from '@/lib/api/client';
+import { apiFetch, apiFetchAllPages, PLAN_ROWS_PAGE } from '@/lib/api/client';
 import { activityKeys, crossPlanDependencyKeys, scheduleKeys } from '@/lib/query/hierarchy-keys';
 
 export { crossPlanDependencyKeys };
@@ -35,7 +35,10 @@ export function useOtherPlanActivities(
   return useQuery({
     queryKey: activityKeys.listByPlan(orgSlug, planId),
     queryFn: () =>
-      apiFetchAllPages<ActivitySummary>(`/organizations/${orgSlug}/plans/${planId}/activities`),
+      apiFetchAllPages<ActivitySummary>(
+        `/organizations/${orgSlug}/plans/${planId}/activities`,
+        PLAN_ROWS_PAGE,
+      ),
     enabled: enabled && planId !== '',
   });
 }

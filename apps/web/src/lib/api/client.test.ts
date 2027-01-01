@@ -42,6 +42,13 @@ describe('apiFetchAllPages', () => {
     expect(urls[2]).toContain('cursor=d');
   });
 
+  it('asks for the page size a list allows', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(page([], { nextCursor: null, hasMore: false }));
+    vi.stubGlobal('fetch', fetchMock);
+    await apiFetchAllPages('/organizations/acme/plans/p1/activities', 1000);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain('?limit=1000');
+  });
+
   it('returns a single page when the server reports no more', async () => {
     const fetchMock = vi
       .fn()

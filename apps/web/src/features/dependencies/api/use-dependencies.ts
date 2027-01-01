@@ -7,7 +7,7 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query';
 
-import { apiFetch, apiFetchAllPages } from '@/lib/api/client';
+import { apiFetch, apiFetchAllPages, PLAN_ROWS_PAGE } from '@/lib/api/client';
 import { activityHistoryKeys, dependencyKeys } from '@/lib/query/hierarchy-keys';
 
 export { dependencyKeys };
@@ -18,7 +18,10 @@ export function planDependenciesQueryOptions(orgSlug: string, planId: string) {
     // The canvas draws the whole logic network, so page through EVERY edge rather than the endpoint's
     // default 20-row page — a truncated list leaves most links undrawn on a large plan.
     queryFn: () =>
-      apiFetchAllPages<DependencySummary>(`/organizations/${orgSlug}/plans/${planId}/dependencies`),
+      apiFetchAllPages<DependencySummary>(
+        `/organizations/${orgSlug}/plans/${planId}/dependencies`,
+        PLAN_ROWS_PAGE,
+      ),
   });
 }
 

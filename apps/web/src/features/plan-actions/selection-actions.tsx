@@ -39,6 +39,7 @@ import {
   TOOLBAR_CARET_TARGET,
   toolbarCardVariants,
   toolbarControlVariants,
+  toolbarLabelClass,
 } from '@/components/ui/toolbar/toolbar-styles';
 import { ToolbarButton } from '@/components/ui/toolbar/ToolbarButton';
 import { ToolbarPopover } from '@/components/ui/toolbar/ToolbarPopover';
@@ -436,7 +437,7 @@ function IsolateControl({
           )}
         >
           <Route aria-hidden="true" className="size-4" />
-          <span className="truncate">
+          <span className={toolbarLabelClass(api.labelState) ?? 'sr-only'}>
             {ctx.isolateActive ? `Isolating · ${modeLabel}` : 'Isolate'}
           </span>
           {reason ? (
@@ -970,7 +971,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'notes',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 0.5,
             label: 'Notes',
             description: 'Add or read notes on this activity.',
@@ -1026,9 +1027,10 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'resources',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 2,
             label: 'Resources',
+            description: 'Assign the people, plant and materials',
             icon: <Users className="size-4" />,
             onActivate: (ctx: SelectionActionContext) => ctx.onResources(),
           } satisfies ToolbarItem<SelectionActionContext>,
@@ -1075,9 +1077,10 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'duplicate',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 4.5,
             label: 'Duplicate',
+            description: 'Make a copy of this activity',
             icon: <Copy className="size-4" />,
             penGated: true,
             disabledReason: (ctx) => penRefusal(ctx),
@@ -1090,7 +1093,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'duplicate-band',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 4.5,
             label: 'Duplicate band',
             description: 'Copies the summary and every activity in it',
@@ -1144,9 +1147,10 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'dissolve',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 5,
             label: 'Dissolve',
+            description: 'Remove the grouping and keep the work',
             icon: <Ungroup className="size-4" />,
             penGated: true,
             disabledReason: (ctx) => penRefusal(ctx),
@@ -1166,7 +1170,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'move-to-swimlane',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 5.7,
             label: MOVE_TO_SWIMLANE_LABEL,
             icon: <Layers className="size-4" />,
@@ -1190,7 +1194,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'set-code',
             group: 'object',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 5.75,
             label: SET_CODE_LABEL,
             icon: <Tag className="size-4" />,
@@ -1230,9 +1234,10 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'clear-visual-placement',
             group: 'object' as const,
-            labelVisibility: 'always' as const,
+            labelVisibility: 'fits' as const,
             order: 6.5,
             label: 'Follow logic',
+            description: 'Put the bar back where its links allow',
             // **The predicate moved from the PLAN to the ACTIVITY** (M-F-T6), and the measurement
             // is what moved it.
             //
@@ -1351,7 +1356,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
           {
             id: 'zoom-to-selection',
             group: 'find',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 7,
             // 'Zoom to selection', not the shorter 'Zoom to' this first shipped with. The bar is
             // named "Actions for <activity>", so in context the short form reads fine — but an
@@ -1359,6 +1364,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
             // "Zoom to" is a sentence with its object missing (WCAG 2.4.6). The e2e journey caught
             // it, which no unit test could: the suite was rewritten alongside the rename.
             label: 'Zoom to selection',
+            description: 'Fill the diagram with this activity',
             icon: <Crosshair className="size-4" />,
             isVisible: (ctx: SelectionBarContext) => ctx.canvas !== null,
             onActivate: (ctx: SelectionBarContext) => ctx.canvas?.zoomToSelection(),
@@ -1370,7 +1376,7 @@ export const selectionActionItems: ToolbarItem<SelectionBarContext>[] =
             // its own armed state, and this declaration is what makes the set readable.
             activeKind: 'armed' as const,
             group: 'find',
-            labelVisibility: 'always',
+            labelVisibility: 'fits',
             order: 8,
             label: 'Isolate logic path',
             icon: <Route className="size-4" />,

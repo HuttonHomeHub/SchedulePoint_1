@@ -513,6 +513,8 @@ export function resolveLabelVisibility(
       return surface === 'deck' ? 'roomy' : 'visible';
     case 'roomy-fine':
       return surface === 'deck' ? 'roomy-fine' : 'visible';
+    case 'fits':
+      return surface === 'toolbar' ? 'fits' : 'visible';
     case 'always':
       return 'visible';
   }
@@ -532,6 +534,7 @@ export function resolveLabelVisibility(
 export function toolbarLabelClass(state: ToolbarLabelState): string | null {
   if (state === 'hidden') return null;
   if (state === 'roomy-fine') return 'truncate @max-roomy/deck:sr-only pointer-coarse:sr-only';
+  if (state === 'fits') return 'truncate @max-selection-bar/dock:sr-only';
   return state === 'roomy' ? 'truncate @max-roomy/deck:sr-only' : 'truncate';
 }
 
@@ -582,6 +585,8 @@ export function toolbarIconClass(
       return `${quiet} @max-roomy/deck:text-inherit`;
     case 'roomy-fine':
       return `${quiet} @max-roomy/deck:text-inherit pointer-coarse:text-inherit`;
+    case 'fits':
+      return `${quiet} @max-selection-bar/dock:text-inherit`;
     case 'visible':
       return quiet;
   }

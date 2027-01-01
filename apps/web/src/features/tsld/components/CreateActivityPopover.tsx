@@ -10,6 +10,8 @@ export interface CreateActivityPopoverProps {
   y: number;
   saving: boolean;
   error: string | null;
+  /** An example of a good name for what is being made. */
+  placeholder?: string;
   onCommit: (name: string) => void;
   onCancel: () => void;
 }
@@ -41,6 +43,7 @@ export function CreateActivityPopover({
   y,
   saving,
   error,
+  placeholder = 'e.g. Excavate footings',
   onCommit,
   onCancel,
 }: CreateActivityPopoverProps): React.ReactElement {
@@ -98,7 +101,7 @@ export function CreateActivityPopover({
             onCancel();
           }
         }}
-        placeholder="e.g. Excavate footings"
+        placeholder={placeholder}
         aria-required="true"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}

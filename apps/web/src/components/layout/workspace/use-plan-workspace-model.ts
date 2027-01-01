@@ -89,6 +89,8 @@ import {
   useDeleteDependency,
   usePlanDependencies,
   useUpdateDependency,
+  type LinkChange,
+  type LinkWriteResult,
 } from '@/features/dependencies';
 import { useFloatPathsPanel } from '@/features/float-paths';
 import { useActivityNoteCounts } from '@/features/notes';
@@ -763,6 +765,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     plan: plan.data,
     canRecalc,
     ownRecalculations: autoRecalc.settled,
+    recalculating: autoRecalc.isPending,
     notify: autoRecalc.notify,
     record: recordProgress,
     announce,
@@ -2234,6 +2237,45 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     },
     [editHistory, updateDependency.mutateAsync, beginLayoutEdit],
   );
+  /** What a refused link write says on its card. A lost pen has a banner of its own, so says only that. */
+  const linkWriteFailure = (err: unknown): string => {
+    if (pen.onWriteRejected(err).kind === 'lock') return 'You are no longer editing this plan.';
+    if (err instanceof ApiFetchError && err.status === 409) onTsldRefresh();
+    return err instanceof ApiFetchError ? err.error.message : 'Couldn’t save the link.';
+  };
+  /** Save a type or a lag from the card beside a link; one step to undo, like the editor's own save. */
+  const saveLink = async (
+    link: DependencySummary,
+    change: LinkChange,
+  ): Promise<LinkWriteResult> => {
+    try {
+      const saved = await updateDependency.mutateAsync({
+        dependencyId: link.id,
+        ...('type' in change
+          ? { type: change.type, lagMinutes: link.lagMinutes }
+          : { type: link.type, ...change }),
+        lagCalendar: link.lagCalendar,
+        version: link.version,
+      });
+      recordDependencyEdit(link, saved);
+      autoRecalc.notify();
+      announce('Link saved.');
+      return null;
+    } catch (err) {
+      return linkWriteFailure(err);
+    }
+  };
+  const removeLinkFromCard = async (link: DependencySummary): Promise<LinkWriteResult> => {
+    try {
+      await deleteDependency.mutateAsync({ dependencyId: link.id, version: link.version });
+      recordDependencyRemove(link);
+      autoRecalc.notify();
+      announce(`Link from “${link.predecessor.name}” to “${link.successor.name}” removed.`);
+      return null;
+    } catch (err) {
+      return linkWriteFailure(err);
+    }
+  };
   // TSLD dependency-draw (M2): a drag from one bar's edge to another becomes a link. The route
   // composes the create + recalc (ADR-0026 §8). A cycle or duplicate (ADR-0021) is a 422/409 the
   // engine rejects — surfaced non-destructively (nothing was created), never retried.
@@ -2728,6 +2770,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
   const createLoeSpan = async ({
     startDriverId,
     finishDriverId,
+    name,
   }: TsldLoeSpanInput): Promise<TsldLoeSpanOutcome> => {
     // Defensive: the tool pre-checks the same-activity case (an LOE can't be its own driver), so this
     // is a no-op guard, never a request.
@@ -2737,7 +2780,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     // only; the engine owns its dates). Fall back to lane 0 if the driver isn't loaded.
     const laneIndex = rows.find((a) => a.id === startDriverId)?.laneIndex ?? 0;
     const placedInput = {
-      name: 'Level of effort',
+      name,
       type: 'LEVEL_OF_EFFORT' as const,
       durationDays: 0,
       laneIndex,
@@ -3369,6 +3412,8 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     recordDependencyRemove,
     recordDependencyAdd,
     recordDependencyEdit,
+    saveLink,
+    removeLinkFromCard,
     // The records beside the bar (undo-redo M3). Each is called by the surface that makes the write —
     // a dialog, a tab, a bar — with the rows on either side of it, so the history records what landed.
     recordActivityCreate,

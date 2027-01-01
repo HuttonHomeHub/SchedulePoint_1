@@ -44,6 +44,8 @@ export function useProgressFollow(params: {
   canRecalc: boolean;
   /** Counts this tab's own finished recalculations. */
   ownRecalculations: number;
+  /** This tab's own recalculation is running, its reload included. */
+  recalculating: boolean;
   notify: () => void;
   record: (before: ActivitySummary, after: ActivitySummary) => void;
   announce: (message: string) => void;
@@ -54,7 +56,17 @@ export function useProgressFollow(params: {
   notice: string | null;
   dismissNotice: () => void;
 } {
-  const { orgSlug, planId, plan, canRecalc, ownRecalculations, notify, record, announce } = params;
+  const {
+    orgSlug,
+    planId,
+    plan,
+    canRecalc,
+    ownRecalculations,
+    recalculating,
+    notify,
+    record,
+    announce,
+  } = params;
   const queryClient = useQueryClient();
   const { mutate: recalculate } = useRecalculateAfterProgress(orgSlug, planId);
   const [notice, setNotice] = useState<string | null>(null);
@@ -101,7 +113,9 @@ export function useProgressFollow(params: {
     const last = seen.current;
     seen.current = { at: calculatedAt, own: ownRecalculations };
     if (last === null || last.at === calculatedAt) return;
-    if (last.own !== ownRecalculations || ownReport.current) {
+    // The plan's new time arrives in the reload its own recalculation awaits, before that counts as
+    // finished: reading only the count took every edit for somebody else's and reloaded the plan twice.
+    if (recalculating || last.own !== ownRecalculations || ownReport.current) {
       ownReport.current = false;
       return;
     }
@@ -114,7 +128,7 @@ export function useProgressFollow(params: {
       setNotice(message);
       announce(message);
     });
-  }, [calculatedAt, ownRecalculations, orgSlug, planId, queryClient, announce]);
+  }, [calculatedAt, ownRecalculations, recalculating, orgSlug, planId, queryClient, announce]);
 
   return {
     onProgressSaved,

@@ -909,6 +909,11 @@ handler. `valueCount` counts **live values only, even with `include=deleted`**, 
 per-type page's default limit (1,000) is a second deliberate exception to the repository's page
 sizes, for the reason above: a reorder must name every live value with its version.
 
+**A plan's rows, 1,000 at a time.** `GET …/plans/:planId/activities` and `GET …/plans/:planId/dependencies`
+take `limit` 1–1,000 (default 20, `PlanRowsQueryDto`), a deliberate exception to the repository's 100: a
+client always reads a plan whole, and 22 pages for one reload of a 2,175-activity plan used up the limit of
+100 requests a minute per route in four edits (app review area 3, finding 1).
+
 **`codes` on the activity list.** `GET …/plans/:planId/activities`, the single-activity
 `GET …/activities/:activityId` and the codes write add **`codes`**: `[{ codeTypeId, codeValueId }]` ordered by type id, loaded in one query per
 page, or for the one activity on the single GET. A type the

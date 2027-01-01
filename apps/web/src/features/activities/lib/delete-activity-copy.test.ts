@@ -14,6 +14,20 @@ describe('deleteActivityDescription', () => {
     );
   });
 
+  it('says how many links go with it', () => {
+    const link = (from: string, to: string) => ({
+      predecessor: { id: from, code: null, name: from },
+      successor: { id: to, code: null, name: to },
+    });
+    const say = (links: ReturnType<typeof link>[]) =>
+      deleteActivityDescription(subject('t1', 'Excavate', 'TASK'), [node('t1')], links);
+    expect(say([link('t0', 't1'), link('t1', 't2'), link('t2', 't3')])).toBe(
+      'Delete “Excavate”? Its 2 links go with it. You can restore them together later.',
+    );
+    expect(say([link('t0', 't1')])).toContain('Its link goes with it.');
+    expect(say([link('t2', 't3')])).toBe('Delete “Excavate”? You can restore it later.');
+  });
+
   // The defect this exists for: a summary got the identical sentence, so a planner deleting a
   // grouping was never told the work under it was going too.
   it('names the descendant count for a summary, and offers dissolve', () => {
