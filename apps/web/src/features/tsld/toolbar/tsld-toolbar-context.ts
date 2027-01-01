@@ -65,6 +65,8 @@ export interface TsldToolbarContext {
   /** Which projection the workspace is showing — `'tsld'` or `'gantt'` (ADR-0059). Drives the
    * view-mode segment's pressed state. */
   planView: PlanViewMode;
+  /** May report progress, so the weekly update sheet is offered beside the two views. */
+  canReportProgress?: boolean | undefined;
   /** Switch the workspace's projection. View-only and offered to **every** role — reading the
    * schedule as bars is not an edit, so unlike the scheduling-mode selector this is never shaded
    * for a viewer. */

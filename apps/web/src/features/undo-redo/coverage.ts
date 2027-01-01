@@ -74,6 +74,7 @@ export const COVERAGE: Readonly<Record<string, Coverage>> = {
   useReplaceActivityStepsOn: recorded('stepsReplaceCommand'),
   useUpdateActivityProgress: recorded('progressCommand'),
   useWriteActivityProgress: recorded('progressCommand'),
+  useSaveProgressUpdate: recorded('progressUpdateCommand'),
   useDissolveSummary: recorded('dissolveCommand'),
 
   // Logic

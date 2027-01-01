@@ -543,6 +543,68 @@ export function progressCommand(params: {
   };
 }
 
+/** Write a whole weekly update back: every report, and the data date when the update moved it. */
+export type WriteProgressUpdateFn = (input: {
+  reports: ({ id: string; version: number } & ProgressState)[];
+  move?: { dataDate: string; planVersion: number } | undefined;
+}) => Promise<ActivitySummary[]>;
+
+/**
+ * Reverse a **weekly update** in one step, the data date with it. One write, so it goes back whole or
+ * not at all: one activity reported on since, or a data date moved since, sets the step aside.
+ */
+export function progressUpdateCommand(params: {
+  write: WriteProgressUpdateFn;
+  before: readonly ActivitySummary[];
+  after: readonly ActivitySummary[];
+  /** Where the data date was and went, or null when the update left it alone. */
+  dataDate: { before: string; after: string } | null;
+}): Command {
+  const { write, dataDate } = params;
+  const first = params.before[0];
+  const name = (id: string): string =>
+    params.before.find((row) => row.id === id)?.name ?? UNNAMED_SUBJECT;
+  let held: readonly ActivitySummary[] = params.after;
+  const replay = async (
+    ctx: ReplayContext,
+    to: readonly ActivitySummary[],
+    date: { from: string; to: string } | null,
+  ): Promise<ReplayResult> => {
+    let move: { dataDate: string; planVersion: number } | undefined;
+    if (date !== null) {
+      const plan = await ctx.readPlan();
+      if (plan === undefined) return notApplicable('gone', 'The plan');
+      if (plan.plannedStart !== date.from) return notApplicable('changed', 'The data date');
+      move = { dataDate: date.to, planVersion: plan.version };
+    }
+    return replayActivities(
+      ctx,
+      held.map((row) => ({ id: row.id, name: name(row.id), expect: pick(row, PROGRESS_KEYS) })),
+      async (rows) => {
+        held = await write({
+          reports: to.map((row) => ({
+            id: row.id,
+            version: rows.get(row.id)?.version ?? row.version,
+            ...pick(row, PROGRESS_KEYS),
+          })),
+          move,
+        });
+      },
+    );
+  };
+  return {
+    label:
+      params.before.length === 1 && first !== undefined
+        ? `Progress of “${first.name}”`
+        : `Progress of ${String(params.before.length)} activities`,
+    subjects: params.after.map((row) => row.id),
+    undo: (ctx) =>
+      replay(ctx, params.before, dataDate && { from: dataDate.after, to: dataDate.before }),
+    redo: (ctx) =>
+      replay(ctx, params.after, dataDate && { from: dataDate.before, to: dataDate.after }),
+  };
+}
+
 /** Whether a saved report changed anything an undo could put back. */
 export function progressChanged(before: ActivitySummary, after: ActivitySummary): boolean {
   return PROGRESS_KEYS.some((key) => before[key] !== after[key]);

@@ -13,6 +13,7 @@ import {
   ChartArea,
   ChartColumnStacked,
   ChartGantt,
+  ClipboardCheck,
   Check,
   ChevronDown,
   Crop,
@@ -2968,6 +2969,9 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
     //
     // View-only and offered to EVERY role: reading the schedule as bars is not an edit, so unlike
     // the scheduling-mode selector ADR-0148 deleted, these are never shaded for a viewer.
+    //
+    // The icons are left out below 1280: with three names beside them the header wrapped at 1024, and a
+    // second line comes out of the diagram. The names are what a reader needs, so they stay.
     {
       id: 'view-tsld',
       group: 'lens',
@@ -2977,7 +2981,7 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
       order: 10,
       segment: 'view-mode',
       label: 'Diagram',
-      icon: <Waypoints className="size-4" aria-hidden="true" />,
+      icon: <Waypoints className="hidden size-4 xl:block" aria-hidden="true" />,
       isActive: (ctx) => ctx.planView === 'tsld',
       onActivate: (ctx) => ctx.setPlanView('tsld'),
     },
@@ -2989,9 +2993,24 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
       order: 11,
       segment: 'view-mode',
       label: 'Gantt',
-      icon: <ChartGantt className="size-4" aria-hidden="true" />,
+      icon: <ChartGantt className="hidden size-4 xl:block" aria-hidden="true" />,
       isActive: (ctx) => ctx.planView === 'gantt',
       onActivate: (ctx) => ctx.setPlanView('gantt'),
+    },
+    // A place to report rather than a way to look, so it is offered only to whoever may report: left
+    // out for everybody else, as their other editing commands are (`omitForReaders`).
+    {
+      id: 'view-update',
+      group: 'lens',
+      row: 'mode',
+      labelVisibility: 'always',
+      order: 12,
+      segment: 'view-mode',
+      label: 'Update',
+      icon: <ClipboardCheck className="hidden size-4 xl:block" aria-hidden="true" />,
+      isVisible: (ctx) => ctx.canReportProgress === true,
+      isActive: (ctx) => ctx.planView === 'update',
+      onActivate: (ctx) => ctx.setPlanView('update'),
     },
     // `over-allocation` moved INTO `View ▾` (Insight overlays) in ADR-0090 M2-T2, keeping the
     // clickable-to-off rule that stops it becoming a stuck-on dead end — see `LENS_TOGGLES`.

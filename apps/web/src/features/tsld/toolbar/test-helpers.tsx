@@ -37,6 +37,7 @@ export function makeTsldToolbarContext(
     viewToggles: DEFAULT_VIEW_TOGGLES,
     toggleView: vi.fn(),
     planView: 'tsld',
+    canReportProgress: true,
     setPlanView: vi.fn(),
     // Tools / author (pen-gated)
     isAddingActivity: false,

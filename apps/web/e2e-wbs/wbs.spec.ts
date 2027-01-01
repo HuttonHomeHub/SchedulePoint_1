@@ -191,7 +191,8 @@ test('WBS: group, see, dissolve — without losing work', async ({ page }) => {
   await holdThePen(page);
   await page.getByRole('button', { name: 'Gantt', exact: true }).click();
   await expect(grid.getByText('Unassigned')).toBeVisible();
-  await expect(grid.getByText('Loose end')).toBeVisible();
+  // The row, not the text: once its bar is drawn the name stands beside that as well.
+  await expect(grid.getByRole('row').filter({ hasText: 'Loose end' })).toBeVisible();
 
   // ------------------------------------------------- M2: dissolve keeps the work
   // "Diagram", not "TSLD": the toolbar's view-mode pair is Diagram | Gantt (ADR-0059 §the view

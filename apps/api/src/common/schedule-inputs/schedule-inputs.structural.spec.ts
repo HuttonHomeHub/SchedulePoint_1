@@ -115,6 +115,7 @@ describe('the write paths that stamp', () => {
         'updatePlacements',
         'updateParents',
         'updateProgress',
+        'updateProgressBatch',
         'remove',
         'bulkDelete',
         'restoreDeleteBatch',

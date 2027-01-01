@@ -236,6 +236,69 @@ describe.skipIf(!hasDatabase)('Plan edit-lock write-gate (e2e, enforced)', () =>
     expect(row.version).toBe(a.version + 1);
   });
 
+  it('saves a weekly update whole or not at all, and moves the data date only for a Planner', async () => {
+    const { actor: admin, orgId } = await adminWithOrg();
+    const contributor = await addMember(orgId, 'contributor@example.com', 'CONTRIBUTOR');
+    const planId = await makePlan(admin);
+    await acquire(admin, planId);
+    const a = await makeActivity(admin, planId, 'A', 3);
+    const b = await makeActivity(admin, planId, 'B', 3);
+    const url = `${base(planId)}/activities/progress`;
+    const report = (row: { id: string; version: number }, over = {}) => ({
+      id: row.id,
+      version: row.version,
+      percentComplete: 30,
+      actualStart: '2026-01-01',
+      actualFinish: null,
+      ...over,
+    });
+    const stored = (id: string) => prisma.activity.findUniqueOrThrow({ where: { id } });
+    const plan = await prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+
+    // No pen, one bad row: nothing is saved, and the refusal says whose row it was.
+    const refused = await contributor.agent
+      .patch(url)
+      .send({ reports: [report(a), report(b, { actualStart: '2026-02-05' })] })
+      .expect(422);
+    expect(refused.body.error.details).toMatchObject({
+      reason: 'ACTUAL_AFTER_DATA_DATE',
+      activityId: b.id,
+    });
+    await contributor.agent
+      .patch(url)
+      .send({ reports: [report(a), report(b, { version: 9 })] })
+      .expect(409);
+    await contributor.agent
+      .patch(url)
+      .send({ reports: [report(a)], dataDate: '2026-02-08', planVersion: plan.version })
+      .expect(403);
+    await admin.agent
+      .patch(url)
+      .send({ reports: [report(a)], dataDate: '2026-02-08' })
+      .expect(422);
+    expect((await stored(a.id)).percentComplete).toBe(0);
+
+    // The Planner moves the date in the same save, which is what makes the later start allowed.
+    await admin.agent
+      .patch(url)
+      .send({
+        reports: [report(a), report(b, { actualStart: '2026-02-05' })],
+        dataDate: '2026-02-08',
+        planVersion: plan.version,
+      })
+      .expect(200);
+    expect((await stored(a.id)).percentComplete).toBe(30);
+    expect((await stored(b.id)).actualStart?.toISOString().slice(0, 10)).toBe('2026-02-05');
+    const after = await prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+    expect(after.plannedStart?.toISOString().slice(0, 10)).toBe('2026-02-08');
+    // One from `makePlan`'s own move of the date, one from this save.
+    expect(
+      await prisma.auditEvent.count({
+        where: { subjectId: planId, action: 'plan.settings_changed' },
+      }),
+    ).toBe(2);
+  });
+
   it('gates the positions batch on the pen', async () => {
     const { actor: admin, orgId } = await adminWithOrg();
     const planner = await addMember(orgId, 'planner@example.com', 'PLANNER');

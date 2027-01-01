@@ -23,6 +23,7 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import type { ProgressWarning } from '@repo/types';
 
 import type { Principal } from '../../common/auth/principal';
 import { ApiLockedResponse } from '../../common/decorators/api-locked-response.decorator';
@@ -30,6 +31,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequestContext } from '../../common/decorators/request-context.decorator';
 import { Paginated } from '../../common/dto/paginated';
 import { PaginationQueryDto } from '../../common/dto/pagination-query.dto';
+import { ResourceEnvelope } from '../../common/dto/resource-envelope';
 import { ORG_SCOPED_JSON_LIMIT } from '../../common/http/body-limits';
 
 import { ActivitiesService } from './activities.service';
@@ -42,6 +44,7 @@ import { UpdateActivityCodesDto } from './dto/update-activity-codes.dto';
 import { UpdateParentsDto } from './dto/update-parents.dto';
 import { UpdatePlacementsDto } from './dto/update-placements.dto';
 import { UpdatePositionsDto } from './dto/update-positions.dto';
+import { UpdateProgressBatchDto } from './dto/update-progress-batch.dto';
 
 /** The four `@ArrayMaxSize(2000)` batch bodies; the cap is set in `app-setup.ts` (TECH_DEBT #407). */
 const BATCH_BODY_TOO_LARGE = `The JSON body exceeds the ${ORG_SCOPED_JSON_LIMIT} cap for organisation routes (2,000 rows fit).`;
@@ -198,6 +201,55 @@ export class PlanActivitiesController {
       dto,
     );
     return items.map((activity) => ActivityResponseDto.from(activity, canReadCost));
+  }
+
+  @Patch('progress')
+  @ApiOperation({
+    summary: 'Report progress on many activities at once (Contributor upward). All-or-nothing.',
+    description:
+      'The weekly update sheet. Each row follows the rules of `PATCH …/activities/:id/progress`, and a ' +
+      'refusal also names `details.activityId`. `dataDate` (with `planVersion`) moves the plan’s data ' +
+      'date in the same save and needs plan:update. Asks for no pen. Leaves the computed dates stale ' +
+      'until the next recalculation. `meta.warnings` lists what was filled in or repaired, by activity.',
+  })
+  @ApiOkResponse({ type: ActivityResponseDto, isArray: true })
+  @ApiPayloadTooLargeResponse({ description: BATCH_BODY_TOO_LARGE })
+  @ApiForbiddenResponse({
+    description: 'Insufficient role, or `dataDate` from a role that may not change the plan.',
+  })
+  @ApiNotFoundResponse({
+    description:
+      'The organisation or plan is not found, or a row names an activity id not in the plan.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The plan (PLAN_CHANGED) or an activity (STALE_VERSION) changed since it was read. Nothing is saved.',
+  })
+  @ApiUnprocessableEntityResponse({
+    description: 'The same activity appears twice (DUPLICATE_REPORT_ID), or a row is inconsistent.',
+  })
+  async updateProgress(
+    @CurrentUser() principal: Principal,
+    @Param('orgSlug') orgSlug: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
+    @Body() dto: UpdateProgressBatchDto,
+    @RequestContext() context: RequestContext,
+  ): Promise<
+    | ActivityResponseDto[]
+    | ResourceEnvelope<
+        ActivityResponseDto[],
+        { warnings: (ProgressWarning & { activityId: string })[] }
+      >
+  > {
+    const { items, warnings, canReadCost } = await this.service.updateProgressBatch(
+      principal,
+      orgSlug,
+      planId,
+      dto,
+      context,
+    );
+    const data = items.map((activity) => ActivityResponseDto.from(activity, canReadCost));
+    return warnings.length > 0 ? new ResourceEnvelope(data, { warnings }) : data;
   }
 
   @Patch('codes')

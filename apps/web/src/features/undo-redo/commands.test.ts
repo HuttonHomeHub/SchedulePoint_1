@@ -1,4 +1,4 @@
-import type { ActivitySummary } from '@repo/types';
+import type { ActivitySummary, PlanSummary } from '@repo/types';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -18,12 +18,14 @@ import {
   linkChainCommand,
   progressChanged,
   progressCommand,
+  progressUpdateCommand,
   relaneCommand,
   typeChangeCommand,
   updateCommand,
   visualResizeCommand,
   visualStartCommand,
   type WriteProgressFn,
+  type WriteProgressUpdateFn,
 } from './commands';
 import { CalendarDeletedFailure, notApplicable } from './replay';
 
@@ -1367,5 +1369,65 @@ describe('progressCommand', () => {
     const row = A('a1', 'Roof', none);
     expect(progressChanged(row, { ...row, version: 9, name: 'Other' })).toBe(false);
     expect(progressChanged(row, { ...row, percentComplete: 10 })).toBe(true);
+  });
+});
+
+describe('progressUpdateCommand', () => {
+  function updated() {
+    const server = fakePlanServer({
+      activities: [
+        A('a1', 'Roof', { percentComplete: 0 }),
+        A('a2', 'Walls', { percentComplete: 5 }),
+      ],
+    });
+    const before = [server.row('a1'), server.row('a2')];
+    server.edit('a1', { percentComplete: 40 });
+    server.edit('a2', { percentComplete: 60 });
+    const plan = { plannedStart: '2026-12-21', version: 4 } as PlanSummary;
+    const ctx = { ...server.ctx, readPlan: () => Promise.resolve(plan) };
+    const write = vi.fn(({ reports, move }: Parameters<WriteProgressUpdateFn>[0]) => {
+      for (const { id, version, ...state } of reports) {
+        expect(version).toBe(server.row(id).version);
+        server.edit(id, state);
+      }
+      if (move) {
+        expect(move.planVersion).toBe(plan.version);
+        plan.plannedStart = move.dataDate;
+        plan.version += 1;
+      }
+      return Promise.resolve(reports.map(({ id }) => server.row(id)));
+    });
+    const command = progressUpdateCommand({
+      write,
+      before,
+      after: [server.row('a1'), server.row('a2')],
+      dataDate: { before: '2026-12-14', after: '2026-12-21' },
+    });
+    return { server, ctx, plan, write, command };
+  }
+
+  it('takes the whole update back in one write, the data date with it, and redoes it', async () => {
+    const { server, ctx, plan, write, command } = updated();
+    expect(command.label).toBe('Progress of 2 activities');
+    expect(await command.undo(ctx)).toEqual(APPLIED);
+    expect(write).toHaveBeenCalledOnce();
+    expect([server.row('a1').percentComplete, server.row('a2').percentComplete]).toEqual([0, 5]);
+    expect(plan.plannedStart).toBe('2026-12-14');
+    expect(await command.redo(ctx)).toEqual(APPLIED);
+    expect(server.row('a2').percentComplete).toBe(60);
+    expect(plan.plannedStart).toBe('2026-12-21');
+  });
+
+  it('leaves everything alone when one row or the data date has moved since', async () => {
+    const first = updated();
+    first.server.edit('a2', { percentComplete: 80 });
+    expect(await first.command.undo(first.ctx)).toEqual(notApplicable('changed', 'Walls'));
+    expect(first.write).not.toHaveBeenCalled();
+    const second = updated();
+    second.plan.plannedStart = '2026-12-28';
+    expect(await second.command.undo(second.ctx)).toEqual(
+      notApplicable('changed', 'The data date'),
+    );
+    expect(second.write).not.toHaveBeenCalled();
   });
 });

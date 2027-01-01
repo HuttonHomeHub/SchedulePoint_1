@@ -10,6 +10,18 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2027-01-01 — The weekly update is a third view of the plan
+
+**What was decided** (the owner, from three drawings on the real app;
+[`specs/weekly-progress-sheet/`](specs/weekly-progress-sheet/feature-spec.md)).
+
+- **Update stands beside Diagram and Gantt**, which amends ADR-0059's "two projections of one plan": it is a place to
+  report. Only whoever may report is offered it.
+- **A week is saved whole or not at all**, in one request with the data date, so a plan is never half reported against a
+  date that did not move. It asks for no pen, because neither half did (ADR-0028).
+- **Contributors report up to the data date as it stands.** Only a Planner moves it.
+- **One step of undo** (ADR-0176), data date included. Moving bars clear of an overlap afterwards stays a step of its own.
+
 ## 2027-01-01 — A progress report moves the dates, whoever makes it
 
 **What was decided** (owner's choice of findings, whole-app review area 2,

@@ -83,6 +83,9 @@ const ALLOWED = new Set([
   // which is this gate's staleness assertion doing its job.
   'components/ui/tabs.tsx',
   'components/layout/workspace/resource-strip-panel.tsx',
+  // Renders in place, on the workspace's stage, where the diagram and the Gantt draw: page scope, with
+  // no `<Surface>` above it.
+  'features/weekly-update/components/WeeklyUpdatePanel.tsx',
 ]);
 
 function sitesUsingRawResetFills(): string[] {

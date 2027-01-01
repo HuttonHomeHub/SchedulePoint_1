@@ -553,6 +553,7 @@ export function useTsldToolbarContext({
       // deep-linkable and Back returns to the diagram. Offered to every role — reading the schedule
       // as bars is not an edit.
       planView,
+      canReportProgress: model.canProgress,
       ganttColumns,
       setPlanView,
       // Tools (pen-gated as a set at the toolbar via authoringEnabled)
@@ -1049,6 +1050,7 @@ export function useTsldToolbarContext({
     fit,
     plan.plannedStart,
     planView,
+    model.canProgress,
     setPlanView,
     planId,
     viewToggles,

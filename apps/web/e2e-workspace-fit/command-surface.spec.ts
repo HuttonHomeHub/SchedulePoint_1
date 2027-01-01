@@ -1224,6 +1224,9 @@ test.describe('The plan command surface', () => {
   test('every command and every grid control clears 24 × 24 in the Gantt view too', async () => {
     test.setTimeout(240_000);
     await openGanttExpanded(page);
+    // Off the switch it just pressed: the window is resized under it below, and whatever control then
+    // lies under a resting mouse opens its tooltip over the deck being swept.
+    await page.mouse.move(1, 1);
 
     const SURFACES = [
       { name: 'command deck', root: '[role="toolbar"][aria-label="Plan commands"]', atLeast: 15 },

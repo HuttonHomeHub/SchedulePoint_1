@@ -151,6 +151,7 @@ import { ROWS_GONE_REASON } from '@/features/tsld/model/swimlane-lanes';
 import { formatCanvasDate } from '@/features/tsld/render/geometry';
 import {
   progressCommand,
+  progressUpdateCommand,
   activityDefinitionInput,
   assignmentAddCommand,
   assignmentChanged,
@@ -194,6 +195,7 @@ import {
   type LanePlacement,
 } from '@/features/undo-redo';
 import { useDissolveSummaryInSwimlanes, useReparentActivities } from '@/features/wbs';
+import { useSaveProgressUpdate, useUpdateDrafts } from '@/features/weekly-update';
 import {
   canCalculateSchedule,
   canExportSchedule,
@@ -765,6 +767,23 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     record: recordProgress,
     announce,
   });
+  const saveProgressUpdate = useSaveProgressUpdate(orgSlug, planId);
+  const saveProgressUpdateAsync = saveProgressUpdate.mutateAsync;
+  const followOwnSave = progressFollow.followOwnSave;
+  /** After the weekly sheet saves: one step on the undo stack, and one recalculation. */
+  const onProgressUpdateSaved = useCallback(
+    (saved: {
+      before: ActivitySummary[];
+      after: ActivitySummary[];
+      dataDate: { before: string; after: string } | null;
+    }): void =>
+      followOwnSave(() => {
+        beginLayoutEdit(saved.after.map((row) => row.id));
+        editHistory.record(progressUpdateCommand({ write: saveProgressUpdateAsync, ...saved }));
+      }),
+    [followOwnSave, beginLayoutEdit, editHistory, saveProgressUpdateAsync],
+  );
+  const updateDrafts = useUpdateDrafts();
   const resolveLayoutNow = autoResolve.resolveNow;
   /**
    * The undo/redo every surface calls, with the replay noted first. A replay restores a recorded
@@ -3357,6 +3376,8 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     recordStepsSaved,
     /** After any progress save: recalculates, and records it for undo where that applies. */
     onProgressSaved: progressFollow.onProgressSaved,
+    onProgressUpdateSaved,
+    updateDrafts,
     /** Progress other people reported while this plan was open, for the dock. */
     progressNotice: progressFollow.notice,
     dismissProgressNotice: progressFollow.dismissNotice,

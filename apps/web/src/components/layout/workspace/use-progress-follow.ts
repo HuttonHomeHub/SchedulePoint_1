@@ -49,6 +49,8 @@ export function useProgressFollow(params: {
   announce: (message: string) => void;
 }): {
   onProgressSaved: (before: ActivitySummary, after: ActivitySummary) => void;
+  /** Bring the dates up to date after this person's own save, however it was made. */
+  followOwnSave: (record: () => void) => void;
   notice: string | null;
   dismissNotice: () => void;
 } {
@@ -67,10 +69,10 @@ export function useProgressFollow(params: {
     return () => clearInterval(timer);
   }, [queryClient, orgSlug, planId]);
 
-  const onProgressSaved = useCallback(
-    (before: ActivitySummary, after: ActivitySummary): void => {
+  const followOwnSave = useCallback(
+    (recordStep: () => void): void => {
       if (canRecalc) {
-        if (progressChanged(before, after)) record(before, after);
+        recordStep();
         notify();
         return;
       }
@@ -82,7 +84,14 @@ export function useProgressFollow(params: {
         },
       });
     },
-    [canRecalc, record, notify, recalculate, announce],
+    [canRecalc, notify, recalculate, announce],
+  );
+  const onProgressSaved = useCallback(
+    (before: ActivitySummary, after: ActivitySummary): void =>
+      followOwnSave(() => {
+        if (progressChanged(before, after)) record(before, after);
+      }),
+    [followOwnSave, record],
   );
 
   const seen = useRef<{ at: string | null; own: number } | null>(null);
@@ -107,5 +116,10 @@ export function useProgressFollow(params: {
     });
   }, [calculatedAt, ownRecalculations, orgSlug, planId, queryClient, announce]);
 
-  return { onProgressSaved, notice, dismissNotice: useCallback(() => setNotice(null), []) };
+  return {
+    onProgressSaved,
+    followOwnSave,
+    notice,
+    dismissNotice: useCallback(() => setNotice(null), []),
+  };
 }

@@ -2,7 +2,7 @@
 
 Reviewed 2027-01-01 on the development copy (`dev` after #1476), in Chromium.
 
-**The owner's choice (2027-01-01):** fix 1 to 3 and 5 to 12 in one pull request, on `claude/app-review-progress`. 4 (a
+**The owner's choice (2027-01-01):** fix 1 to 3 and 5 to 12 in one pull request (merged as #1477). 4 (a
 weekly update sheet) comes after it, as its own pull request: draw it on the real app and get it approved before building.
 2 lets a Contributor's save trigger the calculation. 11 reverses the decision to leave progress out of undo.
 
@@ -87,6 +87,8 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
 | 11  | Progress can be undone and redone by whoever is editing.                                                            |
 | 12  | The Gantt's table has a Done column. It can be hidden and sorted, and starts hidden on a small laptop.              |
 
+| 4 | **Update**, beside Diagram and Gantt: the week's work in one list, one save, one undo (`docs/specs/weekly-progress-sheet/`). |
+
 Left: summaries exported to P6 or Project still carry no progress. A remaining duration typed on work that has not started
 is saved but moves nothing, because the calculation uses it only once work has started.
 
@@ -96,3 +98,9 @@ is saved but moves nothing, because the calculation uses it only once work has s
 - Reordering steps by keyboard, touch, a screen reader, Firefox and Safari.
 - Whether the Planner's page updates when they really switch back to its tab; only a simulated switch was tried.
 - Two people reporting on the same activity at the same moment.
+
+## Met on the way, for a later area
+
+- **A large plan can use up the request limit.** Opening the 2,175-activity plan three times within a minute by script was
+  refused with a 429 (the default is 100 requests a minute, and the plan is read 100 rows at a time). The diagram then
+  stayed blank and Search said "Add an activity first". Look at it with a large plan in area 3.

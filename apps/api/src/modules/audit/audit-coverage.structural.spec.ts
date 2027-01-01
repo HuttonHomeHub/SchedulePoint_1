@@ -94,6 +94,10 @@ const AUDITED_ROUTES: Record<string, readonly AuditAction[]> = {
   'POST /api/v1/organizations/:orgSlug/activities/:activityId/restore': ['activity.restored'],
   'POST /api/v1/organizations/:orgSlug/activities/:activityId/dissolve': ['activity.dissolved'],
   'PATCH /api/v1/organizations/:orgSlug/plans/:planId/activities/parents': ['activity.reparented'],
+  // Only when the weekly sheet moves the data date; the reports themselves are plan content.
+  'PATCH /api/v1/organizations/:orgSlug/plans/:planId/activities/progress': [
+    'plan.settings_changed',
+  ],
   // A batch delete and its batch restore reuse the SINGLE-activity actions rather than adding two
   // to the vocabulary: `subjectType` already tells the two apart (`ACTIVITY` for one row, `PLAN`
   // for a batch, the `activity.reparented` precedent), and every new action widens the ADR-0073 C4

@@ -8,6 +8,7 @@ export {
   relaneCommand,
   progressChanged,
   progressCommand,
+  progressUpdateCommand,
   updateCommand,
   createActivityCommand,
   createLoeSpanCommand,

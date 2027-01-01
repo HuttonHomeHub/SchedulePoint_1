@@ -4,11 +4,14 @@
  * The TSLD is lens #1 and stays the default: SchedulePoint's thesis is that the graphical diagram
  * is the primary editing surface, and the Gantt is the alternate projection for the audience that
  * does not read logic diagrams (`PROJECT_BRIEF.md` §1/§8).
+ *
+ * `update` is the weekly update sheet (`docs/specs/weekly-progress-sheet/`): a place to report, offered only
+ * to whoever may.
  */
-export type PlanViewMode = 'tsld' | 'gantt';
+export type PlanViewMode = 'tsld' | 'gantt' | 'update';
 
 /** Every valid view, in the order the switch presents them. TSLD first — it is the default. */
-export const PLAN_VIEW_MODES: readonly PlanViewMode[] = ['tsld', 'gantt'];
+export const PLAN_VIEW_MODES: readonly PlanViewMode[] = ['tsld', 'gantt', 'update'];
 
 /** The view a plan opens on when the URL says nothing, or says something we don't recognise. */
 export const DEFAULT_PLAN_VIEW_MODE: PlanViewMode = 'tsld';
@@ -17,6 +20,7 @@ export const DEFAULT_PLAN_VIEW_MODE: PlanViewMode = 'tsld';
 export const PLAN_VIEW_MODE_LABELS: Record<PlanViewMode, string> = {
   tsld: 'Diagram',
   gantt: 'Gantt',
+  update: 'Update',
 };
 
 /**
@@ -31,7 +35,9 @@ export const PLAN_VIEW_MODE_LABELS: Record<PlanViewMode, string> = {
  * `?view=gantt` on a flag-off build resolves to the TSLD like any other unknown value.
  */
 export function parsePlanViewMode(value: unknown): PlanViewMode {
-  return value === 'gantt' || value === 'tsld' ? value : DEFAULT_PLAN_VIEW_MODE;
+  return value === 'gantt' || value === 'tsld' || value === 'update'
+    ? value
+    : DEFAULT_PLAN_VIEW_MODE;
 }
 
 /**
