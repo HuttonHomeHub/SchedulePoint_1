@@ -25,9 +25,9 @@ import { ResourceAssignmentRepository } from '../resources/resource-assignment.r
 import { ResourceRepository } from '../resources/resource.repository';
 import { SwimlaneRepository } from '../swimlanes/swimlane.repository';
 
-import { withPlannerLabels } from './report-labels';
 import { INTERCHANGE_EXPORT } from './interchange-permissions';
 import { EXPORT_NOTES_MAX_BYTES } from './interchange.constants';
+import { withPlannerLabels } from './report-labels';
 
 /** Machine-readable reasons carried in an export {@link ValidationError}'s `details.reason`. */
 export const EXPORT_ERROR = {

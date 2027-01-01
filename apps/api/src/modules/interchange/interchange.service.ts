@@ -77,12 +77,12 @@ import { firstFreeImportedName, importedNameProbePrefix } from './imported-name'
 import { INTERCHANGE_IMPORT } from './interchange-permissions';
 import { INTERCHANGE_MAX_UPLOAD_BYTES } from './interchange.constants';
 import { describeMatchedResources, libraryCalendarIdsToRead } from './matched-resources';
+import { withPlannerLabels } from './report-labels';
 import {
   describeCodeMatchRateDifference,
   matchImportResources,
   type ResourceMatch,
 } from './resource-match';
-import { withPlannerLabels } from './report-labels';
 import type { UploadedInterchangeFile } from './uploaded-file';
 
 export { importedNameProbePrefix };

@@ -33,7 +33,7 @@ export function withNumericIds(tables: readonly XerTableData[]): XerTableData[] 
   const spaces = new Map<string, Map<string, string>>();
   const numberFor = (space: string, id: string): string => {
     let ids = spaces.get(space);
-    if (ids === undefined) spaces.set(space, (ids = new Map()));
+    if (ids === undefined) spaces.set(space, (ids = new Map<string, string>()));
     let value = ids.get(id);
     if (value === undefined) ids.set(id, (value = String(ids.size + 1)));
     return value;

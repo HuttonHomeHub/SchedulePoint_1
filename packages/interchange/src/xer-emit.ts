@@ -14,8 +14,8 @@ import type {
 import { noteBodiesToMemoHtml, SCHEDULEPOINT_NOTES_TOPIC } from './note-text.js';
 import type { ReportFinding } from './report.js';
 import { workingClock } from './working-clock.js';
-import { withNumericIds } from './xer-numeric-ids.js';
 import { encodeLayoutFields } from './xer-layout-fields.js';
+import { withNumericIds } from './xer-numeric-ids.js';
 import type { XerTableData } from './xer-serialiser.js';
 
 /**

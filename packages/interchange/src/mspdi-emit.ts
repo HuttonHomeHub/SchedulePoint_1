@@ -51,7 +51,7 @@ function mspIdentifiers(): MspIdentifiers {
   const numbers = new Map<string, Map<string, number>>();
   return (kind, id) => {
     let ofKind = numbers.get(kind);
-    if (ofKind === undefined) numbers.set(kind, (ofKind = new Map()));
+    if (ofKind === undefined) numbers.set(kind, (ofKind = new Map<string, number>()));
     let value = ofKind.get(id);
     if (value === undefined) ofKind.set(id, (value = ofKind.size + 1));
     return String(value);
