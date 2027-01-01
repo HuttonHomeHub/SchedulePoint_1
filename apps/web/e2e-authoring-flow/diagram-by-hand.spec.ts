@@ -25,22 +25,31 @@ import {
  * is a hit test on a painted canvas, so only a real one can say whether the pointer reached it.
  */
 
-/** The link's own pixels, found by the pointer it gives, since nothing in the page says where it runs. */
+/**
+ * The link's own pixels, found by the pointer it gives, since nothing in the page says where it runs. Swept
+ * until it answers: the server holds the link before the diagram has read it back and drawn it.
+ */
 async function findLink(
   page: Page,
   from: { x: number; y: number },
 ): Promise<{ x: number; y: number }> {
-  const box = await canvas(page).boundingBox();
-  if (!box) throw new Error('no canvas');
-  // Just under the first bar's row, where the line has left it and not yet reached the next.
-  for (const dy of [20, 26, 32]) {
-    for (let x = from.x - 60; x < from.x + 420; x += 4) {
-      await page.mouse.move(box.x + x, box.y + from.y + dy);
-      const cursor = await canvas(page).evaluate((el) => (el as HTMLElement).style.cursor);
-      if (cursor === 'pointer') return { x, y: from.y + dy };
+  let found: { x: number; y: number } | null = null;
+  await expect(async () => {
+    const box = await canvas(page).boundingBox();
+    if (!box) throw new Error('no canvas');
+    // Just under the first bar's row, where the line has left it and not yet reached the next.
+    for (const dy of [26, 32]) {
+      for (let x = from.x; x < box.width; x += 6) {
+        await page.mouse.move(box.x + x, box.y + from.y + dy);
+        const cursor = await canvas(page).evaluate((el) => (el as HTMLElement).style.cursor);
+        if (cursor === 'pointer') found = { x, y: from.y + dy };
+        if (found !== null) return;
+      }
     }
-  }
-  throw new Error('no link under the pointer anywhere beside the first bar');
+    throw new Error('no link under the pointer anywhere beside the first bar');
+  }).toPass({ timeout: 20_000 });
+  if (found === null) throw new Error('no link');
+  return found;
 }
 
 test('a link is drawn by dragging, changed on its card and undone; a right-click opens the actions', async ({
