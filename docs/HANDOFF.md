@@ -8,8 +8,8 @@ epic boundary; its history is in git.
 ## The current work: a review of the whole app, one area at a time (the owner, 2027-01-01)
 
 Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
-Area 1 (import and export) is merged as #1476. Area 2 (progress) is reviewed on `claude/app-review-progress` and waits for
-the owner to choose what to fix (`02-progress.md`). Change nothing in the app until the owner has
+Area 1 (import and export) is merged as #1476. Area 2 (progress) is being fixed on `claude/app-review-progress` (`02-progress.md`); the weekly
+update sheet follows as its own pull request, drawn for the owner first. Change nothing in the app until the owner has
 chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
 
 ## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)

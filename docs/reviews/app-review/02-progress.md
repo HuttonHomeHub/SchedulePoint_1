@@ -1,7 +1,10 @@
 # Area 2: progress
 
-Reviewed 2027-01-01 on the development copy (`dev` after #1476), in Chromium. **Nothing has been changed.** The owner
-has not yet chosen which findings to fix.
+Reviewed 2027-01-01 on the development copy (`dev` after #1476), in Chromium.
+
+**The owner's choice (2027-01-01):** fix 1 to 3 and 5 to 12 in one pull request, on `claude/app-review-progress`. 4 (a
+weekly update sheet) comes after it, as its own pull request: draw it on the real app and get it approved before building.
+2 lets a Contributor's save trigger the calculation. 11 reverses the decision to leave progress out of undo.
 
 ## What was done
 
