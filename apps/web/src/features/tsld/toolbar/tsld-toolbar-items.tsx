@@ -13,6 +13,7 @@ import {
   ChartArea,
   ChartColumnStacked,
   ChartGantt,
+  ClipboardCheck,
   Check,
   ChevronDown,
   Crop,
@@ -2992,6 +2993,21 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
       icon: <ChartGantt className="size-4" aria-hidden="true" />,
       isActive: (ctx) => ctx.planView === 'gantt',
       onActivate: (ctx) => ctx.setPlanView('gantt'),
+    },
+    // A place to report rather than a way to look, so it is offered only to whoever may report: left
+    // out for everybody else, as their other editing commands are (`omitForReaders`).
+    {
+      id: 'view-update',
+      group: 'lens',
+      row: 'mode',
+      labelVisibility: 'always',
+      order: 12,
+      segment: 'view-mode',
+      label: 'Update',
+      icon: <ClipboardCheck className="size-4" aria-hidden="true" />,
+      isVisible: (ctx) => ctx.canReportProgress === true,
+      isActive: (ctx) => ctx.planView === 'update',
+      onActivate: (ctx) => ctx.setPlanView('update'),
     },
     // `over-allocation` moved INTO `View ▾` (Insight overlays) in ADR-0090 M2-T2, keeping the
     // clickable-to-off rule that stops it becoming a stuck-on dead end — see `LENS_TOGGLES`.

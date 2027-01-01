@@ -56,6 +56,7 @@ const SCOPE = [
   'features/swimlanes',
   'features/tsld',
   'features/wbs',
+  'features/weekly-update',
 ];
 
 /**

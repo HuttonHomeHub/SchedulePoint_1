@@ -186,6 +186,7 @@ import {
   isHistoryFailure,
 } from '@/features/undo-redo';
 import { useReparentActivities } from '@/features/wbs';
+import { WeeklyUpdatePanel } from '@/features/weekly-update';
 import { barDatesFor } from '@/lib/bar-dates';
 import { SHORT_QUERY } from '@/lib/breakpoints';
 import { activitySchedulingHoursPerDay } from '@/lib/effective-hours-per-day';
@@ -702,7 +703,9 @@ export function ToolbarPlanWorkspace({
   // passes it down — exactly like `legend` and `revealComments`. Keeping `useNavigate` out of the
   // toolbar-context builder means the six spec files that render that builder standalone need no
   // router of their own.
-  const [planView, setPlanView] = usePlanViewMode();
+  const [urlView, setPlanView] = usePlanViewMode();
+  // The sheet is for whoever may report; its address opens the diagram for anybody else.
+  const planView = urlView === 'update' && !model.canProgress ? 'tsld' : urlView;
   // Hoisted above the toolbar context because the PRINT path needs both, and re-deriving them
   // there would be the second derivation `host-parity.structural.test.ts` exists to prevent —
   // on the one artefact where a disagreement is least visible and most costly.
@@ -1673,6 +1676,17 @@ export function ToolbarPlanWorkspace({
     [model.tsldCalendar, plan.plannedStart],
   );
 
+  /** The same calendar asked about a day by its date, for the weekly sheet. */
+  const isWorkingDate = useCallback(
+    (day: string): boolean =>
+      ganttWorkingDay === null || !plan.plannedStart
+        ? true
+        : ganttWorkingDay(
+            Math.round((Date.parse(day) - Date.parse(plan.plannedStart)) / 86_400_000),
+          ),
+    [ganttWorkingDay, plan.plannedStart],
+  );
+
   /**
    * In-grid editing for the Gantt (M2). Built here because it needs the workspace's OWN mutation
    * and undo recorder — the grid must not open a second write path to an activity (spec F5), and
@@ -2380,6 +2394,22 @@ export function ToolbarPlanWorkspace({
             followPlanNotice ??
             touchGestureHint}
         </CanvasDock>
+      </>
+    ) : ctx.planView === 'update' ? (
+      <>
+        <WeeklyUpdatePanel
+          key={`${model.planId}-update`}
+          orgSlug={model.orgSlug}
+          plan={plan}
+          activities={model.activities.data ?? []}
+          loading={model.activities.isPending}
+          held={model.updateDrafts}
+          canMoveDataDate={model.canWrite}
+          hoursPerDayFor={hoursPerDayFor}
+          isWorking={isWorkingDate}
+          onSaved={model.onProgressUpdateSaved}
+        />
+        <CanvasDock>{historyResultNotice?.node ?? layoutResolvedNotice}</CanvasDock>
       </>
     ) : (
       canvas

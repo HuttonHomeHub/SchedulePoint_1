@@ -177,7 +177,7 @@ describe('clustering changes the picture and nothing the keyboard or a screen re
 });
 
 describe('the header’s Diagram | Gantt group survives being a track (B2)', () => {
-  it('is still the group named Plan view, with both members and one chosen', () => {
+  it('is still the group named Plan view, with every member and one chosen', () => {
     const ctx = makeTsldToolbarContext({ planView: 'gantt' });
     render(
       <Toolbar
@@ -190,7 +190,7 @@ describe('the header’s Diagram | Gantt group survives being a track (B2)', () 
     );
     const group = screen.getByRole('group', { name: 'Plan view' });
     const members = [...group.querySelectorAll('button')];
-    expect(members.map((m) => m.textContent?.trim())).toEqual(['Diagram', 'Gantt']);
+    expect(members.map((m) => m.textContent?.trim())).toEqual(['Diagram', 'Gantt', 'Update']);
     expect(members.filter((m) => m.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect(group.className).toMatch(/(^|\s)bg-field(\s|$)/);
   });

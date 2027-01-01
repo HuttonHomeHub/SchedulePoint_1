@@ -540,6 +540,13 @@ single-plan recalculation whenever the plan has any active cross-plan edge, so
 `…/recalculate-programme`. A plan with no cross-plan edges is unaffected in
 either route, and no request or response shape changes.
 
+**The weekly update.** `PATCH …/plans/:planId/activities/progress` saves up to 500 progress reports at once, all or
+nothing: `{ reports: [{ id, version, percentComplete, … }], dataDate?, planVersion? }`. Each row follows the rules of
+`PATCH …/activities/:id/progress`, and a refusal also names `details.activityId`. It needs `activity:update_progress` and
+no pen; `dataDate` moves the plan's data date in the same transaction, needs `plan:update` and `planVersion`, and is
+audited like any other data date change. A conflict says `PLAN_CHANGED` or `STALE_VERSION`. `meta.warnings` is as for a
+single report, with an `activityId` on each.
+
 **After a progress report.** `POST …/plans/:planId/schedule/recalculate-after-progress` does what
 `…/schedule/recalculate` does and returns the same summary, for whoever may report progress
 (`activity:update_progress`, so a Contributor) and **without the pen**. It writes only the engine's own

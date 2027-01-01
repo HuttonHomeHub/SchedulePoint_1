@@ -224,6 +224,16 @@
   "activities/update-parents.parents": {
     "surface": "features/wbs/components/ActivityMembersPanel.tsx"
   },
+  "activities/update-progress-batch.dataDate": {
+    "surface": "The Update view’s “Progress up to”, for a Planner"
+  },
+  "activities/update-progress-batch.id": {
+    "exempt": "Identity or optimistic-locking plumbing; sent by the sheet, never authored."
+  },
+  "activities/update-progress-batch.planVersion": {
+    "exempt": "Identity or optimistic-locking plumbing; sent by the sheet, never authored."
+  },
+  "activities/update-progress-batch.reports": { "surface": "The Update view’s rows" },
   "activities/update-placements.constraintDate": {
     "gap": "Batch placement write (docs/specs/canvas-multi-select/ M1). No client yet: the canvas gesture that sends it lands in M4. The same field IS authorable today through the single-activity PATCH, so this is an unreachable SECOND door rather than an unreachable field — recorded as a gap so that landing has to close it."
   },

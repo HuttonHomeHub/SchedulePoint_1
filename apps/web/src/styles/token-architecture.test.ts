@@ -664,7 +664,9 @@ describe('weight is a governed axis', () => {
   // ...and 132 -> 127 (help-sheet Touch section): six hand-rolled `<h3 font-semibold>` section headings
   // in `PlanShortcutsHelp` became one local `SheetSection`, which places the weight once; the new
   // Touch sections reuse it rather than adding two more.
-  const SCREEN_WEIGHT_CEILING = 127;
+  // ...and 127 -> 129 (weekly update sheet, docs/specs/weekly-progress-sheet): its heading, which names
+  // the view, and each row's header cell, set to normal so a sheet of names is not a page of bold.
+  const SCREEN_WEIGHT_CEILING = 129;
 
   it(`no more than ${SCREEN_WEIGHT_CEILING} weights placed outside the primitives`, () => {
     const sites = weightSites().filter((site) => !site.startsWith('components/ui/'));

@@ -10,7 +10,7 @@ in `apps/web/src/features/tsld/toolbar/tsld-toolbar-items.tsx`.
 **A wrapping deck and a mode row (ADR-0109 D1/D2).** Each item carries a
 `row: 'mode' | 'strip' | 'identity' | 'canvas'` (`identity` and `canvas` arrived with toolbar-redesign
 M2 and M4: the plan's facts beside its name, and the "Diagram viewport" cluster at the diagram's corner).
-The **mode row** is the one segment, `Diagram | Gantt` (`view-tsld` and `view-gantt`), which sits on
+The **mode row** is the one segment, `Diagram | Gantt | Update` (`view-tsld`, `view-gantt` and, for whoever may report progress, `view-update`), which sits on
 the **identity line in the header**, because a mode is not a command (ADR-0091 D1); ADR-0148 deleted
 the `Early | Visual` scheduling modes, and this paragraph still described four segments until the
 2026-10-12 pass. The **strip** is every command, rendered by `Deck` as five named groups (View, Find,

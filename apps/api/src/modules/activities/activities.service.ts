@@ -7,6 +7,7 @@ import {
   type ActivityStatus,
   type ActivityType,
   type DurationType,
+  type Plan,
   type ResourceAssignment,
   type SwimlaneSource,
 } from '@prisma/client';
@@ -40,6 +41,7 @@ import { markScheduleInputsChanged } from '../../common/schedule-inputs/mark-sch
 import {
   ACTIVITY_FIELD_CLASS,
   ASSIGNMENT_FIELD_CLASS,
+  PLAN_FIELD_CLASS,
   changedInputs,
 } from '../../common/schedule-inputs/schedule-input-fields';
 import { formatCalendarDate, parseCalendarDate } from '../../common/validation/calendar-date';
@@ -58,6 +60,7 @@ import {
 } from '../codes/code-swimlane-lane.repository';
 import { OrganizationsService } from '../organizations/organizations.service';
 import { PlanEditLockService } from '../plan-lock/plan-lock.service';
+import { diffGovernanceFields } from '../plans/plan-governance-fields';
 import { PlanRepository } from '../plans/plan.repository';
 import { resolveTriad } from '../schedule/duration-type/resolve-triad';
 import { SwimlaneRepository } from '../swimlanes/swimlane.repository';
@@ -80,6 +83,7 @@ import type { UpdateActivityDto } from './dto/update-activity.dto';
 import type { UpdateParentsDto } from './dto/update-parents.dto';
 import type { UpdatePlacementsDto } from './dto/update-placements.dto';
 import type { UpdatePositionsDto } from './dto/update-positions.dto';
+import type { UpdateProgressBatchDto } from './dto/update-progress-batch.dto';
 import {
   attachAssignmentCounts,
   loadResourceAssignmentCounts,
@@ -1703,8 +1707,63 @@ export class ActivitiesService {
 
     // The plan's data date bounds the actuals (M2, ADR-0035 §6) — load it (404s on a foreign/deleted plan).
     const plan = await this.loadActivePlan(existing.planId, organization.id);
-    const dataDate = plan.plannedStart;
+    const { patch, warnings } = await this.progressPatch(organization.id, existing, plan, dto);
 
+    // A transaction so the history entry commits or rolls back with the write (ADR-0174 D4); the
+    // before-values are read inside it, ahead of the version-gated update they describe.
+    await this.prisma.$transaction(async (tx) => {
+      const before = await tx.activity.findFirst({
+        where: { id: activityId, organizationId: organization.id, deletedAt: null },
+      });
+      const after = await this.activities.updateIfVersionMatches(
+        activityId,
+        dto.version,
+        patch,
+        principal.userId,
+        tx,
+      );
+      if (!after || !before) {
+        throw new ConflictError('This activity was changed elsewhere. Refresh and try again.');
+      }
+      await this.history.record(tx, {
+        actorUserId: principal.userId,
+        scope: 'PROGRESS',
+        writes: [
+          {
+            activityId,
+            planId: existing.planId,
+            changes: this.history.activityFieldChanges(before, after),
+          },
+        ],
+      });
+      // Progress is an engine input (actuals, percent, remaining, resume); `status` and the suspend
+      // date are not, and the report resends all of them, so compare by value.
+      if (changedInputs(ACTIVITY_FIELD_CLASS, before, patch)) {
+        await markScheduleInputsChanged(tx, organization.id, [existing.planId]);
+      }
+    });
+    this.logger.info(
+      { organizationId: organization.id, activityId, userId: principal.userId },
+      'activity progress updated',
+    );
+
+    const updated = await this.activities.findActiveByIdInOrg(activityId, organization.id);
+    if (!updated) throw new NotFoundError('Activity not found.');
+    return { activity: await this.withDayFactor(updated), warnings, canReadCost };
+  }
+
+  /**
+   * One progress report resolved against the stored row: the rules (ADR-0035 §6), the repairs and the
+   * derived status. Shared by the single report and the weekly sheet, so the two cannot disagree.
+   * `plan.plannedStart` is the data date the actuals are held to.
+   */
+  private async progressPatch(
+    organizationId: string,
+    existing: Activity,
+    plan: Pick<Plan, 'plannedStart' | 'calendarId'>,
+    dto: UpdateActivityProgressDto,
+  ): Promise<{ patch: ActivityPatch; warnings: ProgressWarning[] }> {
+    const dataDate = plan.plannedStart;
     // Resolve the effective values: a provided field overrides the stored one; an
     // omitted field keeps it. This lets us re-derive status and check the
     // date invariants against the FINAL state, not just what was sent.
@@ -1739,7 +1798,7 @@ export class ActivitiesService {
                       ? ((
                           await loadDrivingCalendarMap(
                             this.prisma,
-                            organization.id,
+                            organizationId,
                             existing.planId,
                             true,
                           )
@@ -1812,7 +1871,10 @@ export class ActivitiesService {
     // N08 — complete without an actual finish (ADR-0035 §6): repair the finish to the data date + warn.
     if (isComplete && actualFinish === null && actualStart !== null && dataDate !== null) {
       actualFinish = dataDate;
-      this.logger.warn({ activityId, reason: 'N08_COMPLETE_WITHOUT_FINISH' }, 'progress repaired');
+      this.logger.warn(
+        { activityId: existing.id, reason: 'N08_COMPLETE_WITHOUT_FINISH' },
+        'progress repaired',
+      );
       warnings.push({
         code: 'COMPLETE_WITHOUT_FINISH',
         message: 'Actual finish was set to the data date because the activity is complete.',
@@ -1821,7 +1883,10 @@ export class ActivitiesService {
     // N18 — remaining > 0 on a complete activity (ADR-0035 §6): repair remaining to 0 + warn.
     if (isComplete && remainingDurationMinutes !== null && remainingDurationMinutes > 0) {
       remainingDurationMinutes = 0;
-      this.logger.warn({ activityId, reason: 'N18_REMAINING_ON_COMPLETE' }, 'progress repaired');
+      this.logger.warn(
+        { activityId: existing.id, reason: 'N18_REMAINING_ON_COMPLETE' },
+        'progress repaired',
+      );
       warnings.push({
         code: 'REMAINING_ON_COMPLETE',
         message: 'Remaining duration was set to zero because the activity is complete.',
@@ -1849,48 +1914,142 @@ export class ActivitiesService {
       resumeDate,
       status: deriveStatus(percentComplete, actualStart, actualFinish),
     };
+    return { patch, warnings };
+  }
 
-    // A transaction so the history entry commits or rolls back with the write (ADR-0174 D4); the
-    // before-values are read inside it, ahead of the version-gated update they describe.
-    await this.prisma.$transaction(async (tx) => {
-      const before = await tx.activity.findFirst({
-        where: { id: activityId, organizationId: organization.id, deletedAt: null },
+  /**
+   * The weekly update sheet: many reports, and optionally the data date they are held to, in one
+   * transaction. All or nothing, so a week is never half reported against a date that did not move.
+   *
+   * Asks for no pen, because neither a single report nor the plan's own form does (ADR-0028). Moving
+   * the data date needs `plan:update` as well, so a Contributor reports up to the date as it stands.
+   */
+  async updateProgressBatch(
+    principal: Principal,
+    orgSlug: string,
+    planId: string,
+    dto: UpdateProgressBatchDto,
+    context?: RequestContext,
+  ): Promise<{
+    items: DecoratedActivity[];
+    warnings: (ProgressWarning & { activityId: string })[];
+    canReadCost: boolean;
+  }> {
+    const { organization } = await this.organizations.resolveScope(principal, orgSlug);
+    this.assertCan(principal, 'activity:update_progress', organization.id);
+    if (dto.dataDate !== undefined) this.assertCan(principal, 'plan:update', organization.id);
+    const canReadCost = principal.can('cost:read', organization.id);
+    const plan = await this.loadActivePlan(planId, organization.id);
+    const plannedStart =
+      dto.dataDate === undefined ? plan.plannedStart : parseCalendarDate(dto.dataDate);
+
+    const ids = dto.reports.map((report) => report.id);
+    if (new Set(ids).size !== ids.length) {
+      throw new ValidationError('Each activity may appear at most once in an update.', {
+        reason: 'DUPLICATE_REPORT_ID',
       });
-      const after = await this.activities.updateIfVersionMatches(
-        activityId,
-        dto.version,
-        patch,
-        principal.userId,
-        tx,
-      );
-      if (!after || !before) {
-        throw new ConflictError('This activity was changed elsewhere. Refresh and try again.');
-      }
-      await this.history.record(tx, {
-        actorUserId: principal.userId,
-        scope: 'PROGRESS',
-        writes: [
-          {
-            activityId,
-            planId: existing.planId,
+    }
+
+    const warnings: (ProgressWarning & { activityId: string })[] = [];
+    await this.prisma.$transaction(
+      async (tx) => {
+        // Activity rows before the plan's row, the order every other batch takes them in.
+        await lockActivityRowsInIdOrder(tx, organization.id, planId, ids);
+        if (dto.dataDate !== undefined) {
+          const changed = await this.plans.updateIfVersionMatches(
+            planId,
+            // Paired with `dataDate` by the DTO.
+            dto.planVersion!,
+            { plannedStart },
+            principal.userId,
+            tx,
+          );
+          if (changed === 0) {
+            throw new ConflictError('This plan was changed elsewhere. Refresh and try again.', {
+              reason: 'PLAN_CHANGED',
+            });
+          }
+          if (changedInputs(PLAN_FIELD_CLASS, plan, { plannedStart })) {
+            await markScheduleInputsChanged(tx, organization.id, [planId]);
+          }
+          // The same record the plan's own form leaves: a data date moves everybody's work (ADR-0073).
+          const moved = diffGovernanceFields({ ...plan }, { plannedStart });
+          if (moved) {
+            await this.audit.record(
+              {
+                action: 'plan.settings_changed',
+                outcome: 'SUCCESS',
+                organizationId: organization.id,
+                subjectType: 'PLAN',
+                subjectId: planId,
+                subjectLabel: plan.name,
+                before: moved.before,
+                after: { ...moved.after, planName: plan.name },
+                ...auditActor(principal, context),
+              },
+              tx,
+            );
+          }
+        }
+
+        const rows = await tx.activity.findMany({
+          where: { id: { in: ids }, organizationId: organization.id, planId, deletedAt: null },
+        });
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        const writes = [];
+        let inputsChanged = false;
+        for (const { id, ...report } of dto.reports) {
+          const before = byId.get(id);
+          if (!before) throw new NotFoundError('Activity not found.');
+          const resolved = await this.progressPatch(
+            organization.id,
+            before,
+            { plannedStart, calendarId: plan.calendarId },
+            report,
+          ).catch((error: unknown) => {
+            if (error instanceof ValidationError) {
+              throw new ValidationError(error.message, {
+                ...(error.details as object),
+                activityId: id,
+              });
+            }
+            throw error;
+          });
+          const after = await this.activities.updateIfVersionMatches(
+            id,
+            report.version,
+            resolved.patch,
+            principal.userId,
+            tx,
+          );
+          if (!after) {
+            throw new ConflictError('An activity was changed elsewhere. Refresh and try again.', {
+              reason: 'STALE_VERSION',
+              activityId: id,
+            });
+          }
+          warnings.push(...resolved.warnings.map((warning) => ({ ...warning, activityId: id })));
+          writes.push({
+            activityId: id,
+            planId,
             changes: this.history.activityFieldChanges(before, after),
-          },
-        ],
-      });
-      // Progress is an engine input (actuals, percent, remaining, resume); `status` and the suspend
-      // date are not, and the report resends all of them, so compare by value.
-      if (changedInputs(ACTIVITY_FIELD_CLASS, before, patch)) {
-        await markScheduleInputsChanged(tx, organization.id, [existing.planId]);
-      }
-    });
-    this.logger.info(
-      { organizationId: organization.id, activityId, userId: principal.userId },
-      'activity progress updated',
+          });
+          inputsChanged ||= changedInputs(ACTIVITY_FIELD_CLASS, before, resolved.patch);
+        }
+        await this.history.record(tx, { actorUserId: principal.userId, scope: 'PROGRESS', writes });
+        if (inputsChanged) await markScheduleInputsChanged(tx, organization.id, [planId]);
+      },
+      { timeout: BATCH_TRANSACTION_TIMEOUT_MS },
     );
 
-    const updated = await this.activities.findActiveByIdInOrg(activityId, organization.id);
-    if (!updated) throw new NotFoundError('Activity not found.');
-    return { activity: await this.withDayFactor(updated), warnings, canReadCost };
+    this.logger.info(
+      { organizationId: organization.id, planId, userId: principal.userId, count: ids.length },
+      'weekly progress updated',
+    );
+    const items = await this.prisma.activity.findMany({
+      where: { organizationId: organization.id, planId, id: { in: ids }, deletedAt: null },
+    });
+    return { items: await this.withDayFactors(items), warnings, canReadCost };
   }
 
   /** A provided date field (parsed, or null to clear) overrides the stored one;

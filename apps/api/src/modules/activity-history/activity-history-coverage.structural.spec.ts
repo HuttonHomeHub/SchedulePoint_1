@@ -50,7 +50,11 @@ const SITES: Record<string, Site> = {
     {
       status: 'recorded',
       reason: 'The version-gated single-activity write: the editor, Gantt cells, single-bar drags.',
-      recordedBy: [`${ACTIVITIES}::update`, `${ACTIVITIES}::updateProgress`],
+      recordedBy: [
+        `${ACTIVITIES}::update`,
+        `${ACTIVITIES}::updateProgress`,
+        `${ACTIVITIES}::updateProgressBatch`,
+      ],
     },
   'modules/activities/activity.repository.ts::updateLanePositions::activities.UPDATE': {
     status: 'recorded',

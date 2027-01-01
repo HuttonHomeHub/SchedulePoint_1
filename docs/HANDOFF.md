@@ -9,7 +9,8 @@ epic boundary; its history is in git.
 
 Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
 Area 1 (import and export) is merged as #1476. Area 2 (progress) is merged as #1477 (`02-progress.md`), except finding 4: the weekly update sheet
-is being drawn for the owner on `claude/weekly-progress-sheet`, and is built only once they approve. Then area 3. Change nothing in the app until the owner has
+(`docs/specs/weekly-progress-sheet/`) is a pull request of its own from `claude/weekly-progress-sheet`. The owner tries it
+on port 3003 before it merges. Then area 3. Change nothing in the app until the owner has
 chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
 
 ## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
