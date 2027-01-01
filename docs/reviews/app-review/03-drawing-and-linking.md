@@ -2,7 +2,7 @@
 
 Reviewed 2027-01-01 on the development copy (`dev` after #1478), in Chromium.
 
-**The owner's choice (2027-01-01):** fix 1 to 15, all but 16, in one pull request on `claude/app-review-diagram`. Draw 4
+**The owner's choice (2027-01-01):** fix all sixteen in one pull request on `claude/app-review-diagram`. Draw 4
 (editing a link) and 11 (a smaller button area) for approval before building them. Every button stays visible (the owner,
 2026-12-30).
 
