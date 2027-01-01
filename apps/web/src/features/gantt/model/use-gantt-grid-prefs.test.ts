@@ -30,9 +30,9 @@ describe('useGanttGridPrefs — Reset widths restores the divider', () => {
         useGanttGridPrefs({ columns: COLUMNS, widths, extraPinnedWidth: 0, codeColumnCount: 0 }),
       { initialProps: { widths: WIDENED } },
     );
-    expect(result.current.seed).toBe(584);
-    expect(result.current.min).toBe(604);
-    expect(result.current.size).toBe(604);
+    expect(result.current.seed).toBe(644);
+    expect(result.current.min).toBe(664);
+    expect(result.current.size).toBe(664);
 
     act(() => {
       result.current.resetSize();
@@ -60,7 +60,7 @@ describe('useGanttGridPrefs: a pane stored before the row-menu column and the gu
         codeColumnCount: 0,
       }),
     );
-    expect(low.result.current.min).toBe(584 - 180 + 120 + extra);
+    expect(low.result.current.min).toBe(644 - 180 + 120 + extra);
     expect(low.result.current.size).toBe(low.result.current.min);
 
     localStorage.setItem(GANTT_GRID_STORAGE_KEY, JSON.stringify({ size: 700 }));
@@ -94,7 +94,7 @@ describe('useGanttGridPrefs: stored only once placed, and reset once for everyon
     const { result } = hook(NARROW);
     expect(localStorage.getItem(GANTT_GRID_STORAGE_KEY)).toBeNull();
     expect(result.current.size).toBe(result.current.seed);
-    expect(result.current.seed).toBeLessThan(584);
+    expect(result.current.seed).toBeLessThan(644);
   });
 
   it('keeps the seed of the columns the view opened with when the shown columns change', () => {

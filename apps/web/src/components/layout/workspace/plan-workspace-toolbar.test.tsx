@@ -268,6 +268,8 @@ vi.mock('@/features/schedule', () => ({
 vi.mock('@/features/schedule/api/use-schedule', () => ({
   useRecalculate: () => ({ mutate: vi.fn(), isPending: false }),
   useRecalculateCommand: () => ({ isPending: false, run: vi.fn() }),
+  useRecalculateAfterProgress: () => ({ mutate: vi.fn() }),
+  invalidateCalculated: () => Promise.resolve(),
   useScheduleSummary: () => query({ projectFinish: '2026-08-01' }),
 }));
 

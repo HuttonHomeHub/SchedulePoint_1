@@ -164,6 +164,8 @@ export function ActivityCrudDialogs({
         onClose={() => model.setEditorIntent(null)}
         onSaved={model.recordActivityUpdate}
         onStepsSaved={model.recordStepsSaved}
+        onProgressSaved={model.onProgressSaved}
+        dataDate={model.plan.data?.plannedStart ?? null}
         onAssignmentEdited={model.recordAssignmentEdit}
         onReparented={model.recordReparent}
         gating={model.activityEditorGating}

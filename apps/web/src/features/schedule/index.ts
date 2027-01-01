@@ -16,7 +16,9 @@ export {
 } from './api/use-programme-schedule';
 export {
   useScheduleSummary,
+  invalidateCalculated,
   useRecalculate,
+  useRecalculateAfterProgress,
   useRecalculateCommand,
   scheduleKeys,
   scheduleSummaryQueryOptions,

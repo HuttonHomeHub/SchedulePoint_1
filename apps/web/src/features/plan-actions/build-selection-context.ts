@@ -45,6 +45,8 @@ export interface SelectionContextInput {
    */
   scheduleRefusal: (action: string) => string | null;
   canReportProgress: boolean;
+  /** Their role can never edit the plan: editing commands are left out, not shaded. */
+  roleCannotEdit?: boolean | undefined;
   /** Whether the viewer may write notes — a Contributor right, NOT pen-gated (ADR-0046). */
   canWriteNotes: boolean;
   /** `reason` is required and present exactly when `enabled` is false — `BulkActionGate` never
@@ -135,6 +137,7 @@ export function buildSelectionBarContext(input: SelectionContextInput): Selectio
     canEditSchedule: input.canEditSchedule,
     scheduleRefusal: input.scheduleRefusal,
     canReportProgress: input.canReportProgress,
+    roleCannotEdit: input.roleCannotEdit === true,
     canWriteNotes: input.canWriteNotes,
     // Facts about the activity, not policies a host could reasonably differ on.
     isSummary: activity.type === 'WBS_SUMMARY',

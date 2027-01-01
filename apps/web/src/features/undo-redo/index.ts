@@ -6,6 +6,8 @@ export {
   lagDragCommand,
   visualResizeCommand,
   relaneCommand,
+  progressChanged,
+  progressCommand,
   updateCommand,
   createActivityCommand,
   createLoeSpanCommand,

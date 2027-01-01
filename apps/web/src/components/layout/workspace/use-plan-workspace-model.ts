@@ -22,6 +22,7 @@ import {
 import { useAutoResolveOverlaps } from './use-auto-resolve-overlaps';
 import { useFollowLogicOffer } from './use-follow-logic-offer';
 import { useFollowPlanOffer } from './use-follow-plan-offer';
+import { useProgressFollow } from './use-progress-follow';
 
 import { useAnnounce } from '@/components/ui/announcer';
 import {
@@ -46,6 +47,7 @@ import {
 // plain mutation hooks, and the barrels they belong to are replaced wholesale by a dozen workspace
 // tests that never mean to stub a write.
 import type { DissolveSummaryResponse } from '@/features/activities/api/use-activities';
+import { useWriteActivityProgress } from '@/features/activities/api/use-activities';
 import { useReplaceActivityStepsOn } from '@/features/activities/api/use-activity-steps';
 import { deriveActivityEditorGating } from '@/features/activities/lib/activity-editor-gating';
 import {
@@ -148,6 +150,7 @@ import {
 import { ROWS_GONE_REASON } from '@/features/tsld/model/swimlane-lanes';
 import { formatCanvasDate } from '@/features/tsld/render/geometry';
 import {
+  progressCommand,
   activityDefinitionInput,
   assignmentAddCommand,
   assignmentChanged,
@@ -243,6 +246,22 @@ export interface DuplicateOutcome {
    * short-crewed. Named per activity so the message can say which work lost which resource.
    */
   readonly skippedAssignments?: readonly SkippedAssignment[];
+}
+
+/**
+ * What a progress report gives the engine. In the signature below so that a report recalculates wherever
+ * it was made; without it only the quick card did. Nothing here is written by a recalculation. A
+ * summary's figures are worked out on this side and are never an input.
+ */
+function progressInputs(a: ActivitySummary): string {
+  if (a.type === 'WBS_SUMMARY') return '';
+  return [
+    a.percentComplete,
+    a.actualStart,
+    a.actualFinish,
+    a.remainingDurationMinutes,
+    a.resumeDate,
+  ].join(',');
 }
 
 /**
@@ -725,6 +744,27 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     },
     [beginAutoResolve, beginFollowOffer],
   );
+  const writeProgress = useWriteActivityProgress(orgSlug, planId);
+  const writeProgressAsync = writeProgress.mutateAsync;
+  /** Record a progress report on the undo stack. Only the holder of the edit control has one. */
+  const recordProgress = useCallback(
+    (before: ActivitySummary, after: ActivitySummary): void => {
+      // After the write and still a true "before", for the reason `recordActivityUpdate` gives.
+      beginLayoutEdit([after.id]);
+      editHistory.record(progressCommand({ write: writeProgressAsync, before, after }));
+    },
+    [editHistory, writeProgressAsync, beginLayoutEdit],
+  );
+  const progressFollow = useProgressFollow({
+    orgSlug,
+    planId,
+    plan: plan.data,
+    canRecalc,
+    ownRecalculations: autoRecalc.settled,
+    notify: autoRecalc.notify,
+    record: recordProgress,
+    announce,
+  });
   const resolveLayoutNow = autoResolve.resolveNow;
   /**
    * The undo/redo every surface calls, with the replay noted first. A replay restores a recorded
@@ -796,7 +836,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     const acts = (activities.data ?? [])
       .map(
         (a) =>
-          `${a.id}:${a.type}:${a.durationDays}:${a.constraintType ?? ''}:${a.constraintDate ?? ''}:${a.parentId ?? ''}:${a.visualStart ?? ''}`,
+          `${a.id}:${a.type}:${a.durationDays}:${a.constraintType ?? ''}:${a.constraintDate ?? ''}:${a.parentId ?? ''}:${a.visualStart ?? ''}:${progressInputs(a)}`,
       )
       .sort()
       .join('|');
@@ -804,8 +844,9 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
       .map((d) => `${d.id}:${d.type}:${d.lagDays}`)
       .sort()
       .join('|');
-    return `${acts}##${deps}`;
-  }, [activities.data, dependencies.data]);
+    // The data date is the day everything is scheduled from, so moving it is a scheduling edit too.
+    return `${acts}##${deps}##${plan.data?.plannedStart ?? ''}`;
+  }, [activities.data, dependencies.data, plan.data?.plannedStart]);
   const structureSizeRef = useRef<string | null>(null);
   useEffect(() => {
     if (activities.isPending || dependencies.isPending) return; // wait for a real loaded baseline
@@ -3216,7 +3257,9 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     canShare: canSharePlan(role),
     canManageLogic,
     penReadOnly,
-    viewOnly: role === 'VIEWER',
+    // Neither may ever edit the plan, so neither is shown a row of editing commands switched off. A
+    // Contributor's own commands, progress and notes, are not among them.
+    viewOnly: !canWrite,
     // Unified auto-recalc (ADR-0032 M3): the manual Recalculate button flushes it.
     autoRecalc,
     // Local UI state
@@ -3312,6 +3355,11 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     recordActivityCreate,
     recordReparent,
     recordStepsSaved,
+    /** After any progress save: recalculates, and records it for undo where that applies. */
+    onProgressSaved: progressFollow.onProgressSaved,
+    /** Progress other people reported while this plan was open, for the dock. */
+    progressNotice: progressFollow.notice,
+    dismissProgressNotice: progressFollow.dismissNotice,
     recordAssignmentEdit,
     recordCrossPlanLinkAdd,
     recordCrossPlanLinkRemove,

@@ -417,6 +417,22 @@ export class ScheduleService {
   }
 
   /**
+   * Recalculate because somebody reported progress. Open to whoever may report it
+   * (`activity:update_progress`, so a Contributor too) and asks for no pen: a report is accepted while
+   * another person edits, and until this existed its dates waited for a Planner to press Recalculate.
+   *
+   * It can change nothing a person wrote. The engine reads the plan's inputs and writes its own columns,
+   * under the same advisory lock as every other recalculation, and touches no row's `version`.
+   */
+  async recalculateAfterProgress(
+    principal: Principal,
+    orgSlug: string,
+    planId: string,
+  ): Promise<PlanScheduleSummary> {
+    return (await this.recalculatePlan(principal, orgSlug, planId, 'PROGRESS')).summary;
+  }
+
+  /**
    * The ADR-0022 single-plan recalc body — the shared unit reused verbatim by both the public
    * {@link recalculate} and the programme orchestrator {@link recalculateProgramme}. Resolves the org
    * (anti-IDOR) + asserts `schedule:calculate`, loads the plan (404) and its `plannedStart` (422), then —
@@ -430,9 +446,14 @@ export class ScheduleService {
     principal: Principal,
     orgSlug: string,
     planId: string,
+    reason: 'EDIT' | 'PROGRESS' = 'EDIT',
   ): Promise<{ summary: PlanScheduleSummary; crossPlanUpstreamMissingCount: number }> {
     const { organization } = await this.organizations.resolveScope(principal, orgSlug);
-    this.assertCan(principal, 'schedule:calculate', organization.id);
+    this.assertCan(
+      principal,
+      reason === 'PROGRESS' ? 'activity:update_progress' : 'schedule:calculate',
+      organization.id,
+    );
 
     const plan = await this.plans.findActiveByIdInOrg(planId, organization.id);
     if (!plan) throw new NotFoundError('Plan not found.');
@@ -452,8 +473,11 @@ export class ScheduleService {
       crossPlanUpstreamMissingCount,
     } = await this.recalculateInLock(organization.id, plan, dataDate, (tx) =>
       // Recalculate is a pen-gated plan mutation (ADR-0028, Q-B). Asserted INSIDE the advisory
-      // lock so a steal can't slip between the check and the engine write.
-      this.editLock.assertHoldsPen(principal, planId, organization.id, tx),
+      // lock so a steal can't slip between the check and the engine write. A progress report is not
+      // pen-gated, so neither is the recalculation that follows it.
+      reason === 'PROGRESS'
+        ? Promise.resolve()
+        : this.editLock.assertHoldsPen(principal, planId, organization.id, tx),
     );
 
     this.logger.info(

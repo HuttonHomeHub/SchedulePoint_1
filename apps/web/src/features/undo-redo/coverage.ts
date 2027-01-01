@@ -24,10 +24,6 @@ const excluded = (reason: string): Coverage => ({ status: 'excluded', reason });
 
 /** Exclusion reasons, written once where several hooks share one. */
 const REASON = {
-  progress:
-    'A progress report is contributor-writable and not pen-gated; folding it in breaks the ' +
-    'single-writer assumption the stack rests on (ADR-0048). It is a record of what happened, ' +
-    'corrected by reporting again.',
   notes:
     'Notes are non-structural, not pen-gated and author-owned. A comment thread is not plan content.',
   planSettings:
@@ -76,7 +72,8 @@ export const COVERAGE: Readonly<Record<string, Coverage>> = {
   useBatchPlacements: recorded('bulkPlacementCommand'),
   useReplaceActivitySteps: recorded('stepsReplaceCommand'),
   useReplaceActivityStepsOn: recorded('stepsReplaceCommand'),
-  useUpdateActivityProgress: excluded(REASON.progress),
+  useUpdateActivityProgress: recorded('progressCommand'),
+  useWriteActivityProgress: recorded('progressCommand'),
   useDissolveSummary: recorded('dissolveCommand'),
 
   // Logic
@@ -153,6 +150,7 @@ export const COVERAGE: Readonly<Record<string, Coverage>> = {
   // Engine outputs
   useCriticalPathTest: excluded(REASON.engineOutput),
   useRecalculateProgramme: excluded(REASON.engineOutput),
+  useRecalculateAfterProgress: excluded(REASON.engineOutput),
 
   // Not this plan's content
   useCommitImport: excluded(REASON.notThisPlan),

@@ -35,6 +35,10 @@ export interface ActivityEditorDialogProps {
     before: readonly ActivityStep[],
     after: readonly ActivityStep[],
   ) => void;
+  /** Called after a progress report saves, with the row before and the server's row after. */
+  onProgressSaved?: (before: ActivitySummary, after: ActivitySummary) => void;
+  /** The plan's data date, which bounds the actual start a percentage fills in. */
+  dataDate?: string | null;
   /** Told of every resource-assignment write made on the Resources tab (undo-redo M3). */
   onAssignmentEdited?: OnAssignmentEdited;
   /** Told when the Members tab files rows under (or out of) the summary being edited (undo-redo M3). */
@@ -220,7 +224,7 @@ export interface ActivityEditorSaves {
  */
 export interface ActivityEditorSessionProps extends Omit<
   ActivityEditorDialogProps,
-  'open' | 'onSaved' | 'onStepsSaved' | 'activity'
+  'open' | 'onSaved' | 'onStepsSaved' | 'onProgressSaved' | 'activity'
 > {
   handleRef: React.Ref<ActivityEditorSessionHandle>;
   activity: ActivitySummary;

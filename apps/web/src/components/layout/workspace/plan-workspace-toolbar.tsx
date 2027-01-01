@@ -55,6 +55,8 @@ import { PlanStatusBar } from '@/components/layout/status/plan-status-bar';
 import { deriveScheduleState, type ScheduleState } from '@/components/layout/status/schedule-state';
 import { useAnnounce } from '@/components/ui/announcer';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { NoticeStrip } from '@/components/ui/notice-strip';
 import { PanelResizer } from '@/components/ui/panel-resizer';
 import { SheetHeader } from '@/components/ui/sheet';
 import { PanelSurface } from '@/components/ui/surface';
@@ -1278,7 +1280,32 @@ export function ToolbarPlanWorkspace({
   // in the canvas: it renders in BOTH views' docks, and a table
   // or Gantt edit can resolve an overlap as readily as a canvas drag. Focus goes to the plan
   // surface first, because both buttons unmount the strip that holds them.
-  const layoutResolvedNotice =
+  // The same slot carries progress other people reported: the two are short, rare and dismissed alike,
+  // and the notice about your own edit goes first.
+  const progressNotice =
+    model.progressNotice == null ? null : (
+      <NoticeStrip
+        data-testid="progress-reported"
+        tone="muted"
+        data-dock-row=""
+        message={model.progressNotice}
+        messageFit="wrap"
+        density="comfortable"
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            focusPlanSurface();
+            model.dismissProgressNotice();
+          }}
+        >
+          Dismiss
+        </Button>
+      </NoticeStrip>
+    );
+  const overlapNotice =
     model.layoutResolved === null ? null : (
       <LayoutResolvedStrip
         message={model.layoutResolved.message}
@@ -1287,6 +1314,7 @@ export function ToolbarPlanWorkspace({
         restoreFocus={focusPlanSurface}
       />
     );
+  const layoutResolvedNotice = overlapNotice ?? progressNotice;
   /**
    * **The edit offer** (placed-bar-follows-link M2, ADR-0216): an edit just left a placed bar
    * before its logic. Built here for the same reason as the notice above — it renders in BOTH views'
@@ -1695,14 +1723,14 @@ export function ToolbarPlanWorkspace({
     saveProgress: async (activity, percentComplete) => {
       const hoursPerDay = hoursPerDayFor(activity);
       try {
-        await reportProgress.mutateAsync({
+        const saved = await reportProgress.mutateAsync({
           activityId: activity.id,
           version: activity.version,
           hoursPerDay,
           ...seedProgress(activity, hoursPerDay),
           percentComplete,
         });
-        model.autoRecalc.notify();
+        model.onProgressSaved(activity, saved.data);
         return { ok: true };
       } catch (error) {
         return {
@@ -1888,6 +1916,7 @@ export function ToolbarPlanWorkspace({
       onResources={model.onResourcesActivity}
       onProgress={model.onProgressActivity}
       canReportProgress={model.canProgress}
+      roleCannotEdit={!model.canWrite}
       canWriteNotes={model.canWriteNotes}
       onNotes={model.revealActivityNotes}
       // The conflict remedies (ADR-0094 M4), and the `clear-visual-placement` action M4-T1 moved off
@@ -2097,6 +2126,7 @@ export function ToolbarPlanWorkspace({
     canEditSchedule: model.canEditSchedule,
     scheduleRefusal: model.scheduleRefusal,
     canReportProgress: model.canProgress,
+    roleCannotEdit: !model.canWrite,
     canWriteNotes: model.canWriteNotes,
     clearPlacement: clearVisualPlacementGate({
       canEditSchedule: model.canEditSchedule,

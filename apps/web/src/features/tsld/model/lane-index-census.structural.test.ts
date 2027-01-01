@@ -83,7 +83,6 @@ const NEVER_MEETS_THE_SWIMLANE_SCENE: Readonly<Record<string, string>> = {
   'features/activity-copy/model/clone-graph.ts': 'a clone carries the stored lane',
   'features/activity-copy/model/clone-projection.ts': 'a clone carries the stored lane',
   'features/activity-history/lib/format-history-item.ts': 'labels a stored field in the history',
-  'features/gantt/layout/row-model.ts': 'the Gantt has its own rows and no lane axis',
   'features/perf-probe/scenes/canvas-draw.ts': 'a synthetic scene, painted with no swimlanes',
   'features/perf-probe/scenes/revision-diff.ts': 'a synthetic scene, painted with no swimlanes',
   'features/perf-probe/scenes/scale-scene.ts': 'a synthetic scene, painted with no swimlanes',

@@ -47,6 +47,7 @@ import { codeCellText, NO_CODE_COLUMNS, type CodeColumn } from '@/lib/code-colum
 import { formatConstraint } from '@/lib/constraint-format';
 import { activitySchedulingHoursPerDay, effectiveHoursPerDay } from '@/lib/effective-hours-per-day';
 import { formatCalendarDate } from '@/lib/format-date';
+import { inProgrammeOrder } from '@/lib/programme-order';
 import {
   criticality,
   formatDayVariance,
@@ -439,7 +440,15 @@ export function ActivitiesTable({
   /** The Codes row of the ticked-rows bar; absent leaves the bar exactly as it was. */
   codeBulk?: ActivitiesTableCodeBulk;
 }): React.ReactElement {
-  const activities = useActivities(orgSlug, planId);
+  const loaded = useActivities(orgSlug, planId);
+  // In programme order: each level followed by what it holds, by date.
+  // Memoised on the rows alone: the query object is new on every render, and a new array would redraw
+  // every row of the table.
+  const ordered = useMemo(
+    () => (loaded.data === undefined ? undefined : inProgrammeOrder(loaded.data)),
+    [loaded.data],
+  );
+  const activities = ordered === undefined ? loaded : { ...loaded, data: ordered };
   const deleteActivity = useDeleteActivity(orgSlug, planId);
   const dissolveSummary = useDissolveSummaryInSwimlanes(orgSlug, planId);
   const calendarNameById = useMemo(

@@ -2831,7 +2831,9 @@ test.describe('The plan command surface, under a coarse pointer', () => {
    * - **wide**: the strip is at least 44 across its axis, unless the separator names itself
    *   `data-coarse-exempt="divider"` (and then it is counted, not measured);
    * - **live**: `elementFromPoint` a quarter and three quarters of the way across the strip, midway
-   *   along the line, lands on the separator. This is what fails without the stage-stacking `z-10`,
+   *   along the line, lands on the separator (where another divider's strip crosses the midpoint, a
+   *   quarter or three quarters along instead: at a crossing one of the two has to win, and where the
+   *   Gantt's grid divider meets the activities panel's depends on the grid's width). This is what fails without the stage-stacking `z-10`,
    *   under which the Explorer's right half was dead (M0 §2);
    * - **no theft**: every control whose box meets the strip is still hit at its own centre;
    * - **the exception is exercised**: the Gantt grid divider is the one `divider` exemption, and the
@@ -2861,9 +2863,23 @@ test.describe('The plan command surface, under a coarse pointer', () => {
           const live: boolean[] = [];
           const stolen: string[] = [];
           if (box && !exempt) {
+            const others = [...document.querySelectorAll('[role="separator"] [data-resizer-hit]')]
+              .filter((other) => other !== hit && other.getClientRects().length > 0)
+              .map((other) => other.getBoundingClientRect());
+            const pointAt = (along: number): { x: number; y: number } =>
+              vertical
+                ? { x: box.left + box.width / 2, y: box.top + box.height * along }
+                : { x: box.left + box.width * along, y: box.top + box.height / 2 };
+            const along =
+              [0.5, 0.25, 0.75].find((candidate) => {
+                const { x, y } = pointAt(candidate);
+                return !others.some(
+                  (o) => x >= o.left && x <= o.right && y >= o.top - 25 && y <= o.bottom + 25,
+                );
+              }) ?? 0.5;
             for (const f of [0.25, 0.75]) {
-              const x = vertical ? box.left + box.width * f : box.left + box.width / 2;
-              const y = vertical ? box.top + box.height / 2 : box.top + box.height * f;
+              const x = vertical ? box.left + box.width * f : pointAt(along).x;
+              const y = vertical ? pointAt(along).y : box.top + box.height * f;
               const at = document.elementFromPoint(x, y);
               live.push(at !== null && sep.contains(at));
             }

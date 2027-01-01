@@ -74,6 +74,7 @@ const PRINT_COLUMN_WIDTHS: Record<string, number> = {
   name: 180,
   earlyStart: 72,
   earlyFinish: 72,
+  progress: 40,
   totalFloat: 44,
   /**
    * **Wider than the 72 px default, because it is the widest column and it is a LIST.**

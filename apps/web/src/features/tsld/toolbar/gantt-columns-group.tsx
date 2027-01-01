@@ -45,7 +45,7 @@ const CHART_GUARD = `so the chart keeps at least ${CHART_MIN_WIDTH} px`;
  * (ADR-0132); it goes the moment a choice is stated.
  */
 export const NARROW_DEFAULT_REASON =
-  'Code and Finish start off when the Gantt is narrow. Tick them to show them.';
+  'Code, Finish and Done start off when the Gantt is narrow. Tick them to show them.';
 
 /** The two columns {@link NARROW_DEFAULT_REASON} is about. */
 const NARROW_DEFAULT_KEYS: readonly string[] = NARROW_DEFAULT_HIDDEN.filter(

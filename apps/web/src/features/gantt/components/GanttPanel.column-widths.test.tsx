@@ -83,14 +83,14 @@ describe('GanttPanel — column widths', () => {
   it('renders the shipped widths when nothing is supplied, bare', () => {
     render(<GanttPanel activities={ACTIVITIES} />);
     // Code 80, Activity 180, Duration 84, Start 90, Finish 90, Float 60: the grid as it was before
-    // widths were planner-set, summing to the 584 px seed.
-    expect(headerWidths()).toEqual([80, 180, 84, 90, 90, 60]);
+    // widths were planner-set, summing to the 644 px seed.
+    expect(headerWidths()).toEqual([80, 180, 84, 90, 90, 60, 60]);
     expect(cellWidths()).toEqual(headerWidths());
   });
 
   it('renders the same widths when a host supplies an empty widths bundle', () => {
     render(<Host />);
-    expect(headerWidths()).toEqual([80, 180, 84, 90, 90, 60]);
+    expect(headerWidths()).toEqual([80, 180, 84, 90, 90, 60, 60]);
     expect(cellWidths()).toEqual(headerWidths());
   });
 
@@ -100,9 +100,9 @@ describe('GanttPanel — column widths', () => {
       JSON.stringify({ v: 1, widths: { code: 100 } }),
     );
     render(<Host />);
-    // 584 pane, Code 80 → 100: Activity 180 → 160. The pane did not move.
-    expect(headerWidths()).toEqual([100, 160, 84, 90, 90, 60]);
-    expect(headerWidths().reduce((a, b) => a + b, 0)).toBe(584);
+    // 644 pane, Code 80 → 100: Activity 180 → 160. The pane did not move.
+    expect(headerWidths()).toEqual([100, 160, 84, 90, 90, 60, 60]);
+    expect(headerWidths().reduce((a, b) => a + b, 0)).toBe(644);
   });
 
   it('agrees between header and rows at every width it lays out', () => {
@@ -124,7 +124,7 @@ describe('GanttPanel — column widths', () => {
     // Activity is at its 120 floor and the block is the sum of its columns, which is wider than the
     // old 720 cap — never narrower than its own columns.
     expect(widths[1]).toBe(120);
-    expect(widths.reduce((a, b) => a + b, 0)).toBe(400 + 120 + 84 + 400 + 400 + 60);
+    expect(widths.reduce((a, b) => a + b, 0)).toBe(400 + 120 + 84 + 400 + 400 + 60 + 60);
     const separator = screen.getByRole('separator', { name: 'Grid width' });
     // The pane is the columns plus the trailing gutter that keeps the last one clear of the divider.
     expect(Number(separator.getAttribute('aria-valuenow'))).toBe(
@@ -160,8 +160,8 @@ describe('GanttPanel — column widths', () => {
       expect(edges()).toHaveLength(0);
       bare.unmount();
       render(<Host />);
-      // Code, Activity, Duration, Start, Finish, Float.
-      expect(edges()).toHaveLength(6);
+      // Code, Activity, Duration, Start, Finish, Done, Float.
+      expect(edges()).toHaveLength(7);
       expect(screen.queryAllByRole('separator', { name: /width/i })).toHaveLength(1);
     });
 
@@ -186,8 +186,8 @@ describe('GanttPanel — column widths', () => {
         fireEvent.pointerMove(edge, { pointerId: 1, clientX: 100 + dx });
         act(() => frames.splice(0).forEach((cb) => cb(0)));
       }
-      expect(headerWidths()).toEqual([140, 120, 84, 90, 90, 60]);
-      expect(headerWidths().reduce((a, b) => a + b, 0)).toBe(584);
+      expect(headerWidths()).toEqual([140, 120, 84, 90, 90, 60, 60]);
+      expect(headerWidths().reduce((a, b) => a + b, 0)).toBe(644);
       expect(setItem.mock.calls.filter(([k]) => k === COLUMN_WIDTHS_STORAGE_KEY)).toHaveLength(0);
       fireEvent.pointerUp(edge, { pointerId: 1, clientX: 160 });
       expect(setItem.mock.calls.filter(([k]) => k === COLUMN_WIDTHS_STORAGE_KEY)).toHaveLength(1);
@@ -229,20 +229,20 @@ describe('GanttPanel — column widths', () => {
       fireEvent.pointerUp(edge, { pointerId: 1, clientX: 40 });
       expect(screen.getByRole('separator', { name: 'Grid width' })).toHaveAttribute(
         'aria-valuenow',
-        String(584 + GRID_END_GUTTER + 40),
+        String(644 + GRID_END_GUTTER + 40),
       );
       expect(headerWidths()[1]).toBe(220);
       fireEvent.doubleClick(edge);
       expect(screen.getByRole('separator', { name: 'Grid width' })).toHaveAttribute(
         'aria-valuenow',
-        String(584 + GRID_END_GUTTER),
+        String(644 + GRID_END_GUTTER),
       );
     });
   });
 });
 
 describe('GanttPanel — zoom framing follows the pane (#437, ADR-0173 D5)', () => {
-  const SEED = 584 + GRID_END_GUTTER;
+  const SEED = 644 + GRID_END_GUTTER;
   beforeEach(() => localStorage.clear());
   afterEach(() => Reflect.deleteProperty(HTMLElement.prototype, 'clientWidth'));
 

@@ -77,6 +77,7 @@ export function ActivityEditorDialog({
   onClose,
   onSaved,
   onStepsSaved,
+  onProgressSaved,
   activity,
   ...sessionProps
 }: ActivityEditorDialogProps): React.ReactElement {
@@ -153,6 +154,7 @@ export function ActivityEditorDialog({
           // (ADR-0035 §6). Dropping them in the port would hide a silent correction.
           const adjustments = result.meta?.warnings?.length ?? 0;
           onSuccess(adjustments);
+          onProgressSaved?.(row, result.data);
           announce(
             adjustments > 0
               ? `Progress saved with ${adjustments} adjustment${adjustments === 1 ? '' : 's'}.`

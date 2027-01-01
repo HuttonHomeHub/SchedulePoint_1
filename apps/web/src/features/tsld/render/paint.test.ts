@@ -2019,16 +2019,17 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
     expect(nonNodeFillRects(absent)).toBe(1);
   });
 
-  it('culls the progress detail below the zoom LOD threshold (like labels)', () => {
+  it('keeps drawing progress when the whole plan is in view, without the divider', () => {
+    // It was cut with the labels below 4 px a day, so a large plan opened with finished work untouched.
     const ctx = mockCtx();
     paintScene(
       ctx,
       refreshScene({ activities: [task({ percentComplete: 50 })] }),
-      { ...VIEW, pxPerDay: 3 }, // below PROGRESS_MIN_PX_PER_DAY (4)
+      { ...VIEW, pxPerDay: 3 },
       SIZE,
       PALETTE,
     );
-    expect(nonNodeFillRects(ctx)).toBe(1); // body only — no sub-pixel smear
+    expect(nonNodeFillRects(ctx)).toBe(2); // body + the done part
   });
 
   it('draws finished work in one dark ink on every bar, so it never vanishes into the page', () => {

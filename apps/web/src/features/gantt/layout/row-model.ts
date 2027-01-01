@@ -5,6 +5,7 @@ import { deriveWbsGroups, type DerivedGroup } from '@/features/wbs';
 // so reaching for it through the canvas's barrel is the feature-to-feature leak `bar-dates.ts`'
 // docblock names — and it is what made this module's date handling look like a canvas concern.
 import { barDatesFor, type BarDateSource } from '@/lib/bar-dates';
+import { compareInProgramme } from '@/lib/programme-order';
 
 /**
  * Which column the grid is ordered by. `wbs` is the plan's own order (the ADR-0038 parent tree,
@@ -12,7 +13,7 @@ import { barDatesFor, type BarDateSource } from '@/lib/bar-dates';
  * not a programme, it is a list.
  */
 export type GanttSortKey =
-  'wbs' | 'name' | 'code' | 'earlyStart' | 'earlyFinish' | 'duration' | 'totalFloat';
+  'wbs' | 'name' | 'code' | 'earlyStart' | 'earlyFinish' | 'duration' | 'progress' | 'totalFloat';
 
 export type GanttSortDirection = 'asc' | 'desc';
 
@@ -28,6 +29,7 @@ export const GANTT_SORT_KEYS: readonly GanttSortKey[] = [
   'earlyStart',
   'earlyFinish',
   'duration',
+  'progress',
   'totalFloat',
 ];
 
@@ -130,7 +132,9 @@ function compareOn(
   const dir = sort.direction;
   switch (sort.key) {
     case 'wbs':
-      return dir === 'asc' ? a.laneIndex - b.laneIndex : b.laneIndex - a.laneIndex;
+      // By date within each level, as a programme is read. It was the diagram's lane, which says where a
+      // bar was drawn and put an imported plan's rows in no order anyone would recognise.
+      return dir === 'asc' ? compareInProgramme(a, b, source) : compareInProgramme(b, a, source);
     case 'name':
       return dir === 'asc' ? collator.compare(a.name, b.name) : collator.compare(b.name, a.name);
     case 'code':
@@ -151,6 +155,10 @@ function compareOn(
       );
     case 'duration':
       return dir === 'asc' ? a.durationDays - b.durationDays : b.durationDays - a.durationDays;
+    case 'progress':
+      return dir === 'asc'
+        ? a.percentComplete - b.percentComplete
+        : b.percentComplete - a.percentComplete;
     case 'totalFloat':
       return compareNullable(a.totalFloat, b.totalFloat, (x, y) => x - y, dir);
   }

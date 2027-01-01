@@ -337,6 +337,8 @@ const UNAUDITED_ROUTES: Record<string, Reason> = {
   'POST /api/v1/organizations/:orgSlug/plans/:planId/edit-lock/heartbeat': REASONS.EDIT_LOCK,
   'POST /api/v1/organizations/:orgSlug/plans/:planId/edit-lock/request': REASONS.EDIT_LOCK,
   'POST /api/v1/organizations/:orgSlug/plans/:planId/notes': REASONS.PLAN_CONTENT,
+  'POST /api/v1/organizations/:orgSlug/plans/:planId/schedule/recalculate-after-progress':
+    REASONS.ENGINE_DERIVED,
   'POST /api/v1/organizations/:orgSlug/plans/:planId/schedule/recalculate': REASONS.ENGINE_DERIVED,
   'POST /api/v1/organizations/:orgSlug/plans/:planId/schedule/recalculate-programme':
     REASONS.ENGINE_DERIVED,

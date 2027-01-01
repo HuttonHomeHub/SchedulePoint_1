@@ -7,7 +7,6 @@ import {
   LABEL_GAP_PX,
   LABEL_INSIDE_MIN_HEIGHT_PX,
   ROW_TEXT_GAP_PX,
-  LABEL_MIN_PX_PER_DAY,
   type Point,
   type Rect,
 } from './geometry';
@@ -65,9 +64,7 @@ export const PROGRESS_BAND_H = Math.max(1, Math.round(BAR_HEIGHT / 4.5));
 /** Inset (px) of the progress band from the bar's left/right/bottom edges (shape-bounded). */
 export const PROGRESS_INSET_PX = 2;
 /** Bars narrower than this (px) draw no progress detail — it would be a sub-pixel smear. */
-export const PROGRESS_MIN_BAR_PX = 12;
-/** Below this px-per-day the progress band is culled, mirroring the label LOD gate. */
-export const PROGRESS_MIN_PX_PER_DAY = LABEL_MIN_PX_PER_DAY;
+export const PROGRESS_MIN_BAR_PX = 4;
 /**
  * How far (px) the progress-front divider stands proud of a **thin** bar, top and bottom.
  *

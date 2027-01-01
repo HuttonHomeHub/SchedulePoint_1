@@ -145,6 +145,29 @@ export class ScheduleController {
     return PlanScheduleSummaryDto.from(await this.service.recalculate(principal, orgSlug, planId));
   }
 
+  @Post('recalculate-after-progress')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Recalculate after a progress report (Contributor upward).',
+    description:
+      'The same calculation as `recalculate`, for whoever may report progress. It needs no edit-lock, ' +
+      'because a progress report needs none, and it writes calculated dates only.',
+  })
+  @ApiOkResponse({ type: PlanScheduleSummaryDto })
+  @ApiForbiddenResponse({ description: 'Insufficient role in this organisation.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'The plan cannot be calculated, for the reasons `recalculate` gives.',
+  })
+  async recalculateAfterProgress(
+    @CurrentUser() principal: Principal,
+    @Param('orgSlug') orgSlug: string,
+    @Param('planId', ParseUUIDPipe) planId: string,
+  ): Promise<PlanScheduleSummaryDto> {
+    return PlanScheduleSummaryDto.from(
+      await this.service.recalculateAfterProgress(principal, orgSlug, planId),
+    );
+  }
+
   @Post('recalculate-programme')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({

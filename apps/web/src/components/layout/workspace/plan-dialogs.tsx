@@ -22,6 +22,10 @@ export function PlanDialogs({
       open={model.editing}
       onClose={() => model.setEditing(false)}
       plan={plan}
+      reported={(model.activities.data ?? []).flatMap((a) => {
+        const last = a.actualFinish ?? a.actualStart;
+        return last === null ? [] : [last];
+      })}
     />
   ) : null;
 }

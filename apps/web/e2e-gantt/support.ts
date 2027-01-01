@@ -237,7 +237,8 @@ export const FORCED_COLOURS_PLAN = {
 
 /**
  * **One plan holding every mark the Gantt draws**, through the public API, for the forced-colours
- * journey and its measurement (`docs/TECH_DEBT.md` #505): an ordinary task with progress, a
+ * journey and its measurement (`docs/TECH_DEBT.md` #505): an ordinary task not yet
+ * started (part-done work has a start, so its bar cannot be moved or armed), a
  * critical task, a task with float (so a float tail), a finished task (100 %, whose full band must not read as a summary), a summary with a child that has progress, a
  * finish milestone, FS links between them, and a captured baseline (so the variance column and the
  * ghost bar exist). The chain Alpha → Bravo → Handover is the longest path, so those three are
@@ -299,10 +300,6 @@ export async function seedForcedColoursPlan(page: Page, orgSlug: string): Promis
         ] as const) {
           await send('/dependencies', 'POST', { predecessorId: from, successorId: to, type: 'FS' });
         }
-        await send(`/activities/${alpha.id}/progress`, 'PATCH', {
-          version: alpha.version,
-          percentComplete: 40,
-        });
         await send(`/activities/${child.id}/progress`, 'PATCH', {
           version: child.version,
           percentComplete: 60,
@@ -312,19 +309,6 @@ export async function seedForcedColoursPlan(page: Page, orgSlug: string): Promis
           percentComplete: 100,
         });
         await send('/schedule/recalculate', 'POST', {});
-        // The engine does not roll a child's percent up into its summary, so a summary's progress
-        // is set directly, after the recalculation (which rewrites derived fields) and with the
-        // version the recalculation left it at.
-        const listed = await fetch(`${base}/activities?limit=100`, { credentials: 'include' });
-        const rows = (
-          (await listed.json()) as { data: { id: string; name: string; version: number }[] }
-        ).data;
-        const summaryRow = rows.find((row) => row.name === names.summary);
-        if (summaryRow === undefined) throw new Error('summary not found after recalculation');
-        await send(`/activities/${summaryRow.id}/progress`, 'PATCH', {
-          version: summaryRow.version,
-          percentComplete: 50,
-        });
         await send('/baselines', 'POST', { name: 'Forced colours baseline' });
         return null;
       } catch (error) {

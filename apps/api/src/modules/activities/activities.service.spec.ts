@@ -1757,6 +1757,45 @@ describe('ActivitiesService', () => {
       });
     });
 
+    it.each([
+      ['the day it was due to start', '2026-03-02', '2026-03-02'],
+      ['the data date when it was due later', '2027-02-01', '2026-12-31'],
+      ['the data date when it has no dates yet', null, '2026-12-31'],
+    ])('fills in the start of part-done work from %s', async (_name, early, expected) => {
+      activities.updateIfVersionMatches.mockResolvedValue({});
+      activities.findActiveByIdInOrg.mockResolvedValue(
+        activity({ earlyStart: early === null ? null : new Date(`${early}T00:00:00.000Z`) }),
+      );
+      const { warnings } = await service.updateProgress(
+        principalWith(PROGRESS),
+        'acme',
+        ACTIVITY_ID,
+        { percentComplete: 30, version: 1 },
+      );
+      const patch = activities.updateIfVersionMatches.mock.calls[0]?.[2] as { actualStart: Date };
+      expect(patch.actualStart.toISOString().slice(0, 10)).toBe(expected);
+      expect(warnings).toEqual([
+        { code: 'PROGRESS_WITHOUT_START', message: expect.any(String) as string },
+      ]);
+    });
+
+    it('leaves the start of untouched work and of a summary empty', async () => {
+      activities.updateIfVersionMatches.mockResolvedValue({});
+      for (const [row, percentComplete] of [
+        [activity(), 0],
+        [activity({ type: 'WBS_SUMMARY' }), 30],
+      ] as const) {
+        activities.findActiveByIdInOrg.mockResolvedValue(row);
+        const { warnings } = await service.updateProgress(
+          principalWith(PROGRESS),
+          'acme',
+          ACTIVITY_ID,
+          { percentComplete, version: 1 },
+        );
+        expect(warnings).toEqual([]);
+      }
+    });
+
     it('repairs a complete activity with no actual finish to the data date (M2 N08)', async () => {
       activities.updateIfVersionMatches.mockResolvedValue({});
       activities.findActiveByIdInOrg.mockResolvedValue(activity());

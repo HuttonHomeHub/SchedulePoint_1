@@ -68,6 +68,7 @@ export const HIDEABLE_COLUMNS: readonly GanttColumnKey[] = [
   'duration',
   'earlyStart',
   'earlyFinish',
+  'progress',
   'totalFloat',
   'predecessors',
   'swimlane',
@@ -92,6 +93,7 @@ export const NARROW_DEFAULT_HIDDEN: readonly GanttColumnKey[] = [
   ...DEFAULT_HIDDEN_COLUMNS,
   'code',
   'earlyFinish',
+  'progress',
 ];
 
 /**

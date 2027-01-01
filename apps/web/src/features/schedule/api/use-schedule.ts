@@ -4,6 +4,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -102,6 +103,52 @@ export function useLevellingApplication(
   return useQuery(levellingApplicationQueryOptions(orgSlug, planId, enabled));
 }
 
+/** Everything a recalculation can move, whoever ran it. */
+export function invalidateCalculated(
+  queryClient: QueryClient,
+  orgSlug: string,
+  planId: string,
+): Promise<unknown> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: scheduleKeys.summary(orgSlug, planId) }),
+    // Cross-plan staleness (ADR-0045 §5) is pull-computed in each plan's summary: recalculating a
+    // plan can make its DOWNSTREAM cross-plan plans stale (their persisted dates now predate this
+    // one). Those live under other plans' summary keys, so sweep the whole org schedule namespace
+    // — inactive summaries just refetch when next viewed, so the downstream stale banner appears.
+    queryClient.invalidateQueries({ queryKey: scheduleKeys.all(orgSlug) }),
+    queryClient.invalidateQueries({ queryKey: activityKeys.listByPlan(orgSlug, planId) }),
+    queryClient.invalidateQueries({ queryKey: baselineKeys.variance(orgSlug, planId) }),
+    queryClient.invalidateQueries({ queryKey: dependencyKeys.byPlan(orgSlug, planId) }),
+    // The plan row carries `editedSinceCalculated`, which a recalculation clears — without this
+    // refetch the status bar would keep saying "Edited since it was last calculated" after the
+    // press that answered it (`docs/TECH_DEBT.md` #452). A recalculation touches no `version`,
+    // so a settings form reading this row is not disturbed.
+    queryClient.invalidateQueries({ queryKey: planKeys.detail(orgSlug, planId) }),
+    // The resource histogram (M7 rung 5, ADR-0044 §3) reads the recomputed activity spans, so a
+    // recalc moves each assignment's units-over-time — refresh every bucket size (prefix, no
+    // granularity) so whichever the user is viewing reflects the new dates.
+    queryClient.invalidateQueries({
+      queryKey: scheduleKeys.resourceHistogram(orgSlug, planId),
+    }),
+  ]);
+}
+
+/**
+ * Recalculate after a progress report, for somebody who may report it but not edit the plan: a
+ * Contributor, or a Planner while another person holds the edit control. The server asks for no pen.
+ */
+export function useRecalculateAfterProgress(orgSlug: string, planId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      apiFetch<PlanScheduleSummary>(
+        `/organizations/${orgSlug}/plans/${planId}/schedule/recalculate-after-progress`,
+        { method: 'POST' },
+      ),
+    onSuccess: () => invalidateCalculated(queryClient, orgSlug, planId),
+  });
+}
+
 /**
  * Recalculate a plan's CPM schedule (Planner/Org Admin). On success, the API has
  * rewritten the engine-owned columns, so refetch the summary and the activities list to
@@ -120,29 +167,7 @@ export function useRecalculate(orgSlug: string, planId: string) {
         `/organizations/${orgSlug}/plans/${planId}/schedule/recalculate`,
         { method: 'POST' },
       ),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: scheduleKeys.summary(orgSlug, planId) }),
-        // Cross-plan staleness (ADR-0045 §5) is pull-computed in each plan's summary: recalculating a
-        // plan can make its DOWNSTREAM cross-plan plans stale (their persisted dates now predate this
-        // one). Those live under other plans' summary keys, so sweep the whole org schedule namespace
-        // — inactive summaries just refetch when next viewed, so the downstream stale banner appears.
-        queryClient.invalidateQueries({ queryKey: scheduleKeys.all(orgSlug) }),
-        queryClient.invalidateQueries({ queryKey: activityKeys.listByPlan(orgSlug, planId) }),
-        queryClient.invalidateQueries({ queryKey: baselineKeys.variance(orgSlug, planId) }),
-        queryClient.invalidateQueries({ queryKey: dependencyKeys.byPlan(orgSlug, planId) }),
-        // The plan row carries `editedSinceCalculated`, which a recalculation clears — without this
-        // refetch the status bar would keep saying "Edited since it was last calculated" after the
-        // press that answered it (`docs/TECH_DEBT.md` #452). A recalculation touches no `version`,
-        // so a settings form reading this row is not disturbed.
-        queryClient.invalidateQueries({ queryKey: planKeys.detail(orgSlug, planId) }),
-        // The resource histogram (M7 rung 5, ADR-0044 §3) reads the recomputed activity spans, so a
-        // recalc moves each assignment's units-over-time — refresh every bucket size (prefix, no
-        // granularity) so whichever the user is viewing reflects the new dates.
-        queryClient.invalidateQueries({
-          queryKey: scheduleKeys.resourceHistogram(orgSlug, planId),
-        }),
-      ]),
+    onSuccess: () => invalidateCalculated(queryClient, orgSlug, planId),
   });
 }
 

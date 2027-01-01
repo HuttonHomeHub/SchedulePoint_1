@@ -11,6 +11,7 @@ export {
   useUpdateActivityParents,
   useDissolveSummary,
   useUpdateActivityProgress,
+  useWriteActivityProgress,
   useDeleteActivity,
   useBulkDeleteActivities,
   useRestoreDeleteBatch,

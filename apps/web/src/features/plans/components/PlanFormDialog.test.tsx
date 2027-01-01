@@ -166,3 +166,16 @@ describe('PlanFormDialog', () => {
     expect(screen.getByLabelText('Start date')).toHaveValue(defaultPlanStart());
   });
 });
+
+describe('PlanFormDialog: moving the data date', () => {
+  it('says when it would fall before work already reported, and still saves', () => {
+    renderDialog({ plan: PLAN, reported: ['2026-04-02', '2026-04-20'] });
+    expect(screen.queryByText(/has work reported/)).not.toBeInTheDocument();
+    fireEvent.input(screen.getByLabelText('Data date'), { target: { value: '2026-04-10' } });
+    expect(screen.getByText(/1 activity has work reported/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toHaveAttribute(
+      'aria-disabled',
+      'false',
+    );
+  });
+});

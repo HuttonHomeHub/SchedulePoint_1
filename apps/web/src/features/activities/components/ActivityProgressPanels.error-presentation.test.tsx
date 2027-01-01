@@ -61,7 +61,13 @@ const OPEN_GATE = { writable: true, reason: null, readable: true };
  * same `useScopeForm` the editor uses, and the panel only renders them. "Nothing was written" is
  * therefore `onSave` not being called — the panel no longer reaches a network layer at all.
  */
-function ProgressHost({ onSave }: { onSave: (values: ProgressFormValues) => void }) {
+function ProgressHost({
+  onSave,
+  suggestedStart = null,
+}: {
+  onSave: (values: ProgressFormValues) => void;
+  suggestedStart?: string | null;
+}) {
   const { form, isDirty } = useScopeForm<ProgressFormValues>(
     progressFormSchema,
     (row) => seedProgress(row, 8),
@@ -72,6 +78,7 @@ function ProgressHost({ onSave }: { onSave: (values: ProgressFormValues) => void
       form={form}
       isDirty={isDirty}
       hoursPerDay={8}
+      suggestedStart={suggestedStart}
       gate={OPEN_GATE}
       onSave={onSave}
       pending={false}
@@ -237,5 +244,28 @@ describe('ValueMeasurePanel — how problems are reported', () => {
     // The select survived the submit with a valid value — there was never a second problem to count.
     expect(within(measure as HTMLSelectElement).getAllByRole('option').length).toBeGreaterThan(1);
     expect(measure).toHaveValue('PHYSICAL');
+  });
+});
+
+describe('ReportedProgressPanel: a percentage fills in the start', () => {
+  const type = (label: string, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  it('fills it where it can be seen, and takes it back at 0', () => {
+    render(<ProgressHost onSave={vi.fn()} suggestedStart="2026-12-14" />);
+    type('Percent complete', '30');
+    expect(screen.getByLabelText('Actual start')).toHaveValue('2026-12-14');
+    expect(screen.getByText(/Filled in from the plan/)).toBeInTheDocument();
+    type('Percent complete', '0');
+    expect(screen.getByLabelText('Actual start')).toHaveValue('');
+  });
+
+  it('never replaces a start the person typed', () => {
+    render(<ProgressHost onSave={vi.fn()} suggestedStart="2026-12-14" />);
+    type('Actual start', '2026-12-01');
+    type('Percent complete', '30');
+    expect(screen.getByLabelText('Actual start')).toHaveValue('2026-12-01');
+    type('Percent complete', '0');
+    expect(screen.getByLabelText('Actual start')).toHaveValue('2026-12-01');
   });
 });

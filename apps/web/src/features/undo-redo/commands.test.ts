@@ -16,11 +16,14 @@ import {
   durationResizeCommand,
   lagDragCommand,
   linkChainCommand,
+  progressChanged,
+  progressCommand,
   relaneCommand,
   typeChangeCommand,
   updateCommand,
   visualResizeCommand,
   visualStartCommand,
+  type WriteProgressFn,
 } from './commands';
 import { CalendarDeletedFailure, notApplicable } from './replay';
 
@@ -1321,5 +1324,48 @@ describe('createLoeSpanCommand', () => {
     expect(await command.redo(server.ctx)).toEqual(APPLIED);
     expect(server.activities.has('loe-1')).toBe(false);
     expect(server.activities.has('loe-2')).toBe(true);
+  });
+});
+
+describe('progressCommand', () => {
+  const none = {
+    percentComplete: 0,
+    actualStart: null,
+    actualFinish: null,
+    remainingDurationMinutes: null,
+    suspendDate: null,
+    resumeDate: null,
+  };
+  function reported() {
+    const server = fakePlanServer({ activities: [A('a1', 'Roof', none)] });
+    const before = server.row('a1');
+    server.edit('a1', { percentComplete: 40, actualStart: '2026-12-14' });
+    const write = vi.fn(({ activityId, version, state }: Parameters<WriteProgressFn>[0]) => {
+      expect(version).toBe(server.row(activityId).version);
+      server.edit(activityId, state);
+      return Promise.resolve(server.row(activityId));
+    });
+    return { server, write, command: progressCommand({ write, before, after: server.row('a1') }) };
+  }
+
+  it('undo takes the report back, the filled-in start with it, and redo returns it', async () => {
+    const { server, command } = reported();
+    expect(await command.undo(server.ctx)).toEqual(APPLIED);
+    expect(server.row('a1')).toMatchObject(none);
+    expect(await command.redo(server.ctx)).toEqual(APPLIED);
+    expect(server.row('a1')).toMatchObject({ percentComplete: 40, actualStart: '2026-12-14' });
+  });
+
+  it('leaves somebody else’s later report alone', async () => {
+    const { server, write, command } = reported();
+    server.edit('a1', { percentComplete: 70 });
+    expect(await command.undo(server.ctx)).toEqual(notApplicable('changed', 'Roof'));
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it('counts only a change to the report as one worth recording', () => {
+    const row = A('a1', 'Roof', none);
+    expect(progressChanged(row, { ...row, version: 9, name: 'Other' })).toBe(false);
+    expect(progressChanged(row, { ...row, percentComplete: 10 })).toBe(true);
   });
 });
