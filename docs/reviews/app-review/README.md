@@ -6,10 +6,10 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step              | State                                                             |
-| ----------------- | ----------------------------------------------------------------- |
-| 1. The map        | Written 2027-01-01. **Waiting for the owner to agree the order.** |
-| 2. Review an area | Not started                                                       |
+| Step                         | State                                                                                            |
+| ---------------------------- | ------------------------------------------------------------------------------------------------ |
+| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
+| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). **Waiting for the owner to choose what to fix.**      |
 
 ## How each area is done
 
@@ -80,7 +80,7 @@ Ordered by how much an area matters, how little it was checked, and whether a fa
 
 Already known: an exported XER carries no calculated dates or float, so other viewers draw an empty chart. A plan with
 a long export report fails with a 502. Importing into the project the plan came from was refused over the plan's name
-in November, with no way to change it. Not checked: whether an imported plan opens with every activity in one lane.
+in November, with no way to change it. A large import opens arranged in lanes (checked 2027-01-01).
 
 ### 2. Progress
 
