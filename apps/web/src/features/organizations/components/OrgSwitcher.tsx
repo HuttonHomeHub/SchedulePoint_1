@@ -44,7 +44,9 @@ import { cn } from '@/lib/utils';
  * visible text, so 2.5.3 holds even when the visible text is cut. The tooltip carries the whole
  * name too — a `name-echo`, because the name is already in the control's own name.
  */
-const ORG_SWITCHER_MAX = 'max-w-org-switcher';
+// Tighter from 1024 to 1280, where a plan's three views share the row: a finger's larger buttons wrapped it,
+// and a second line comes out of the diagram.
+const ORG_SWITCHER_MAX = 'max-w-org-switcher lg:max-xl:max-w-36';
 
 export function OrgSwitcher(): React.ReactElement | null {
   const { data: organizations } = useOrganizations();
