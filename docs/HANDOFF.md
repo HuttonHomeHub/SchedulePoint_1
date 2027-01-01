@@ -3,9 +3,15 @@
 The next session starts here (`CLAUDE.md` §19.14). This file is **overwritten** at each batch or
 epic boundary; its history is in git.
 
-**Updated 2027-01-01**, at the end of the Gantt work. Everything after that section is from earlier sessions.
+**Updated 2027-01-01**, when the whole-app review began. Everything after that section is from earlier sessions.
 
-## The current work: the Gantt, in two pull requests (the owner, 2026-12-31)
+## The current work: a review of the whole app, one area at a time (the owner, 2027-01-01)
+
+Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
+The map is written and **waits for the owner to agree the order**. Change nothing in the app until the owner has
+chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
+
+## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
 
 The owner asked for the Gantt to be polished after an XER viewer they liked, in place of a whole-app redesign that was
 proposed and parked the same day (draft in `~/sp-ux/shelved/new-look/` on the development box).
