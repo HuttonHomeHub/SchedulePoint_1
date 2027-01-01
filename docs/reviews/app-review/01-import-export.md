@@ -93,6 +93,10 @@ Fixed on 2027-01-01 and re-run in the browser with the same files: 1 to 8, 10 an
 works, including both formats of the 147-activity test plan. The P6 and Project round trips match on dates, names,
 percentages and critical path. A P6 code is still left out, and the report says so (11). The PDF waits for area 8 (9).
 
+Also fixed, at the owner's choice: the finished part of a critical or near-critical bar was drawn in white, so once P6
+progress came in correctly, finished critical work vanished from the diagram. It now uses the dark colour green bars
+already had.
+
 Noticed while fixing, not done:
 
 - A finished start milestone with no actual finish in the file is given the data date as its finish, so "Contract award"

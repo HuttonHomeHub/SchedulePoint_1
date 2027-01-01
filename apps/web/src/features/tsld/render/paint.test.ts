@@ -1348,34 +1348,27 @@ describe('paintScene — insight lenses', () => {
     expect(priorAlpha).toBe('globalAlpha=0.3');
   });
 
-  it('honours a Colour-by barInk override for the inside-bar label ink', () => {
-    const { log } = ((): { log: string[] } => {
-      const r = recordingCtx();
-      paintScene(
-        r.ctx,
-        {
-          activities: [task({ id: 'w', label: 'A1020 Erect steel · 4d', percentComplete: 50 })],
-          edges: [],
-          dataDate: DATA_DATE,
-          barFill: new Map([['w', '#fill']]),
-          barInk: new Map([['w', '#ink']]),
-          // The refresh is what draws progress, and progress is now the only thing `barInk`
-          // governs — see below.
-        },
-        VIEW,
-        SIZE,
-        PALETTE,
-      );
-      return r;
-    })();
-    // The bar paints the override fill, and the paired ink still governs what is drawn ON the
-    // bar — the progress band. **It no longer governs the NAME**, and that is a consequence of
-    // the row treatment rather than a regression: the pairing existed so a label stayed legible
-    // over a lens-recoloured bar, and the name is now above the bar on the canvas ground, where
-    // `labelBeside` is the right token. Stated here so the narrowing is recorded, not discovered.
-    expect(log).toContain('fillStyle=#fill');
-    expect(log).toContain('fillStyle=#ink');
-    expect(log).toContain(`fillStyle=${PALETTE.labelBeside}`);
+  it('paints a Colour-by lens fill, with the name and the progress in their own inks', () => {
+    const r = recordingCtx();
+    paintScene(
+      r.ctx,
+      {
+        activities: [task({ id: 'w', label: 'A1020 Erect steel · 4d', percentComplete: 50 })],
+        edges: [],
+        dataDate: DATA_DATE,
+        barFill: new Map([['w', '#fill']]),
+        barInk: new Map([['w', '#ink']]),
+      },
+      VIEW,
+      SIZE,
+      PALETTE,
+    );
+    // Both are read against the page, not the recoloured fill: the name sits above the bar and the
+    // progress covers its height. So `barInk` governs neither here.
+    expect(r.log).toContain('fillStyle=#fill');
+    expect(r.log).toContain(`fillStyle=${PALETTE.labelInside}`);
+    expect(r.log).toContain(`fillStyle=${PALETTE.labelBeside}`);
+    expect(r.log).not.toContain('fillStyle=#ink');
   });
 });
 
@@ -1975,7 +1968,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
     expect(narrowNext).toContain('7 Jan');
   });
 
-  it('draws the in-bar progress band + hairline front divider in the bar’s paired ink', () => {
+  it('draws the in-bar progress band + hairline front divider', () => {
     const ctx = mockCtx();
     paintScene(
       ctx,
@@ -2038,41 +2031,33 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
     expect(nonNodeFillRects(ctx)).toBe(1); // body only — no sub-pixel smear
   });
 
-  it('progress ink follows the criticality pairing and the lens barInk override', () => {
-    const normal = recordingCtx();
-    paintScene(
-      normal.ctx,
-      refreshScene({ activities: [task({ percentComplete: 50 })] }),
-      VIEW,
-      SIZE,
-      PALETTE,
-    );
-    expect(normal.log).toContain(`fillStyle=${PALETTE.labelInside}`);
-    const critical = recordingCtx();
-    paintScene(
-      critical.ctx,
-      refreshScene({ activities: [task({ percentComplete: 50, isCritical: true })] }),
-      VIEW,
-      SIZE,
-      PALETTE,
-    );
-    expect(critical.log).toContain(`fillStyle=${PALETTE.labelInsideCritical}`);
-    // Under a Colour-by lens the paired barInk override carries the band, so contrast holds on
-    // the recoloured fill (the lens owns colour; the refresh only adds shape).
-    const lensed = recordingCtx();
-    paintScene(
-      lensed.ctx,
-      refreshScene({
-        activities: [task({ percentComplete: 50 })],
-        barFill: new Map([['t', '#fill']]),
-        barInk: new Map([['t', '#ink']]),
-      }),
-      VIEW,
-      SIZE,
-      PALETTE,
-    );
-    expect(lensed.log).toContain('fillStyle=#fill');
-    expect(lensed.log).toContain('fillStyle=#ink');
+  it('draws finished work in one dark ink on every bar, so it never vanishes into the page', () => {
+    // The band covers a thin bar's whole height. In the critical pair's ink, which is white, a
+    // finished critical activity was two nodes with nothing between them.
+    // The shared test palette gives every inside ink one value, which would hide exactly this fault.
+    const inks = { ...PALETTE, labelInside: '#done', labelInsideCritical: '#white' };
+    const inkOf = (over: Partial<RenderActivity>, lens: Partial<TsldScene> = {}): string[] => {
+      const { ctx, log } = recordingCtx();
+      paintScene(
+        ctx,
+        refreshScene({ activities: [task({ percentComplete: 100, ...over })], ...lens }),
+        VIEW,
+        SIZE,
+        inks,
+      );
+      return log;
+    };
+    const lens = { barFill: new Map([['t', '#fill']]), barInk: new Map([['t', '#ink']]) };
+    for (const log of [
+      inkOf({}),
+      inkOf({ isCritical: true }),
+      inkOf({ isNearCritical: true }),
+      inkOf({}, lens),
+    ]) {
+      expect(log).toContain('fillStyle=#done');
+    }
+    expect(inkOf({ isCritical: true })).not.toContain('fillStyle=#white');
+    expect(inkOf({}, lens)).not.toContain('fillStyle=#ink');
   });
 
   it('dims the progress detail with a filter-dimmed bar, restoring full alpha for the outline', () => {

@@ -89,9 +89,7 @@ in November, with no way to change it. A large import opens arranged in lanes (c
 - How earned value is measured; weighted steps.
 - Moving the data date; how progress shows on the diagram and the Gantt; out-of-sequence progress.
 
-Already known: a data date moved backwards past recorded progress is not checked (`docs/TECH_DEBT.md` #586). The finished part of a
-**critical** bar is drawn in white on the diagram, so completed critical work disappears (`barInkColour` in `paint.ts`,
-since #689; seen 2027-01-01 once P6 progress imported correctly).
+Already known: a data date moved backwards past recorded progress is not checked (`docs/TECH_DEBT.md` #586).
 
 ### 3. Logic diagram: drawing and linking
 
