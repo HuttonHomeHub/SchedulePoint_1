@@ -17,6 +17,8 @@ export const GANTT_LOGIC_PANE_STORAGE_KEY = 'schedulepoint:gantt-logic-pane';
 const MIN_HEIGHT = 120;
 const MAX_HEIGHT = 480;
 const DEFAULT_HEIGHT = 210;
+/** What the chart keeps whatever the pane asks for: its 350 px floor (ADR-0092) and the gap between them. */
+const CHART_KEEPS = 358;
 
 const CELL = 'px-2 py-1 whitespace-nowrap';
 const HEADING = 'text-muted-foreground px-2 py-1 text-left whitespace-nowrap';
@@ -94,8 +96,12 @@ export function GanttLogicPane({
       data-gantt-logic-pane
       // On a short window the chart needs all the room, so the pane steps aside. `Logic` on the bar at
       // the foot still opens the same links.
-      className="border-border ws-short:hidden flex max-h-1/2 shrink-0 flex-col border-t"
-      style={open ? { height: prefs.size } : undefined}
+      className="border-border ws-short:hidden flex min-h-9 shrink-0 flex-col overflow-hidden border-t"
+      style={
+        open
+          ? { height: prefs.size, maxHeight: `calc(100% - ${String(CHART_KEEPS)}px)` }
+          : undefined
+      }
     >
       {open ? (
         <PanelResizer
