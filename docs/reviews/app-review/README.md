@@ -11,7 +11,7 @@ session can carry on. Start at "Where we are".
 | 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
 | 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                        |
 | 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).    |
-| 4. Area 3, Logic diagram: drawing and linking | **Next**, on `claude/app-review-diagram`. Not started.                                           |
+| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). **Waiting for the owner to choose.**            |
 
 ## How each area is done
 
