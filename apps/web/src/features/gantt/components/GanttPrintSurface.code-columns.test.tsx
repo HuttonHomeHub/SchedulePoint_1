@@ -85,6 +85,7 @@ describe('GanttPrintSurface — code columns', () => {
       'Duration',
       'Start',
       'Finish',
+      'Done',
       'Float left',
     ]);
     expect(container.querySelector('.gantt-print-omitted')).toBeNull();
@@ -92,15 +93,16 @@ describe('GanttPrintSurface — code columns', () => {
 
   it('heads each column with the type’s name, after the standard headings and before the chart', () => {
     const headers = headersOf(render_([column('trade', 'Trade'), column('area', 'Area')]));
-    expect(headers.slice(0, 6)).toEqual([
+    expect(headers.slice(0, 7)).toEqual([
       'Code',
       'Activity',
       'Duration',
       'Start',
       'Finish',
+      'Done',
       'Float left',
     ]);
-    expect(headers.slice(6, 8)).toEqual(['Trade', 'Area']);
+    expect(headers.slice(7, 9)).toEqual(['Trade', 'Area']);
   });
 
   it('reads each cell as the value’s name, and a summary’s own value', () => {
@@ -110,19 +112,19 @@ describe('GanttPrintSurface — code columns', () => {
       [...(rows.find((r) => r.textContent?.includes(name))?.querySelectorAll('td') ?? [])].map(
         (td) => td.textContent,
       );
-    // Column 7 of the row is the first code cell (six standard columns precede it).
-    expect(cellsOf('First fix')[6]).toBe('Mechanical, electrical and plumbing');
-    expect(cellsOf('Services')[6]).toBe('MEP');
-    expect(cellsOf('Handover')[6]).toBe('—');
+    // Column 8 of the row is the first code cell (seven standard columns precede it).
+    expect(cellsOf('First fix')[7]).toBe('Mechanical, electrical and plumbing');
+    expect(cellsOf('Services')[7]).toBe('MEP');
+    expect(cellsOf('Handover')[7]).toBe('—');
   });
 
-  it('leaves the chart at least 240 px, printing three and naming the rest', () => {
+  it('leaves the chart at least 240 px, printing two and naming the rest', () => {
     const six = ['System', 'Phase', 'Area', 'Trade', 'Zone', 'Block'].map((n) => column(n, n));
     const container = render_(six);
-    expect(headersOf(container).slice(6, 9)).toEqual(['System', 'Phase', 'Area']);
-    expect(headersOf(container)).not.toContain('Trade');
+    expect(headersOf(container).slice(7, 9)).toEqual(['System', 'Phase']);
+    expect(headersOf(container)).not.toContain('Area');
     expect(container.querySelector('.gantt-print-omitted')?.textContent).toBe(
-      'Not printed, to leave room for the chart: Trade, Zone, Block.',
+      'Not printed, to leave room for the chart: Area, Trade, Zone, Block.',
     );
     const chart = container.querySelector('thead th:last-child') as HTMLElement;
     expect(parseFloat(chart.style.width)).toBeGreaterThanOrEqual(240);
@@ -163,7 +165,7 @@ describe('GanttPrintSurface — code columns', () => {
         }
       />,
     ).container;
-    expect(headersOf(container)).not.toContain('Trade');
+    expect(headersOf(container)).not.toContain('Area');
     expect(container.querySelector('.gantt-print-omitted')?.textContent).toBe(
       'Not printed, to leave room for the chart: Trade, Area.',
     );

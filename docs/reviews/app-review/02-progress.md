@@ -71,6 +71,24 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
     built (`docs/specs/undo-redo/`).
 12. **The Gantt's table has no progress column**, though the bars show it.
 
+## What was changed
+
+| #   | Now                                                                                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | Saving on the Progress tab recalculates, like every other edit.                                                     |
+| 2   | A Contributor's save recalculates too. Others with the plan open see it in about 20 seconds, with a line saying so. |
+| 3   | A percentage fills in the actual start, visibly, and it can be changed.                                             |
+| 5   | Progress is drawn at every zoom.                                                                                    |
+| 6   | Moving the data date recalculates, and says how many activities have work reported after the new date.              |
+| 7   | Finished work is never critical.                                                                                    |
+| 8   | A summary shows the progress of the work inside it, weighted by duration.                                           |
+| 9   | Activities are in date order within each WBS level, in the table, the Gantt and the CSV.                            |
+| 10  | A Contributor's selection bar holds Progress and Notes, not the editing buttons. Row menus still shade them.        |
+| 11  | Progress can be undone and redone by whoever is editing.                                                            |
+| 12  | The Gantt's table has a Done column. It can be hidden and sorted, and starts hidden on a small laptop.              |
+
+Left: summaries exported to P6 or Project still carry no progress.
+
 ## Not tested
 
 - The effect on earned value, and the three rules for out-of-sequence work (area 11).

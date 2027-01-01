@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { PlanSummary } from '@repo/types';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { useCreatePlan, useUpdatePlan } from '../api/use-plans';
 import {
@@ -28,6 +28,7 @@ export function PlanFormDialog({
   onClose,
   plan,
   onCreated,
+  reported,
 }: {
   orgSlug: string;
   projectId: string;
@@ -36,6 +37,8 @@ export function PlanFormDialog({
   plan?: PlanSummary;
   /** Called with the new plan after a successful create (for post-create orientation). */
   onCreated?: (created: PlanSummary) => void;
+  /** The actual dates already reported in this plan, so moving the data date before one is noticed. */
+  reported?: readonly string[];
 }): React.ReactElement {
   const isEdit = plan !== undefined;
   return (
@@ -52,6 +55,7 @@ export function PlanFormDialog({
         plan={plan}
         onClose={onClose}
         onCreated={onCreated}
+        reported={reported}
       />
     </Dialog>
   );
@@ -68,6 +72,7 @@ function PlanForm({
   plan,
   onClose,
   onCreated,
+  reported,
 }: {
   orgSlug: string;
   projectId: string;
@@ -75,6 +80,7 @@ function PlanForm({
   plan: PlanSummary | undefined;
   onClose: () => void;
   onCreated: ((created: PlanSummary) => void) | undefined;
+  reported: readonly string[] | undefined;
 }): React.ReactElement {
   const isEdit = plan !== undefined;
   const create = useCreatePlan(orgSlug, projectId);
@@ -85,6 +91,7 @@ function PlanForm({
   const {
     register,
     handleSubmit,
+    control,
     formState: { errors },
   } = useForm<PlanFormValues>({
     resolver: zodResolver(planFormSchema),
@@ -95,6 +102,11 @@ function PlanForm({
       plannedStart: plan ? (plan.plannedStart ?? '') : defaultPlanStart(),
     },
   });
+
+  // Allowed, and said before it is saved: the work keeps the dates it was reported with, but they are
+  // then after the date the plan is calculated from, which the health check counts as invalid.
+  const dataDate = useWatch({ control, name: 'plannedStart' });
+  const stranded = dataDate === '' ? 0 : (reported ?? []).filter((day) => day > dataDate).length;
 
   const onSubmit = handleSubmit((values) => {
     if (isEdit) {
@@ -161,6 +173,12 @@ function PlanForm({
         error={errors.plannedStart?.message}
         {...register('plannedStart')}
       />
+      {stranded > 0 ? (
+        <p role="status" className="text-warning-text text-sm">
+          {stranded === 1 ? '1 activity has' : `${String(stranded)} activities have`} work reported
+          after this date. {stranded === 1 ? 'It keeps its' : 'They keep their'} reported dates.
+        </p>
+      ) : null}
       <TextareaField
         label="Description (optional)"
         error={errors.description?.message}

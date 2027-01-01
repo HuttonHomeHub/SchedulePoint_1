@@ -60,6 +60,31 @@ const withoutDerivedDuration = (key: string, value: unknown): unknown =>
     ? undefined
     : value;
 
+/**
+ * Finished work stopped being critical on 2027-01-01 (the owner's choice), which these hashes pre-date.
+ * The same rule again: the old mark is put back on completed activities, and the two counts it feeds,
+ * before hashing. Matching the ORIGINAL hashes then proves that mark is all that changed.
+ */
+type Output = ReturnType<typeof levelSchedule>;
+function withFinishedWorkCritical(output: Output, finished: ReadonlySet<string>): Output {
+  let restored = 0;
+  const results = output.results.map((result) => {
+    if (!finished.has(result.activityId) || result.totalFloat > 0) return result;
+    restored += 1;
+    return { ...result, isCritical: true };
+  });
+  const { criticalCount } = output.summary;
+  return {
+    ...output,
+    results,
+    // Absent stays absent: a key the hashed output never had would change the hash by itself.
+    summary:
+      criticalCount === undefined
+        ? output.summary
+        : { ...output.summary, criticalCount: criticalCount + restored },
+  };
+}
+
 describe('levelSchedule — hot-resource and scale-plan output is byte-identical to before M2.5', () => {
   const spec = scaleSpec({ activities: 2000 });
   const { activities, edges, options } = specToEngineInput(spec);
@@ -70,6 +95,7 @@ describe('levelSchedule — hot-resource and scale-plan output is byte-identical
     anchor: 'PLACED' as const,
   };
   const network = computeSchedule(activities, edges, options);
+  const finished = new Set(activities.filter((a) => a.actualFinish != null).map((a) => a.id));
 
   const hotAssignments: EngineAssignment[] = activities
     .filter(
@@ -105,7 +131,9 @@ describe('levelSchedule — hot-resource and scale-plan output is byte-identical
           );
           expect(
             createHash('sha256')
-              .update(JSON.stringify(output, withoutDerivedDuration))
+              .update(
+                JSON.stringify(withFinishedWorkCritical(output, finished), withoutDerivedDuration),
+              )
               .digest('hex'),
           ).toBe(FROZEN[key]);
         },

@@ -44,6 +44,7 @@ import {
   type NodeMark,
   type CriticalityRung,
   laneAtScreenY,
+  LABEL_MIN_PX_PER_DAY,
   progressGeometry,
   rectsIntersect,
   rowReservesTextRows,
@@ -68,7 +69,6 @@ import {
   WRAP_LINE_H,
   LANE_HEIGHT,
   MILESTONE_RADIUS,
-  PROGRESS_MIN_PX_PER_DAY,
   type LagRun,
   type Point,
   type Rect,
@@ -1034,8 +1034,8 @@ function paintNodes(
  * Progress (`percentComplete`): a shape-bounded band along the bar bottom + a band-height
  * hairline divider at the progress front, drawn in one dark ink on every bar,
  * because a thin bar's band covers its whole height and is read against the page. Drawn at the bar's
- * alpha (a dimmed bar's detail recedes with it) and culled below `PROGRESS_MIN_PX_PER_DAY` /
- * on too-narrow bars — the label LOD philosophy. Everything here is rects, lines and one rounded
+ * alpha (a dimmed bar's detail recedes with it) and left off
+ * bars too short to show it. Everything here is rects, lines and one rounded
  * path — no shadow/blur (the ADR-0026 draw budget).
  */
 function drawRefreshedBar(
@@ -1086,7 +1086,10 @@ function drawRefreshedBar(
   // one dark ink over the bar's own full height, with a hairline divider at the front standing
   // 2 px proud top and bottom — a **shape** cue (WCAG 1.4.1) that survives at this thickness where
   // the old in-bar divider, clamped to a band that no longer exists, would not.
-  if (view.pxPerDay >= PROGRESS_MIN_PX_PER_DAY) {
+  // Drawn at every zoom. It was cut with the labels below 4 px a day, so a large plan opened with all its
+  // finished work looking untouched. A bar too short to show a part of is left alone
+  // (`PROGRESS_MIN_BAR_PX`), and the divider is left off where it would only blur.
+  {
     const progress = progressGeometry(line, activity.percentComplete ?? 0);
     if (progress) {
       // One dark ink for every bar, not the bar's paired label ink. The band is the bar's whole height,
@@ -1095,7 +1098,8 @@ function drawRefreshedBar(
       ctx.fillStyle = palette.labelInside;
       const { band, front } = progress;
       ctx.fillRect(band.x, band.y, band.w, band.h);
-      if (front) ctx.fillRect(front.x, front.y, front.w, front.h);
+      if (front && view.pxPerDay >= LABEL_MIN_PX_PER_DAY)
+        ctx.fillRect(front.x, front.y, front.w, front.h);
     }
   }
   ctx.globalAlpha = 1; // outline + badges stay full-strength even on a dimmed bar

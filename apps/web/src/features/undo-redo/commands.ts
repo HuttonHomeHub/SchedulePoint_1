@@ -496,6 +496,58 @@ export function updateCommand(params: {
   });
 }
 
+/** What a progress report writes. The status is the server's, worked out from these. */
+const PROGRESS_KEYS = [
+  'percentComplete',
+  'actualStart',
+  'actualFinish',
+  'remainingDurationMinutes',
+  'suspendDate',
+  'resumeDate',
+] as const satisfies readonly (keyof ActivitySummary)[];
+
+/** One activity's progress, as the server holds it. */
+export type ProgressState = Pick<ActivitySummary, (typeof PROGRESS_KEYS)[number]>;
+
+export type WriteProgressFn = (input: {
+  activityId: string;
+  version: number;
+  state: ProgressState;
+}) => Promise<ActivitySummary>;
+
+/**
+ * Reverse a **progress report** (2027-01-01, the owner's choice; ADR-0048 had left progress out).
+ * Recorded only for somebody holding the edit control, whose stack this is. The stack's single-writer
+ * rule still holds: a Contributor may report on the same activity in between, and the check every step
+ * makes then finds a state it does not recognise and leaves their report alone.
+ */
+export function progressCommand(params: {
+  write: WriteProgressFn;
+  before: ActivitySummary;
+  after: ActivitySummary;
+}): Command {
+  const { write, before, after } = params;
+  return {
+    label: `Progress of “${before.name}”`,
+    subjects: [after.id],
+    ...fieldStep({
+      id: after.id,
+      name: before.name,
+      fields: PROGRESS_KEYS,
+      before,
+      after,
+      saved: after,
+      write: (target, row) =>
+        write({ activityId: row.id, version: row.version, state: pick(target, PROGRESS_KEYS) }),
+    }),
+  };
+}
+
+/** Whether a saved report changed anything an undo could put back. */
+export function progressChanged(before: ActivitySummary, after: ActivitySummary): boolean {
+  return PROGRESS_KEYS.some((key) => before[key] !== after[key]);
+}
+
 /**
  * Reverse **Make milestone…** (ADR-0162 decision 4): a plain `PATCH {version, type}` each way.
  *

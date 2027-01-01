@@ -85,6 +85,12 @@ type TabKey = ActivityEditorTab;
 /** What a Save explains itself with while it is busy only because another scope's save is finishing. */
 const ANOTHER_SAVE_FINISHING = 'Another save is finishing.';
 
+/** Why a summary's reported progress is shut. */
+const SUMMARY_PROGRESS = {
+  writable: false,
+  reason: 'A summary’s progress is worked out from the activities inside it.',
+} as const;
+
 /** The Progress tab's three panels, each of which saves and fails on its own. */
 type PanelSlot = 'progress' | 'measure' | 'steps';
 
@@ -123,7 +129,8 @@ export function ActivityEditorSession({
   planId,
   onClose,
   saves,
-  gating,
+  gating: planGating,
+  dataDate = null,
   intent,
   activity,
   calendars = [],
@@ -142,6 +149,18 @@ export function ActivityEditorSession({
   onReparented,
 }: ActivityEditorSessionProps): React.ReactElement {
   const announce = useAnnounce();
+  // A summary's progress is worked out from what is inside it, so there is nothing to report on it.
+  const gating =
+    activity.type === 'WBS_SUMMARY' && planGating.progress.writable
+      ? { ...planGating, progress: { ...planGating.progress, ...SUMMARY_PROGRESS } }
+      : planGating;
+  // The day it was due to start, or the data date if that is earlier: an actual may not be later.
+  const suggestedStart =
+    dataDate === null
+      ? null
+      : activity.earlyStart !== null && activity.earlyStart < dataDate
+        ? activity.earlyStart
+        : dataDate;
   const [active, setActive] = useState<TabKey>(intent?.tab ?? 'general');
   /**
    * The failing scope and its message — **scoped**, not one dialog-level banner.
@@ -1117,6 +1136,7 @@ export function ActivityEditorSession({
                     error={progressAlert(panelErrors.progress)}
                     refusal={panelErrors.progress?.refusal ?? null}
                     formRef={progressFormRef}
+                    suggestedStart={suggestedStart}
                   />
                   <ValueMeasurePanel
                     form={measure.form}

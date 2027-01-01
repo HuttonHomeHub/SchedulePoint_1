@@ -84,7 +84,8 @@ machine-readable list of adjustments the server applied to keep a write
 self-consistent (the write still succeeds and `data` reflects the corrected
 value). Today the progress endpoint (`PATCH …/activities/:id/progress`) emits
 `meta.warnings` (`{ code, message }`, `ProgressWarning`) when it repairs a
-complete activity — `COMPLETE_WITHOUT_FINISH` (finish set to the data date) or
+complete activity — `PROGRESS_WITHOUT_START` (work reported with no start: filled in as the day it was
+due to start, or the data date if earlier), `COMPLETE_WITHOUT_FINISH` (finish set to the data date) or
 `REMAINING_ON_COMPLETE` (remaining forced to zero) — per ADR-0035 §6. An
 ordinary write omits `meta` entirely.
 
@@ -260,7 +261,8 @@ create/update/delete/restore, `…/activities/positions`, `…/activities/parent
 create/update/delete, cross-plan dependency create/delete (on the **successor**
 plan), and `…/schedule/recalculate` — additionally require holding the pen and
 return **423 `PLAN_EDIT_LOCK_REQUIRED`** otherwise (distinct from the 409 version
-clash). The Contributor progress path (`…/activities/:id/progress`), all reads,
+clash). The Contributor progress path (`…/activities/:id/progress`), the
+`…/schedule/recalculate-after-progress` that follows it, all reads,
 and plan-metadata `PATCH …/plans/:id` are **not** pen-gated.
 
 The write-gate is **behind a staged-rollout flag** `PLAN_EDIT_LOCK_ENFORCED`
@@ -537,6 +539,12 @@ single-plan recalculation whenever the plan has any active cross-plan edge, so
 `POST …/plans/:planId/schedule/recalculate` is affected as well as
 `…/recalculate-programme`. A plan with no cross-plan edges is unaffected in
 either route, and no request or response shape changes.
+
+**After a progress report.** `POST …/plans/:planId/schedule/recalculate-after-progress` does what
+`…/schedule/recalculate` does and returns the same summary, for whoever may report progress
+(`activity:update_progress`, so a Contributor) and **without the pen**. It writes only the engine's own
+columns and bumps no row's `version`. A plan's `scheduleComputedAt` says when it was last calculated, so a
+client with the plan open can tell that somebody else's report has moved the dates.
 
 **Near-critical is five working days of the activity's own calendar** (#522, 2026-10-19).
 `isNearCritical` is `0 <` total float `≤ 5` working days, where a working day is the hours-per-day

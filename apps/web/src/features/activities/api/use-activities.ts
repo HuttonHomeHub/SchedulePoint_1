@@ -10,6 +10,7 @@ import {
 
 import { durationWriteFields } from '../model/duration-field';
 import { remainingWriteFields } from '../model/remaining-field';
+import { withSummaryProgress } from '../model/summary-progress';
 import {
   isDurationDerivedType,
   type ActivityFormValues,
@@ -234,7 +235,7 @@ export function activitiesQueryOptions(orgSlug: string, planId: string) {
 }
 
 export function useActivities(orgSlug: string, planId: string): UseQueryResult<ActivitySummary[]> {
-  return useQuery(activitiesQueryOptions(orgSlug, planId));
+  return useQuery({ ...activitiesQueryOptions(orgSlug, planId), select: withSummaryProgress });
 }
 
 export function useCreateActivity(orgSlug: string, planId: string) {
@@ -498,6 +499,39 @@ export function useUpdateActivityProgress(orgSlug: string, planId: string) {
           body: JSON.stringify(progressBody(input)),
         },
       ),
+    onSettled: (_data, _error, input) =>
+      invalidateActivity(queryClient, orgSlug, planId, input.activityId),
+  });
+}
+
+/**
+ * Write one activity's progress exactly as given: what an undo sends. The form's own hook speaks in the
+ * text a person types; this one sends the stored values back, to the minute.
+ */
+export function useWriteActivityProgress(orgSlug: string, planId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      activityId,
+      version,
+      state,
+    }: {
+      activityId: string;
+      version: number;
+      state: Pick<
+        ActivitySummary,
+        | 'percentComplete'
+        | 'actualStart'
+        | 'actualFinish'
+        | 'remainingDurationMinutes'
+        | 'suspendDate'
+        | 'resumeDate'
+      >;
+    }) =>
+      apiFetch<ActivitySummary>(`/organizations/${orgSlug}/activities/${activityId}/progress`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...state, version }),
+      }),
     onSettled: (_data, _error, input) =>
       invalidateActivity(queryClient, orgSlug, planId, input.activityId),
   });

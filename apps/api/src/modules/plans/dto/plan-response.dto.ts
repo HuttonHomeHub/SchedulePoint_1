@@ -149,6 +149,13 @@ export class PlanResponseDto implements PlanSummary {
   calendarId!: string | null;
 
   @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the plan’s dates were last calculated (ISO instant), or null if never.',
+  })
+  scheduleComputedAt!: string | null;
+
+  @ApiProperty({
     description:
       'True when a scheduling input changed after the last recalculation, so the computed dates may ' +
       'be behind the plan. False for a plan that has never been calculated. The same rule the ' +
@@ -199,6 +206,7 @@ export class PlanResponseDto implements PlanSummary {
       swimlaneCodeTypeId: entity.swimlaneCodeTypeId,
       plannedStart: entity.plannedStart ? formatCalendarDate(entity.plannedStart) : null,
       calendarId: entity.calendarId,
+      scheduleComputedAt: entity.scheduleComputedAt?.toISOString() ?? null,
       editedSinceCalculated: isEditedSinceCalculated(
         entity.scheduleComputedAt,
         entity.scheduleInputsChangedAt,

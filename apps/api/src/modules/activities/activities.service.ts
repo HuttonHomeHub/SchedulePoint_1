@@ -1709,7 +1709,7 @@ export class ActivitiesService {
     // omitted field keeps it. This lets us re-derive status and check the
     // date invariants against the FINAL state, not just what was sent.
     const percentComplete = dto.percentComplete ?? existing.percentComplete;
-    const actualStart = this.resolveDate(dto.actualStart, existing.actualStart);
+    let actualStart = this.resolveDate(dto.actualStart, existing.actualStart);
     let actualFinish = this.resolveDate(dto.actualFinish, existing.actualFinish);
     // Explicit remaining in minutes: provided overrides stored, null clears (derive), omitted keeps.
     //
@@ -1792,6 +1792,22 @@ export class ActivitiesService {
     // (ADR-0035 §6): the write still succeeds and the resource reflects the corrected value, but the
     // client gets a machine-readable signal that a field it sent (or implied) was overridden.
     const warnings: ProgressWarning[] = [];
+    // Work that is part done has started. Without a start the activity read "In progress" while its bar
+    // stayed wherever it was planned, often months ahead. Taken from the plan: the day it was due to
+    // start, or the data date if that is earlier. A summary's progress is not reported, so it is left.
+    if (
+      percentComplete > 0 &&
+      actualStart === null &&
+      dataDate !== null &&
+      existing.type !== 'WBS_SUMMARY'
+    ) {
+      const planned = existing.earlyStart;
+      actualStart = planned !== null && planned < dataDate ? planned : dataDate;
+      warnings.push({
+        code: 'PROGRESS_WITHOUT_START',
+        message: 'Actual start was filled in from the plan because work has been reported.',
+      });
+    }
     const isComplete = actualFinish !== null || percentComplete >= 100;
     // N08 — complete without an actual finish (ADR-0035 §6): repair the finish to the data date + warn.
     if (isComplete && actualFinish === null && actualStart !== null && dataDate !== null) {

@@ -180,7 +180,7 @@ describe('buildRows', () => {
   });
 
   it('emits no bucket unless asked, whatever the plan looks like', () => {
-    const loose = anActivity({ id: 'loose', laneIndex: 9 });
+    const loose = anActivity({ id: 'loose', laneIndex: 9, code: 'Z' });
     expect(ids(buildRows([parent, childA, loose], DEFAULT_GANTT_SORT))).toEqual([
       'p',
       'ca',

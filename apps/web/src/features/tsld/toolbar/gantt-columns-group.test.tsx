@@ -115,7 +115,7 @@ describe('a column width field', () => {
     render(<GanttColumnsGroup columns={bundle()} />);
     // Predecessors is hidden by default; every other resizable column is shown.
     expect(screen.queryByRole('spinbutton', { name: 'Predecessors width' })).toBeNull();
-    for (const name of ['Code', 'Duration', 'Start', 'Finish', 'Float left']) {
+    for (const name of ['Code', 'Duration', 'Start', 'Finish', 'Done', 'Float left']) {
       expect(field(`${name} width`)).toBeInTheDocument();
     }
   });
@@ -470,6 +470,8 @@ describe('the narrow-default reason line', () => {
     const columns = bundle({ hidden: new Set(NARROW_DEFAULT_HIDDEN), narrowDefault: true });
     render(<GanttColumnsGroup columns={columns} />);
     fireEvent.click(screen.getByRole('checkbox', { name: 'Code' }));
-    expect(columns.setHidden).toHaveBeenCalledWith(new Set(['earlyFinish', 'predecessors']));
+    expect(columns.setHidden).toHaveBeenCalledWith(
+      new Set(['earlyFinish', 'progress', 'predecessors']),
+    );
   });
 });

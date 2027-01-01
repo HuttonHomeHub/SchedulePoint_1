@@ -102,10 +102,7 @@ describe('GanttPrintSurface — the Unassigned bucket and code columns', () => {
       <GanttPrintSurface
         columns={VISIBLE_COLUMNS}
         dependencies={[]}
-        codeColumns={[
-          { key: 'area', label: 'Area', status: 'ready', text: () => 'Roof' },
-          { key: 'trade', label: 'Trade', status: 'ready', text: () => 'Finishes' },
-        ]}
+        codeColumns={[{ key: 'area', label: 'Area', status: 'ready', text: () => 'Roof' }]}
         title="North Tower"
         subtitle="As of 2026-01-01"
         activities={ACTIVITIES}
@@ -114,6 +111,6 @@ describe('GanttPrintSurface — the Unassigned bucket and code columns', () => {
     const bucket = [...container.querySelectorAll('tbody td[colspan]')].find((td) =>
       td.textContent?.includes('Unassigned'),
     );
-    expect(bucket?.getAttribute('colspan')).toBe(String(VISIBLE_COLUMNS.length + 2));
+    expect(bucket?.getAttribute('colspan')).toBe(String(VISIBLE_COLUMNS.length + 1));
   });
 });

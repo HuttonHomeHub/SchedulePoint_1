@@ -214,6 +214,28 @@ describe.skipIf(!hasDatabase)('Plan edit-lock write-gate (e2e, enforced)', () =>
     await admin.agent.post(`${base(planId)}/schedule/recalculate`).expect(200);
   });
 
+  it('lets a Contributor recalculate after a report without the pen, and nothing more', async () => {
+    const { actor: admin, orgId } = await adminWithOrg();
+    const contributor = await addMember(orgId, 'contributor@example.com', 'CONTRIBUTOR');
+    const viewer = await addMember(orgId, 'viewer@example.com', 'VIEWER');
+    const planId = await makePlan(admin);
+    await acquire(admin, planId);
+    const a = await makeActivity(admin, planId, 'A', 3);
+    const after = `${base(planId)}/schedule/recalculate-after-progress`;
+
+    await contributor.agent
+      .patch(`/api/v1/organizations/acme/activities/${a.id}/progress`)
+      .send({ percentComplete: 30, version: a.version })
+      .expect(200);
+    await contributor.agent.post(`${base(planId)}/schedule/recalculate`).expect(403);
+    await viewer.agent.post(after).expect(403);
+    await contributor.agent.post(after).expect(200);
+    const row = await prisma.activity.findUniqueOrThrow({ where: { id: a.id } });
+    expect(row.earlyStart).not.toBeNull();
+    // One bump, from the report itself: the recalculation leaves everyone's version alone.
+    expect(row.version).toBe(a.version + 1);
+  });
+
   it('gates the positions batch on the pen', async () => {
     const { actor: admin, orgId } = await adminWithOrg();
     const planner = await addMember(orgId, 'planner@example.com', 'PLANNER');

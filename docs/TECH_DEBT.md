@@ -9363,7 +9363,9 @@ Seen once. That pull request changed the canvas dock and nothing in the activity
 
 A progress save is refused when an actual is after the data date (ADR-0035 §6, N07), but the same state is reachable the other way round: a planner who moves the data date **earlier** than an existing actual leaves a plan the engine would have refused to build, and the only thing that notices is the schedule health check's "Invalid dates" metric. The feature did not change this; it is recorded so that the rule is not read as a guarantee.
 
-**Next:** decide between refusing the move, warning with the count of actuals it strands, or leaving it to the health check; it belongs with the owner's Q1 option (c) if that is ever taken up. **Trigger:** a report of a plan failing the health check after a data-date move, or the work on option (c).
+**Partly done (2027-01-01, app review area 2).** The owner chose a warning: the plan form counts the activities with work reported after the new date, and still saves. The server does not check.
+
+**Next:** nothing planned. **Trigger:** a report of a plan failing the health check after a data-date move made outside the plan form.
 
 ### 587. An Org Admin's force-release is undone by the released editor's open tab within about 30 seconds
 

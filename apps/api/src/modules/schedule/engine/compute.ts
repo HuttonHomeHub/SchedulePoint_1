@@ -731,8 +731,16 @@ export function computeSchedule(
     // end. The guard overrides both the definition and the make-open-ends option. A WBS-summary is never
     // critical either (§24) — its pinned late = early gives it total float 0, and having no edges it is
     // always an open end, so the guard overrides both here as well.
+    //
+    // **Finished work is never critical** (2027-01-01, the owner's choice). It cannot delay anything any
+    // more, but its late dates are its actual ones, so its float is 0 and every completed activity was
+    // marked and counted as critical.
+    const isFinished = progressOf.get(id)!.status === 'COMPLETE';
     const isCritical =
-      !activityIsLoe && !activityIsSummary && (byDefinition || (makeOpenEndsCritical && isOpenEnd));
+      !activityIsLoe &&
+      !activityIsSummary &&
+      !isFinished &&
+      (byDefinition || (makeOpenEndsCritical && isOpenEnd));
     // Near-critical stays total-float-based and never overlaps critical: a positive-but-small float that
     // is not already flagged critical. On the default path (threshold 0) this equals the old predicate.
     // The band is five working days of the activity's OWN calendar (#522): the float above is working

@@ -1,5 +1,5 @@
 import type { ActivityStep, ActivitySummary } from '@repo/types';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useWatch, type UseFieldArrayReturn, type UseFormReturn } from 'react-hook-form';
 
 import type { ScopeGate } from '../lib/activity-editor-gating';
@@ -78,6 +78,7 @@ export function ReportedProgressPanel({
   error,
   refusal,
   formRef,
+  suggestedStart = null,
 }: {
   form: UseFormReturn<ProgressFormValues>;
   isDirty: boolean;
@@ -98,6 +99,8 @@ export function ReportedProgressPanel({
   refusal: ProgressRefusal | null;
   /** The host reads the form's elements to place a refusal and to judge whether moving focus is safe. */
   formRef: React.Ref<HTMLFormElement>;
+  /** The day to fill in as the actual start when work is reported without one; null when unknown. */
+  suggestedStart?: string | null;
 }): React.ReactElement {
   const values = useWatch({ control: form.control }) as ProgressFormValues;
 
@@ -119,6 +122,32 @@ export function ReportedProgressPanel({
     });
     return () => subscription.unsubscribe();
   }, [form, refusal]);
+
+  // Work that is part done has started, so a percentage fills in the start, where it can be seen and
+  // changed before saving. Taken back if the percentage returns to 0 and nobody has touched the date.
+  const filled = useRef<string | null>(null);
+  const [filledIn, setFilledIn] = useState(false);
+  useEffect(() => {
+    const subscription = form.watch((now, { name, type }) => {
+      if (name === 'actualStart' && type === 'change') {
+        filled.current = null;
+        setFilledIn(false);
+        return;
+      }
+      if (name !== 'percentComplete' || type !== 'change' || suggestedStart === null) return;
+      const started = (now.percentComplete ?? 0) > 0;
+      if (started && !now.actualStart) {
+        filled.current = suggestedStart;
+        setFilledIn(true);
+        form.setValue('actualStart', suggestedStart, { shouldDirty: true, shouldValidate: true });
+      } else if (!started && filled.current !== null && now.actualStart === filled.current) {
+        filled.current = null;
+        setFilledIn(false);
+        form.setValue('actualStart', '', { shouldDirty: true, shouldValidate: true });
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, suggestedStart]);
 
   return (
     <form
@@ -159,6 +188,9 @@ export function ReportedProgressPanel({
           <TextField
             label="Actual start"
             type="date"
+            {...(filledIn
+              ? { hint: 'Filled in from the plan. Change it if work started on another day.' }
+              : {})}
             error={form.formState.errors.actualStart?.message}
             {...form.register('actualStart')}
           />

@@ -47,6 +47,7 @@ export const DEFAULT_COLUMN_WIDTHS: Readonly<Record<ResizableColumnKey, number>>
   duration: 84,
   earlyStart: 90,
   earlyFinish: 90,
+  progress: 60,
   totalFloat: 60,
   predecessors: 90,
   swimlane: 110,

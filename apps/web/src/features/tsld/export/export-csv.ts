@@ -5,6 +5,7 @@ import { ACTIVITY_STATUS_LABELS } from '@/lib/activity-status-labels';
 import { barDatesFor, type BarDateSource } from '@/lib/bar-dates';
 import { CONSTRAINT_TYPE_LABELS } from '@/lib/constraint-format';
 import { formatMoney } from '@/lib/format-money';
+import { inProgrammeOrder } from '@/lib/programme-order';
 import { statedDuration } from '@/lib/stated-duration';
 
 /**
@@ -141,38 +142,6 @@ function csvRow(cells: readonly string[]): string {
 const PLAIN_NUMBER = /^-?\d+(?:\.\d+)?$/;
 
 /**
- * Programme order: each WBS summary followed by what it holds, and within one, by start, then finish,
- * then code. The list arrives in no order a reader would recognise, and the file kept it.
- */
-export function inProgrammeOrder(activities: readonly ActivitySummary[]): ActivitySummary[] {
-  const ids = new Set(activities.map((a) => a.id));
-  const childrenOf = new Map<string | null, ActivitySummary[]>();
-  for (const activity of activities) {
-    const parent =
-      activity.parentId !== null && ids.has(activity.parentId) ? activity.parentId : null;
-    const list = childrenOf.get(parent);
-    if (list === undefined) childrenOf.set(parent, [activity]);
-    else list.push(activity);
-  }
-  // An undated activity goes last among its siblings, not first.
-  const key = (a: ActivitySummary): string => {
-    const { start, finish } = barDatesFor(a, CSV_BAR_DATE_SOURCE);
-    return `${start ?? '9999'}|${finish ?? '9999'}|${a.code ?? ''}|${a.id}`;
-  };
-  const ordered: ActivitySummary[] = [];
-  const visit = (parent: string | null): void => {
-    const keyed = (childrenOf.get(parent) ?? []).map((a) => [key(a), a] as const);
-    keyed.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    for (const [, activity] of keyed) {
-      ordered.push(activity);
-      visit(activity.id);
-    }
-  };
-  visit(null);
-  return ordered;
-}
-
-/**
  * Build the Schedule CSV string for a plan's activities. When `scope` is `'matching'` and an `isMatching`
  * predicate is supplied, only the matching (lens-narrowed) activities are written (CQ-3); otherwise every
  * activity is. `resolveWbsParent` resolves the WBS-parent column client-side from the caller's full list.
@@ -190,8 +159,8 @@ export function buildScheduleCsv(
   const { scope, resolveWbsParent, isMatching } = options;
   const rows =
     scope === 'matching' && isMatching
-      ? inProgrammeOrder(activities).filter((a) => isMatching(a))
-      : inProgrammeOrder(activities);
+      ? inProgrammeOrder(activities, CSV_BAR_DATE_SOURCE).filter((a) => isMatching(a))
+      : inProgrammeOrder(activities, CSV_BAR_DATE_SOURCE);
   const ctx: CsvCellContext = { resolveWbsParent };
 
   const lines: string[] = [csvRow(SCHEDULE_COLUMNS.map((column) => column.header))];

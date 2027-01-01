@@ -113,6 +113,12 @@ export const GANTT_COLUMNS: readonly GanttColumn[] = [
     },
   },
   {
+    key: 'progress',
+    label: 'Done',
+    align: 'right',
+    value: (a) => `${String(a.percentComplete)}%`,
+  },
+  {
     // **`Float left`, reading `remainingFloat`** (M-E-T7). The bars in this grid are drawn on the
     // chosen basis, so the float that matches the picture is the slack left from where the bar IS
     // — not from where the network would have put it. The label changes in the same commit as the

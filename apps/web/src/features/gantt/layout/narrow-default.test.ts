@@ -33,6 +33,7 @@ const WIDE_SEED =
   DEFAULT_COLUMN_WIDTHS.duration +
   DEFAULT_COLUMN_WIDTHS.earlyStart +
   DEFAULT_COLUMN_WIDTHS.earlyFinish +
+  DEFAULT_COLUMN_WIDTHS.progress +
   DEFAULT_COLUMN_WIDTHS.totalFloat +
   ACTIONS_COLUMN_WIDTH +
   GRID_END_GUTTER;
@@ -102,6 +103,7 @@ describe('resolveHiddenColumns', () => {
       WIDE_SEED -
         DEFAULT_COLUMN_WIDTHS.code -
         DEFAULT_COLUMN_WIDTHS.earlyFinish -
+        DEFAULT_COLUMN_WIDTHS.progress -
         (DEFAULT_NAME_WIDTH - NAME_COLUMN_MIN_WIDTH),
     );
     // A 747 px Gantt (1024 window, Explorer open) is under the threshold and the share holds there.

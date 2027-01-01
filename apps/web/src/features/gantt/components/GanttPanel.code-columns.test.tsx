@@ -71,7 +71,7 @@ describe('GanttPanel — code columns', () => {
   it('draws no code column and no extra index without any', () => {
     renderPanel();
     expect(screen.queryByRole('columnheader', { name: 'Trade' })).toBeNull();
-    expect(screen.getByRole('treegrid')).toHaveAttribute('aria-colcount', '7');
+    expect(screen.getByRole('treegrid')).toHaveAttribute('aria-colcount', '8');
   });
 
   it('heads a plain, unsortable column after the standard ones', () => {
@@ -105,12 +105,12 @@ describe('GanttPanel — code columns', () => {
 
   it('counts the code columns in the grid’s indexes so the Timeline cell is where the header says', () => {
     renderPanel([column(), column({ key: 'area', label: 'Area' })]);
-    expect(screen.getByRole('treegrid')).toHaveAttribute('aria-colcount', '9');
+    expect(screen.getByRole('treegrid')).toHaveAttribute('aria-colcount', '10');
     const timelineHeader = screen.getByRole('columnheader', { name: 'Timeline' });
-    expect(timelineHeader).toHaveAttribute('aria-colindex', '9');
+    expect(timelineHeader).toHaveAttribute('aria-colindex', '10');
     const chartCell = within(rowOf('Pour slab'))
       .getAllByRole('gridcell')
-      .find((cell) => cell.getAttribute('aria-colindex') === '9');
+      .find((cell) => cell.getAttribute('aria-colindex') === '10');
     expect(chartCell).toBeDefined();
   });
 

@@ -10,6 +10,24 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2027-01-01 — A progress report moves the dates, whoever makes it
+
+**What was decided** (owner's choice of findings, whole-app review area 2,
+[`reviews/app-review/02-progress.md`](reviews/app-review/02-progress.md)).
+
+- **A Contributor's report recalculates the plan**, through a route of its own that needs no pen (ADR-0028 kept
+  recalculation behind it). The report itself was never pen-gated, and the engine writes only its own columns. Everybody
+  else with the plan open sees the new dates within about 20 seconds, and a line saying whose work moved them.
+- **Part-done work has a start.** A percentage with no actual start fills one in: the day it was due to start, or the
+  data date if that is earlier. The form shows it before saving and it can be changed.
+- **Finished work is never critical.** Only the critical mark and its count change; dates and float do not.
+- **Progress can be undone**, by whoever holds the edit control. This reverses ADR-0048's exclusion. A report somebody
+  else made since is left alone, by the check every step makes (ADR-0176).
+- **A summary's progress is worked out from the work in it**, weighted by duration, in the browser. It is not stored, so
+  an export still carries none.
+- **Lists are in date order within each level of the WBS**, in the Gantt, the activities table and the CSV.
+- **Moving the data date warns and does not refuse** when it would fall before reported work (`TECH_DEBT.md` #586).
+
 ## 2027-01-01 — Import and export follow the other programs' own formats
 
 **What was decided** (owner's choice of findings, whole-app review area 1,

@@ -122,9 +122,9 @@ describe('the hidden-columns param', () => {
     }
   });
 
-  it('narrows the standard default by exactly Code and Finish', () => {
+  it('narrows the standard default by exactly Code, Finish and Done', () => {
     expect([...NARROW_DEFAULT_HIDDEN].sort()).toEqual(
-      [...DEFAULT_HIDDEN_COLUMNS, 'code', 'earlyFinish'].sort(),
+      [...DEFAULT_HIDDEN_COLUMNS, 'code', 'earlyFinish', 'progress'].sort(),
     );
   });
 

@@ -58,7 +58,7 @@ describe('useGanttViewState and the column choice in the address', () => {
     const { result, rerender } = renderHook(() => useGanttViewState());
     act(() => result.current.onHiddenColumnsChange(new Set(NARROW_DEFAULT_HIDDEN)));
     rerender();
-    expect(address.ghide).toBe('code,earlyFinish,predecessors');
+    expect(address.ghide).toBe('code,earlyFinish,progress,predecessors');
   });
 
   it('carries "show all" as a stated choice', () => {
