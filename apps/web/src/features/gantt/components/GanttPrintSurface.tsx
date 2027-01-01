@@ -65,6 +65,9 @@ const PRINT_ROW_HEIGHT = 20;
 /** Height of the ruler band inside the repeating table header. */
 const PRINT_RULER_HEIGHT = 26;
 
+/** Room a month's name needs on paper; one that would run off the page is left off. */
+const PRINT_MONTH_LABEL_WIDTH = 42;
+
 /** Print column widths, keyed to the shared `GANTT_COLUMNS` semantics. */
 const PRINT_COLUMN_WIDTHS: Record<string, number> = {
   code: 60,
@@ -281,7 +284,7 @@ export function GanttPrintSurface({
                         }
                         style={{ left: tick.x }}
                       >
-                        {tick.label !== '' ? (
+                        {tick.label !== '' && tick.x + PRINT_MONTH_LABEL_WIDTH <= chartPx ? (
                           <span className="gantt-print-tick-label">{tick.label}</span>
                         ) : null}
                       </span>

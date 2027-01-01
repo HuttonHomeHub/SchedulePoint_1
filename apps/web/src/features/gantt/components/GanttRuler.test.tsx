@@ -69,6 +69,21 @@ describe('GanttRuler', () => {
     expect(ticks(container)).toHaveLength(0);
   });
 
+  it('leaves off a month name that would run past the end of the chart', () => {
+    // 1 Jan to 1 Apr is 90 days, so April starts on the last ten pixels.
+    const { container } = render(<GanttRuler anchorIso="2026-01-01" widthPx={370} pxPerDay={4} />);
+    const names = [...container.querySelectorAll('[data-gantt-month-label]')].map(
+      (label) => label.textContent,
+    );
+    expect(names).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026']);
+    expect(container.querySelectorAll('[data-gantt-month]')).toHaveLength(4);
+  });
+
+  it('keeps the only month name there is', () => {
+    const { container } = render(<GanttRuler anchorIso="2026-01-30" widthPx={20} pxPerDay={4} />);
+    expect(container.querySelectorAll('[data-gantt-month-label]')).toHaveLength(1);
+  });
+
   it('marks the data date only when it is given one', () => {
     const props = { anchorIso: '2026-02-02', widthPx: 200, pxPerDay: 6 };
     const without = render(<GanttRuler {...props} />);

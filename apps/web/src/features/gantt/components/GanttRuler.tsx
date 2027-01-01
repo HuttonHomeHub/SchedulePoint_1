@@ -93,6 +93,11 @@ export function GanttRuler({
     () => buildRulerTicks(anchorIso, widthPx, pxPerDay, labelPitchPx),
     [anchorIso, widthPx, pxPerDay, labelPitchPx],
   );
+  // A name that would run past the chart's end is left off: it would be cut, and it would make a chart
+  // that fits scroll. Unless it is the only one, when a cut name is better than a bare ruler.
+  const labelWidthPx = labelPitchPx - LABEL_GAP_PX;
+  const labelled = ticks.filter((tick) => tick.label !== '');
+  const fits = (x: number): boolean => labelled.length < 2 || x + labelWidthPx <= widthPx;
   // The week labels thin with the reader's text size by the same measurement the months use.
   const weeks = useMemo(
     () =>
@@ -107,7 +112,7 @@ export function GanttRuler({
 
   return (
     <>
-      <div className="relative h-full" aria-hidden="true" data-testid="gantt-ruler">
+      <div className="relative h-full overflow-x-clip" aria-hidden="true" data-testid="gantt-ruler">
         {ticks.map((tick) => (
           <div
             key={`${tick.major ? 'm' : 'd'}-${tick.x}`}
@@ -123,7 +128,7 @@ export function GanttRuler({
             }
             style={{ left: tick.x }}
           >
-            {tick.label !== '' ? (
+            {tick.label !== '' && fits(tick.x) ? (
               <span
                 data-gantt-month-label
                 className={cn(
