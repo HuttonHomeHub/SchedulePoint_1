@@ -85,7 +85,7 @@ in November, with no way to change it. Not checked: whether an imported plan ope
 ### 2. Progress
 
 - Percent complete, remaining duration, actual start and finish, suspend and resume (the Progress tab).
-- Percent complete from the quick card on the diagram; progress in the Gantt's cells.
+- Percent complete from the quick card on the diagram. (The Gantt's table has no progress column.)
 - How earned value is measured; weighted steps.
 - Moving the data date; how progress shows on the diagram and the Gantt; out-of-sequence progress.
 
