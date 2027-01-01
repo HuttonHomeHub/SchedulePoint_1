@@ -6,10 +6,10 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step                         | State                                                                                            |
-| ---------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
-| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). The owner chose all but 9 and 11; **being fixed**.    |
+| Step                         | State                                                                                                                 |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                      |
+| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). Fixed, all but 9 and 11; **waiting for the owner to try it on port 3003**. |
 
 ## How each area is done
 
@@ -89,7 +89,9 @@ in November, with no way to change it. A large import opens arranged in lanes (c
 - How earned value is measured; weighted steps.
 - Moving the data date; how progress shows on the diagram and the Gantt; out-of-sequence progress.
 
-Already known: a data date moved backwards past recorded progress is not checked (`docs/TECH_DEBT.md` #586).
+Already known: a data date moved backwards past recorded progress is not checked (`docs/TECH_DEBT.md` #586). The finished part of a
+**critical** bar is drawn in white on the diagram, so completed critical work disappears (`barInkColour` in `paint.ts`,
+since #689; seen 2027-01-01 once P6 progress imported correctly).
 
 ### 3. Logic diagram: drawing and linking
 

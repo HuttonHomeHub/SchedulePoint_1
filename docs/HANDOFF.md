@@ -8,7 +8,7 @@ epic boundary; its history is in git.
 ## The current work: a review of the whole app, one area at a time (the owner, 2027-01-01)
 
 Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
-The order is agreed and area 1 (import and export) is reviewed; the owner chose findings 1 to 8, 10 and 12 to 15, being fixed on `claude/app-review-map`. Change nothing in the app until the owner has
+The order is agreed and area 1 (import and export) is reviewed; the owner chose findings 1 to 8, 10 and 12 to 15, built on `claude/app-review-map` and on port 3003 for the owner to try before the pull request merges. Change nothing in the app until the owner has
 chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
 
 ## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
