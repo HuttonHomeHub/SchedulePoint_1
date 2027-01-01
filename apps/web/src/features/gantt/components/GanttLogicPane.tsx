@@ -92,7 +92,9 @@ export function GanttLogicPane({
       as="section"
       aria-label="Logic of the selected activity"
       data-gantt-logic-pane
-      className="border-border relative flex max-h-1/2 shrink-0 flex-col border-t"
+      // On a short window the chart needs all the room, so the pane steps aside. `Logic` on the bar at
+      // the foot still opens the same links.
+      className="border-border ws-short:hidden flex max-h-1/2 shrink-0 flex-col border-t"
       style={open ? { height: prefs.size } : undefined}
     >
       {open ? (
@@ -111,7 +113,7 @@ export function GanttLogicPane({
               ? prefs.size
               : layoutSize(pane).height - pointInLayout(event, pane).y;
           }}
-          className="absolute inset-x-0 -top-1 z-10"
+          className="bg-border/60 hover:bg-border focus-visible:bg-ring"
         />
       ) : null}
       <div className="bg-muted border-border flex min-h-9 shrink-0 items-center gap-2 border-b px-2">
@@ -121,6 +123,8 @@ export function GanttLogicPane({
           size="sm"
           aria-expanded={open}
           aria-controls={open ? bodyId : undefined}
+          // Not "Logic" alone: the bar at the foot of the plan has a button of that name.
+          aria-label="Logic pane"
           onClick={open ? prefs.collapse : prefs.expand}
         >
           {open ? (
@@ -206,7 +210,7 @@ function GoTo({
       type="button"
       aria-label={`Go to ${name}`}
       onClick={() => onGoTo(id)}
-      className="text-info-text focus-visible:ring-ring min-h-6 rounded-sm text-left underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-none"
+      className="text-info-text focus-visible:ring-ring min-h-6 rounded-sm text-left underline underline-offset-2 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-(--control-h)"
     >
       {name}
     </button>

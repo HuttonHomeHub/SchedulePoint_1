@@ -20,6 +20,8 @@
   the shared zoom preset, so Zoom out, Zoom in and Fit to plan work here as well as in the diagram. Stage rows are bands,
   done work is blue (`--canvas-bar-done`), and a cell that may not be edited is no longer filled.
   `docs/specs/gantt-polish/`.
+- **Amended:** 2027-01-01 — a pane under the chart says why the selected activity sits where it does and lists its
+  links. It reads and navigates; changing a link stays in the editor. `docs/specs/gantt-logic-pane/`.
 - **Amends:** ADR-0059 (its §4 "read-only, no dependency arrows" first ship, and its §2 shared time
   axis extended to the inverse direction), ADR-0093 (discharges the promise it left outstanding)
 - **Builds on:** ADR-0022/0023/0033 (recalculation, dates, scheduling modes), ADR-0028 (the pen),

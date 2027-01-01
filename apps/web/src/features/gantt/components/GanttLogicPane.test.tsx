@@ -102,7 +102,7 @@ describe('GanttLogicPane', () => {
 
   it('folds to its heading and back', () => {
     setup(C);
-    const toggle = screen.getByRole('button', { name: 'Logic' });
+    const toggle = screen.getByRole('button', { name: 'Logic pane' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
