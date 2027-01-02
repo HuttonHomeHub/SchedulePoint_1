@@ -659,10 +659,10 @@ test('undo history survives releasing and retaking the edit lock', async ({ page
 });
 
 /**
- * **An activity added from a dialog is one undo step** (undo-redo M3, spec §2.1).
+ * **An activity added from a dialog or a row is one undo step** (undo-redo M3, spec §2.1).
  *
- * `ActivityCreateDialog` has two hosts — the panel's **New activity** and the Gantt's **Insert
- * activity below** — and neither passed a recorder, so an activity added from either was the one edit
+ * The panel's **New activity** and the Gantt's **Insert activity below** once passed no recorder, so an
+ * activity added from either was the one edit
  * in the plan that Undo skipped. The canvas's draw was recorded all along, which is why nothing
  * looked wrong until somebody added a bar from a dialog and pressed Ctrl+Z.
  *
@@ -670,7 +670,7 @@ test('undo history survives releasing and retaking the edit lock', async ({ page
  * re-create, so the same row has to come back under the same id — a DOM assertion would pass against
  * a redo that quietly minted a new one, which strands every later step that names the old id.
  */
-test('an activity added from either dialog is one undo step, and redo brings the same row back', async ({
+test('an activity added from the panel or the Gantt is one undo step, and redo brings the same row back', async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -710,19 +710,18 @@ test('an activity added from either dialog is one undo step, and redo brings the
       .getByRole('button', { name: /^Actions for/ })
       .click();
     await page.getByRole('menuitem', { name: 'Insert activity below' }).click();
-    const dialog = page.getByRole('dialog', { name: 'New activity' });
-    await dialog.getByLabel('Name').fill('Inserted');
-    await dialog.getByRole('button', { name: 'Create activity' }).click();
-    await expect(dialog).toBeHidden();
-    await expect.poll(() => idOf('Inserted'), { timeout: 20_000 }).toBeTruthy();
-    const created = await idOf('Inserted');
+    // Left with the name it came with: naming it is an edit of its own, and a step of its own.
+    await expect(page.getByRole('textbox', { name: 'Activity, New activity' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => idOf('New activity'), { timeout: 20_000 }).toBeTruthy();
+    const created = await idOf('New activity');
 
-    await expect(undoBtn).toHaveAccessibleName('Undo add “Inserted”');
+    await expect(undoBtn).toHaveAccessibleName('Undo add “New activity”');
     await undoBtn.click();
-    await expect.poll(() => idOf('Inserted'), { timeout: 20_000 }).toBeUndefined();
+    await expect.poll(() => idOf('New activity'), { timeout: 20_000 }).toBeUndefined();
 
     await redoBtn.click();
-    await expect.poll(() => idOf('Inserted'), { timeout: 20_000 }).toBe(created);
+    await expect.poll(() => idOf('New activity'), { timeout: 20_000 }).toBe(created);
     // Backfill, put back by the redo above, was not disturbed by either step.
     expect(await idOf('Backfill')).toBeTruthy();
   });

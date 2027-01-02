@@ -13,6 +13,7 @@ import {
   onboard,
   openPlanId,
   seedActivities,
+  showBaseline,
   showGantt,
   syncClient,
 } from './support';
@@ -167,6 +168,7 @@ test('the Gantt is a peer view of the same schedule, deep-linkable and readable 
 
   // The pinned positive: without it the two assertions below would pass equally on a Gantt that
   // never rendered the column, which is the state they exist to test.
+  await showBaseline(page);
   await expect(
     ganttGrid(page).getByRole('columnheader', { name: 'Start vs baseline' }),
     'no variance column — the baseline did not reach the grid, so nothing below is being tested',

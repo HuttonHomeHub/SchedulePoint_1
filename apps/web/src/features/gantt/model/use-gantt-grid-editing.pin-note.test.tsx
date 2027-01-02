@@ -56,6 +56,7 @@ const NOOP = () => {};
 function setup() {
   const announce = vi.fn();
   const updateFields = vi.fn(() => Promise.resolve(ACTIVITY));
+  const onCellClosed = vi.fn();
   const hook = renderHook(() =>
     useGanttGridEditing({
       activities: ACTIVITIES,
@@ -67,11 +68,11 @@ function setup() {
       isWorkingDay: null,
       updateFields,
       announce,
-      onCellClosed: NOOP,
+      onCellClosed,
       recordUpdate: NOOP,
     }),
   );
-  return { hook, announce, updateFields };
+  return { hook, announce, updateFields, onCellClosed };
 }
 
 /** Open a cell, type a value, commit. */
@@ -89,17 +90,17 @@ async function type(
 }
 
 describe('the typed-date note', () => {
-  it('explains the pin the first time, and is silent afterwards', async () => {
+  it('explains the move the first time, and is silent afterwards', async () => {
     // Verified red by returning the sentence unconditionally: the second commit then repeats it.
     const { hook, announce } = setup();
 
     await type(hook, 'earlyStart', '02 Mar 2026', '04 Mar 2026');
     await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
-    expect(announce.mock.calls[0]![0]).toMatch(/pins the activity there/);
+    expect(announce.mock.calls[0]![0]).toMatch(/moves the activity there/);
 
     await type(hook, 'earlyStart', '04 Mar 2026', '05 Mar 2026');
     await waitFor(() => expect(announce).toHaveBeenCalledTimes(2));
-    expect(announce.mock.calls[1]![0]).not.toMatch(/pins the activity there/);
+    expect(announce.mock.calls[1]![0]).not.toMatch(/moves the activity there/);
   });
 
   it('makes exactly ONE announcement per commit, note and confirmation together', async () => {
@@ -113,7 +114,7 @@ describe('the typed-date note', () => {
   });
 
   it('says a different thing for a typed finish, because it does a different thing', async () => {
-    // ADR-0134 D3: a typed finish writes a DURATION and no constraint. A note saying "pins the
+    // ADR-0134 D3: a typed finish writes a DURATION and no constraint. A note saying it "moves the
     // activity" there would be false, which is worse than silence.
     const { hook, announce } = setup();
 
@@ -121,7 +122,7 @@ describe('the typed-date note', () => {
 
     await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
     expect(announce.mock.calls[0]![0]).toMatch(/changes the duration/);
-    expect(announce.mock.calls[0]![0]).not.toMatch(/pins/);
+    expect(announce.mock.calls[0]![0]).not.toMatch(/moves/);
   });
 
   it('says nothing extra for a cell that is not a date', async () => {
@@ -131,5 +132,66 @@ describe('the typed-date note', () => {
 
     await waitFor(() => expect(announce).toHaveBeenCalledTimes(1));
     expect(announce.mock.calls[0]![0]).toBe('Foundations updated.');
+  });
+});
+
+describe('leaving a cell', () => {
+  it('saves what was typed when the planner clicks elsewhere, and leaves focus alone', async () => {
+    const { hook, updateFields, onCellClosed } = setup();
+    act(() => hook.result.current.begin({ activityId: 'a1', key: 'name' }, 'Foundations'));
+    act(() => hook.result.current.change('Piling'));
+    await act(async () => {
+      hook.result.current.commitAway();
+      await Promise.resolve();
+    });
+    expect(updateFields).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.state.status).toBe('idle');
+    expect(onCellClosed).not.toHaveBeenCalled();
+  });
+
+  it('does not save what Escape threw away, though closing the field blurs it', async () => {
+    const { hook, updateFields } = setup();
+    act(() => hook.result.current.begin({ activityId: 'a1', key: 'name' }, 'Foundations'));
+    act(() => hook.result.current.change('Piling'));
+    const { cancel, commitAway } = hook.result.current;
+    await act(async () => {
+      cancel();
+      commitAway();
+      await Promise.resolve();
+    });
+    expect(updateFields).not.toHaveBeenCalled();
+  });
+
+  it('saves once when Enter closes the field and it blurs on the way out', async () => {
+    const { hook, updateFields } = setup();
+    act(() => hook.result.current.begin({ activityId: 'a1', key: 'name' }, 'Foundations'));
+    act(() => hook.result.current.change('Piling'));
+    const { commit, commitAway } = hook.result.current;
+    await act(async () => {
+      commit();
+      commitAway();
+      await Promise.resolve();
+    });
+    expect(updateFields).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the next cell once this one is saved, and not when it is refused', async () => {
+    const { hook } = setup();
+    const next = { target: { activityId: 'a1', key: 'duration' as const }, seed: '5 d' };
+    act(() => hook.result.current.begin({ activityId: 'a1', key: 'name' }, 'Foundations'));
+    await act(async () => {
+      hook.result.current.commitAndOpen(next);
+      await Promise.resolve();
+    });
+    expect(hook.result.current.state).toMatchObject({ status: 'editing', target: next.target });
+
+    act(() => hook.result.current.begin({ activityId: 'a1', key: 'name' }, 'Foundations'));
+    act(() => hook.result.current.change(''));
+    await act(async () => {
+      hook.result.current.commitAndOpen(next);
+      await Promise.resolve();
+    });
+    expect(hook.result.current.errorMessage).toBe('A name cannot be empty.');
+    expect(hook.result.current.state).toMatchObject({ status: 'error', target: { key: 'name' } });
   });
 });

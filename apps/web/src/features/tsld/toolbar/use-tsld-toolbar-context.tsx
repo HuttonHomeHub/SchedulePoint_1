@@ -1,5 +1,5 @@
 import type { InterchangeReport } from '@repo/interchange';
-import type { ActivitySummary } from '@repo/types';
+import type { ActivitySummary, ActivityType } from '@repo/types';
 import { useMemo, useState } from 'react';
 
 import { buildScheduleCsv } from '../export/export-csv';
@@ -105,6 +105,7 @@ export function useTsldToolbarContext({
   hoursPerDayFor,
   setPlanView = () => {},
   withDiagram = runInPlace,
+  onGanttAdd,
 }: {
   model: PlanWorkspaceModel;
   /**
@@ -204,6 +205,8 @@ export function useTsldToolbarContext({
    * every command is {@link COMMAND_CLASS}. Defaults to running in place, a host with no swap.
    */
   withDiagram?: WithDiagram;
+  /** Add, in the Gantt: a new row at once, where the diagram arms a tool to draw with. */
+  onGanttAdd?: ((type: ActivityType) => void) | undefined;
 }): TsldToolbarContext {
   const { orgSlug, planId } = model;
   const announce = useAnnounce();
@@ -488,6 +491,7 @@ export function useTsldToolbarContext({
     setCanvasZoomPreset,
     setGanttScale,
     ganttShown: planView === 'gantt',
+    ganttControlRef: canvasUi.ganttControlRef,
     requestFit,
     selectedActivityId,
     selectedActivityName: selectedActivity?.name ?? null,
@@ -559,16 +563,18 @@ export function useTsldToolbarContext({
       ganttColumns,
       setPlanView,
       // Tools (pen-gated as a set at the toolbar via authoringEnabled)
-      isAddingActivity: mode === 'add-activity',
-      toggleAddActivity: withDiagram(() =>
-        setMode((m) => (m === 'add-activity' ? 'select' : 'add-activity')),
-      ),
+      isAddingActivity: mode === 'add-activity' && planView !== 'gantt',
+      toggleAddActivity: withDiagram(() => {
+        if (planView === 'gantt') onGanttAdd?.(createType);
+        else setMode((m) => (m === 'add-activity' ? 'select' : 'add-activity'));
+      }),
       // The Add split-button's per-type choice (ADR-0032 M4): pick the kind the next draw creates and
       // arm add mode in one gesture (a picked type always means "draw one now").
       createType,
       setCreateType: withDiagram((type) => {
         setCreateType(type);
-        setMode('add-activity');
+        if (planView === 'gantt') onGanttAdd?.(type);
+        else setMode('add-activity');
       }),
       // Two-click Link tool (ADR-0032 M5): a mode toggle + a persistent FS/SS/FF type. Shown whenever
       // canvas-first authoring is on (shade-don't-hide) and pen-gated as a set with the other tools.
@@ -1053,6 +1059,7 @@ export function useTsldToolbarContext({
     fit,
     plan.plannedStart,
     planView,
+    onGanttAdd,
     model.canProgress,
     setPlanView,
     planId,

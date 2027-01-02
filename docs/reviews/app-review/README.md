@@ -6,13 +6,14 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step                                          | State                                                                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                                                       |
-| 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                                                                              |
-| 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).                                                          |
-| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). Done: #1479, all sixteen.                                                                             |
-| 5. Area 4, Logic diagram: reading and tidying | Reviewed: [findings](04-reading-and-tidying.md). All fifteen fixed on `claude/app-review-reading`, **waiting for the owner to try them** on port 3003. |
+| Step                                          | State                                                                                                                                   |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                                        |
+| 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                                                               |
+| 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).                                           |
+| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). Done: #1479, all sixteen.                                                              |
+| 5. Area 4, Logic diagram: reading and tidying | Reviewed: [findings](04-reading-and-tidying.md). Done: #1480, all fifteen.                                                              |
+| 6. Area 5, Gantt                              | Reviewed: [findings](05-gantt.md). All nineteen fixed on `claude/app-review-gantt`, **waiting for the owner to try them** on port 3003. |
 
 ## How each area is done
 

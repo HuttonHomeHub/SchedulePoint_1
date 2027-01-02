@@ -82,6 +82,32 @@ Also seen, too small to list: the late-start overlay draws the float line after 
 reads a gap of −1d while it is driving; a milestone on the first day is cut in half when the chart is fitted; a name near
 the right-hand edge is left out instead of going on the bar's other side.
 
+## What was changed
+
+| #   | Now                                                                                                                                                      |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Zoom and Fit work however the Gantt was opened.                                                                                                          |
+| 2   | The Activity column opens up to 270 px wide, within the three fifths of the box the table may take. A width the reader has set is kept.                  |
+| 3   | Add puts in a row under the selected one. Link joins two rows pressed in turn. Select and Arrange are shaded: "Only in the diagram view".                |
+| 4   | A typed start moves the activity and keeps its length. 05/03/2026, 5/3, 5 Mar and 2w are read, day first. Dragging the start edge still stretches.       |
+| 5   | The reason is drawn over the rows below.                                                                                                                 |
+| 6   | Clicking away saves. Tab saves and opens the next cell; at the end of the row it closes, so nobody is held in the table. Escape is how not to save.      |
+| 7   | Both work. The date is marked for six seconds, and one the chart does not reach is said to be outside the plan's dates. Today has a line.                |
+| 8   | Data date, Today and Non-working work. The rest are left out of the Gantt's View panel, and shaded where they are buttons on a wide bar.                 |
+| 9   | The chart half of a row that does not match fades, and the row search is on has a line above and below.                                                  |
+| 10  | "It was placed here by hand, before its logic allows", and a warning triangle beside the name of any activity with a conflict.                           |
+| 11  | Zoom keeps the selected bar in the middle, or what was there. The month's name stays in view, and a plan's first month is named.                         |
+| 12  | The button shows and hides the bars and the column, and is the same switch as the diagram's. **A plan's baseline is therefore off here until it is on.** |
+| 13  | One line until something is selected.                                                                                                                    |
+| 14  | The Gantt's own key, listing what the chart is drawing.                                                                                                  |
+| 15  | A row with its name ready to type. It stays under the row it came from until the sort changes, and is given no start, so its links place it.             |
+| 16  | Names sit on top of the lines, which have arrowheads and leave from the end the link's type names. They were all drawn finish to start before.           |
+| 17  | The dates and length are beside the bar while it moves. The message names the working day it lands on.                                                   |
+| 18  | One button in the Activity heading. An address can say "all but these", so it is remembered on a plan of any size.                                       |
+| 19  | Left out of their menus.                                                                                                                                 |
+
+Fixed on the way: a bar drawn at its latest dates no longer has float after it.
+
 ## Not tested
 
 - Touch, a screen reader, Firefox and Safari. Two people in the Gantt at once.

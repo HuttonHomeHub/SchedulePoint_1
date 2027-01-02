@@ -530,6 +530,8 @@ describe('idle cell text gives way to a long-press after a finger or stylus (#46
     begin: vi.fn(),
     change: vi.fn(),
     commit: vi.fn(),
+    commitAway: vi.fn(),
+    commitAndOpen: vi.fn(),
     cancel: vi.fn(),
     errorMessage: null,
     onCellClosed: vi.fn(),

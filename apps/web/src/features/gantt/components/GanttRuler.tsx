@@ -3,6 +3,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   buildRulerTicks,
   buildWeekTicks,
+  leadingMonthLabel,
   MONTH_LABEL_MIN_PITCH_PX,
   monthLabelSamples,
   WEEK_LABEL_MIN_PITCH_PX,
@@ -43,6 +44,10 @@ export interface GanttRulerProps {
   pxPerDay: number;
   /** The data date's offset from the chart's left edge, when there is one to mark. */
   dataDateX?: number | null;
+  /** Where today falls, in chart pixels, or null. */
+  todayX?: number | null;
+  /** The width of the table that covers the chart's left: a month's name stops there, not under it. */
+  stickyLeft?: number;
 }
 
 /**
@@ -68,6 +73,8 @@ export function GanttRuler({
   widthPx,
   pxPerDay,
   dataDateX = null,
+  todayX = null,
+  stickyLeft = 0,
 }: GanttRulerProps): React.ReactElement {
   const probeRef = useRef<HTMLDivElement>(null);
   const [labelPitchPx, setLabelPitchPx] = useState(MONTH_LABEL_MIN_PITCH_PX);
@@ -98,6 +105,13 @@ export function GanttRuler({
   const labelWidthPx = labelPitchPx - LABEL_GAP_PX;
   const labelled = ticks.filter((tick) => tick.label !== '');
   const fits = (x: number): boolean => labelled.length < 2 || x + labelWidthPx <= widthPx;
+  // Each name has the whole of its stretch to sit in, and stays in view while any of it is: zoomed in,
+  // the month's first day is off the left and the days below had no month at all.
+  const leading = pxPerDay > 0 ? leadingMonthLabel(anchorIso, widthPx, ticks, labelPitchPx) : null;
+  const names = [
+    ...(leading === null ? [] : [{ x: 0, label: leading }]),
+    ...labelled.filter((tick) => fits(tick.x)),
+  ].map((name, i, all) => ({ ...name, width: (all[i + 1]?.x ?? widthPx) - name.x }));
   // The week labels thin with the reader's text size by the same measurement the months use.
   const weeks = useMemo(
     () =>
@@ -127,18 +141,25 @@ export function GanttRuler({
                 : 'border-border/50 absolute bottom-0 h-2 border-l'
             }
             style={{ left: tick.x }}
+          />
+        ))}
+        {names.map((name) => (
+          <div
+            key={`n-${String(name.x)}`}
+            data-gantt-month-name
+            className="pointer-events-none absolute top-1.5"
+            style={{ left: name.x, width: name.width }}
           >
-            {tick.label !== '' && fits(tick.x) ? (
-              <span
-                data-gantt-month-label
-                className={cn(
-                  'text-foreground pointer-events-none absolute top-1.5 left-1 leading-none',
-                  MONTH_LABEL_CLASS,
-                )}
-              >
-                {tick.label}
-              </span>
-            ) : null}
+            <span
+              data-gantt-month-label
+              className={cn(
+                'text-foreground sticky block w-fit pl-1 leading-none',
+                MONTH_LABEL_CLASS,
+              )}
+              style={{ left: stickyLeft }}
+            >
+              {name.label}
+            </span>
           </div>
         ))}
         {weeks.map((week) => (
@@ -155,6 +176,13 @@ export function GanttRuler({
             )}
           </div>
         ))}
+        {todayX === null ? null : (
+          <span
+            data-gantt-today
+            className="bg-destructive absolute bottom-0 h-2 w-0.5 -translate-x-1/2"
+            style={{ left: todayX }}
+          />
+        )}
         {dataDateX === null ? null : (
           <span
             data-gantt-data-date

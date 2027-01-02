@@ -9,8 +9,9 @@ epic boundary; its history is in git.
 
 Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
 Area 1 (import and export) is merged as #1476. Area 2 (progress) is merged as #1477 and #1478 (the weekly update sheet, `docs/specs/weekly-progress-sheet/`). Area 3 (logic
-diagram: drawing and linking) is merged as #1479. **Area 4 (logic diagram: reading and tidying) is fixed and waits for the owner to try it: the
-owner chose all fifteen** in [`04-reading-and-tidying.md`](reviews/app-review/04-reading-and-tidying.md), on `claude/app-review-reading`. None of areas 1 to 3 is released. Change nothing in the app until the owner has
+diagram: drawing and linking) is merged as #1479. Area 4 (logic diagram: reading and
+tidying) is merged as #1480. **Area 5 (the Gantt) is fixed and waits for the owner to try it: they chose all nineteen** in
+[`05-gantt.md`](reviews/app-review/05-gantt.md), on `claude/app-review-gantt`. None of areas 1 to 4 is released. Change nothing in the app until the owner has
 chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
 
 ## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
@@ -22,8 +23,8 @@ proposed and parked the same day (draft in `~/sp-ux/shelved/new-look/` on the de
 2. **A logic pane under the Gantt** (`docs/specs/gantt-logic-pane/`): the owner has used it and chose to keep it, open the
    first time.
 
-Both are released only when the owner says "Ship It". Nothing further is approved on the Gantt. Known and not done: names
-are cut short in the table on a small laptop, and the legend describes the diagram's marks only.
+Both are released only when the owner says "Ship It". What was left out then (names cut short on a
+small laptop, a legend for the diagram only) is done in the app review's area 5.
 
 **Ask the owner with clickable questions**, never a typed list. A standing rule from 2026-12-31.
 

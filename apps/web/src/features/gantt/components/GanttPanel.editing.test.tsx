@@ -72,6 +72,8 @@ function editingBundle(over: Partial<GanttGridEditing> = {}): GanttGridEditing {
     begin: vi.fn(),
     change: vi.fn(),
     commit: vi.fn(),
+    commitAway: vi.fn(),
+    commitAndOpen: vi.fn(),
     cancel: vi.fn(),
     errorMessage: null,
     onCellClosed: vi.fn(),
@@ -424,7 +426,7 @@ describe('moving a bar from the keyboard', () => {
     const moveTo = vi.fn(() => Promise.resolve());
     renderWithDrag(dragBundle({ announce, moveTo }));
     fireEvent.keyDown(grid(), { key: 'ArrowRight', altKey: true });
-    expect(moveTo).toHaveBeenCalledWith('a1', 5, expect.stringContaining('2026-01-06'));
+    expect(moveTo).toHaveBeenCalledWith('a1', 5, expect.stringContaining('06 Jan 2026'));
     expect(announce).not.toHaveBeenCalled();
   });
 
@@ -817,7 +819,7 @@ describe('the logic overlay', () => {
         selectedActivityId="a1"
       />,
     );
-    expect(container.querySelectorAll('svg path')).toHaveLength(1);
+    expect(container.querySelectorAll('svg > path')).toHaveLength(1);
   });
 
   it('draws every windowed link with the toggle ON', () => {
@@ -828,7 +830,7 @@ describe('the logic overlay', () => {
         showAllLinks
       />,
     );
-    expect(container.querySelectorAll('svg path')).toHaveLength(1);
+    expect(container.querySelectorAll('svg > path')).toHaveLength(1);
   });
 
   it('hides the arrows from assistive technology and says it in words instead', () => {
@@ -963,9 +965,9 @@ describe('the name cell keeps its lead while the field is open', () => {
     expect(slot.style.marginLeft).toBe('14px');
   });
 
-  it('cancels the edit and toggles the row when the arrow is pressed', () => {
-    const cancel = vi.fn();
-    renderGrid(editingBundle({ state: openName('p'), cancel }), NESTED);
+  it('saves the edit and toggles the row when the arrow is pressed', () => {
+    const commitAway = vi.fn();
+    renderGrid(editingBundle({ state: openName('p'), commitAway }), NESTED);
     const row = screen.getByRole('row', { name: /Substructure/ });
     expect(row).toHaveAttribute('aria-expanded', 'true');
     const input = within(nameCell('Substructure')).getByRole('textbox');
@@ -974,7 +976,7 @@ describe('the name cell keeps its lead while the field is open', () => {
     fireEvent.blur(input);
     fireEvent.click(arrow);
 
-    expect(cancel).toHaveBeenCalled();
+    expect(commitAway).toHaveBeenCalled();
     expect(row).toHaveAttribute('aria-expanded', 'false');
   });
 

@@ -56,7 +56,6 @@ describe('parseCalendarDate', () => {
   });
 
   it.each([
-    ['an all-numeric date, because it means two different things', '05/03/2026'],
     ['a two-digit year', '05 Mar 26'],
     ['a month that does not exist', '05 Mzr 2026'],
     ['a day that does not exist', '31 Feb 2026'],
@@ -65,6 +64,17 @@ describe('parseCalendarDate', () => {
     ['prose', 'next Tuesday'],
   ])('refuses %s', (_why, text) => {
     expect(parseCalendarDate(text)).toBeNull();
+  });
+
+  it('reads a date typed with slashes day first, and one without a year in the year it is given', () => {
+    for (const text of ['05/03/2026', '5/3/26', '5.3.2026']) {
+      expect(parseCalendarDate(text), text).toBe('2026-03-05');
+    }
+    for (const text of ['5/3', '5 Mar']) {
+      expect(parseCalendarDate(text, '2026-11-30'), text).toBe('2026-03-05');
+      expect(parseCalendarDate(text), text).toBeNull();
+    }
+    expect(parseCalendarDate('3/25/2026')).toBeNull();
   });
 
   it('refuses a rolled-over day rather than accepting a plausible different one', () => {

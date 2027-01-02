@@ -4,6 +4,8 @@ import { buildRulerTicks, buildWeekTicks } from '../layout/ruler-ticks';
 
 import { cn } from '@/lib/utils';
 
+const NO_DAYS_OFF: readonly { x: number; width: number }[] = [];
+
 /**
  * The lines behind the bars: one a month, one a week while weeks are far enough apart, and the data
  * date. Drawn once for the whole chart, beneath the rows, from the same tick builders the ruler uses,
@@ -17,6 +19,9 @@ export function GanttGridlines({
   pxPerDay,
   left,
   dataDateX,
+  todayX = null,
+  markedX = null,
+  daysOff = NO_DAYS_OFF,
 }: {
   anchorIso: string;
   widthPx: number;
@@ -24,6 +29,12 @@ export function GanttGridlines({
   /** Where the chart begins, so x is in the frame the bars are drawn in. */
   left: number;
   dataDateX: number | null;
+  /** Where today falls, or null when it is off the chart or switched off. */
+  todayX?: number | null;
+  /** The date just asked for with Go to date, or null. */
+  markedX?: number | null;
+  /** Runs of days nobody works, in chart pixels. */
+  daysOff?: readonly { x: number; width: number }[];
 }): React.ReactElement {
   const months = useMemo(
     () => buildRulerTicks(anchorIso, widthPx, pxPerDay).filter((tick) => tick.major),
@@ -40,6 +51,14 @@ export function GanttGridlines({
       className="pointer-events-none absolute inset-y-0"
       style={{ left, width: widthPx }}
     >
+      {daysOff.map((run) => (
+        <span
+          key={`o-${String(run.x)}`}
+          data-gantt-days-off
+          className="bg-muted absolute inset-y-0"
+          style={{ left: run.x, width: run.width }}
+        />
+      ))}
       {weeks.map((week) => (
         <span
           key={`w-${String(week.x)}`}
@@ -58,6 +77,20 @@ export function GanttGridlines({
           style={{ left: month.x }}
         />
       ))}
+      {todayX === null ? null : (
+        <span
+          data-gantt-today-line
+          className="border-destructive absolute inset-y-0 border-l border-dashed"
+          style={{ left: todayX }}
+        />
+      )}
+      {markedX === null ? null : (
+        <span
+          data-gantt-marked-date
+          className="border-ring absolute inset-y-0 border-l-2 border-dotted"
+          style={{ left: markedX }}
+        />
+      )}
       {dataDateX === null ? null : (
         <span
           data-gantt-data-date-line

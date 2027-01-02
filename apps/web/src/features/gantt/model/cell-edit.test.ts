@@ -100,7 +100,16 @@ describe('committing', () => {
     const inFlight = run(opened(), { type: 'change', text: '4h' }, { type: 'commit' });
     expect(reduceCellEdit(inFlight, { type: 'cancel' })).toBe(inFlight);
     expect(reduceCellEdit(inFlight, { type: 'change', text: '9h' })).toBe(inFlight);
-    expect(reduceCellEdit(inFlight, { type: 'begin', target: NAME, seed: 'x' })).toBe(inFlight);
+    expect(
+      reduceCellEdit(inFlight, { type: 'begin', target: openCell(inFlight)!, seed: 'x' }),
+    ).toBe(inFlight);
+  });
+
+  it('opens another cell while one is being saved, and the save does not close it', () => {
+    const inFlight = run(opened(), { type: 'change', text: '4h' }, { type: 'commit' });
+    const next = reduceCellEdit(inFlight, { type: 'begin', target: NAME, seed: 'x' });
+    expect(next).toMatchObject({ status: 'editing', target: NAME });
+    expect(reduceCellEdit(next, { type: 'resolved' })).toBe(next);
   });
 
   it('keeps the planner text when the write is refused', () => {

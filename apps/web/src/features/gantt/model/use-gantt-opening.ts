@@ -1,6 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
-import { WIDE_FRAME_PX } from '../layout/column-widths';
 import { resolveHiddenColumns } from '../layout/narrow-default';
 
 import {
@@ -20,13 +19,8 @@ export interface GanttOpening {
    * these, so ticking a column on or off afterwards does not move a divider nobody touched.
    */
   openingHidden: ReadonlySet<GanttColumnKey>;
-  /**
-   * The view **opened** narrow with no choice stated, held for the opening: the pane's seed gives
-   * Activity its floor, and ticking a column afterwards must not move a divider nobody touched.
-   */
-  openingNarrow: boolean;
-  /** Opened on a frame wide enough to show activity names in full. */
-  openingWide: boolean;
+  /** The width of the box the view opened in, held for the opening, or 0 before it is known. */
+  openingFrameWidth: number;
   /** No choice was stated and the frame was narrow: the chooser says why Code and Finish are off. */
   narrowDefault: boolean;
   /** Paper: the stated choice, else the standard set. Paper is not narrow. */
@@ -38,9 +32,6 @@ interface Measured {
   frameWidth: number;
   threshold: number;
   openingHidden: ReadonlySet<GanttColumnKey>;
-  openingNarrow: boolean;
-  /** Opened on a frame wide enough to show activity names in full. */
-  openingWide: boolean;
 }
 
 const STANDARD_HIDDEN: ReadonlySet<GanttColumnKey> = new Set(DEFAULT_HIDDEN_COLUMNS);
@@ -101,8 +92,6 @@ export function useGanttOpening(input: {
         key: openingKey,
         frameWidth,
         threshold: latest.current.threshold,
-        openingNarrow: !latest.current.parsed.stated && frameWidth < latest.current.threshold,
-        openingWide: frameWidth >= WIDE_FRAME_PX,
         openingHidden: resolveHiddenColumns({
           parsed: latest.current.parsed,
           frameWidth,
@@ -143,8 +132,7 @@ export function useGanttOpening(input: {
   return {
     hidden,
     openingHidden: opening?.openingHidden ?? hidden,
-    openingNarrow: opening?.openingNarrow ?? false,
-    openingWide: opening?.openingWide ?? false,
+    openingFrameWidth: opening?.frameWidth ?? 0,
     narrowDefault,
     printHidden: parsed.stated ? parsed.hidden : STANDARD_HIDDEN,
   };

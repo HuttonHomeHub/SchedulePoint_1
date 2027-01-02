@@ -1,6 +1,7 @@
 import type { GanttColumnKey } from '../model/gantt-view-state';
 
 import { GANTT_COLUMNS, type GanttColumn } from './grid-columns';
+import { TIMELINE_MIN_SHARE } from './pinned-geometry';
 
 /**
  * **Every width the Gantt's pinned grid is laid out from, in one pure module** (the resizable-columns
@@ -57,8 +58,7 @@ export const DEFAULT_COLUMN_WIDTHS: Readonly<Record<ResizableColumnKey, number>>
 /** The Activity column's width when the pane is first seeded; it is elastic afterwards. */
 export const DEFAULT_NAME_WIDTH = 180;
 
-/** The same, where the view opens at least this wide: a large screen has room for whole names. */
-export const WIDE_FRAME_PX = 1500;
+/** What the Activity column opens at where there is room: wide enough for most names. */
 export const WIDE_NAME_WIDTH = 270;
 
 /** Bounds for one column. 48 px keeps a sort button and a few glyphs; 400 px is a whole name. */
@@ -301,4 +301,21 @@ export function chartGuard(
   const scroller = limits.scrollerWidth > 0 ? limits.scrollerWidth : Number.POSITIVE_INFINITY;
   const room = Math.max(scroller - CHART_MIN_WIDTH, limits.pane) - limits.fixedWithoutColumn;
   return Math.min(candidate, Math.max(COLUMN_MIN, room));
+}
+
+/**
+ * What the Activity column opens at: as wide as it is useful to be, within the share of the box the table
+ * may take, and never under its floor. It opened at the floor on a laptop, where it showed "Site set-…"
+ * beside a chart with room to spare (app review area 5, finding 2).
+ */
+export function openingNameWidth(
+  frameWidth: number,
+  columns: readonly GanttColumn[],
+  extraPinnedWidth: number,
+  codeColumnCount: number,
+): number {
+  if (frameWidth <= 0) return DEFAULT_NAME_WIDTH;
+  const others = defaultGridWidth(columns, extraPinnedWidth, codeColumnCount, 0);
+  const room = Math.floor(frameWidth * (1 - TIMELINE_MIN_SHARE)) - others;
+  return Math.min(WIDE_NAME_WIDTH, Math.max(NAME_COLUMN_MIN_WIDTH, room));
 }

@@ -187,7 +187,7 @@ export function varianceText(row: BaselineVarianceRow | undefined): string {
   const days = row.startVarianceDays;
   if (days === null) return '—';
   if (days === 0) return '0d';
-  return days > 0 ? `+${days}d late` : `${days}d early`;
+  return days > 0 ? `+${days}d late` : `${Math.abs(days)}d early`;
 }
 
 /**

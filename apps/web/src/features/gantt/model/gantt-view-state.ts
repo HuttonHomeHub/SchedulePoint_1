@@ -230,48 +230,62 @@ export function serialiseHiddenColumns(hidden: ReadonlySet<GanttColumnKey>): str
   return list === '' ? HIDE_NOTHING : list;
 }
 
+/** The first word of a closed set written the other way round: every stage but the ones after it. */
+const ALL_BUT = 'all';
+
 /**
- * The collapsed summaries, capped.
- *
- * Ids are 36 characters each, so an uncapped list on a programme with a hundred phases builds a
- * URL browsers and proxies start truncating — and a truncated id list is worse than none, because
- * it half-restores a view and looks deliberate. The cap is applied on the way OUT (see
- * {@link serialiseCollapsed}); reading is permissive, since a URL from a future cap should still
- * open.
+ * Which rows are closed. `all,a,b` is every stage **but** a and b, so closing them all on a plan with
+ * more stages than an address can list still fits in one (app review area 5, finding 18). It needs the
+ * plan's own stages to mean anything, so without them it reads as nothing closed.
  */
-export function parseCollapsed(value: unknown): ReadonlySet<string> {
+export function parseCollapsed(
+  value: unknown,
+  stageIds: readonly string[] = [],
+): ReadonlySet<string> {
   const raw = asSearchString(value);
   if (raw === null) return new Set();
-  return new Set(
-    raw
-      .split(',')
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0),
-  );
+  const ids = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
+  if (ids[0] !== ALL_BUT) return new Set(ids);
+  const open = new Set(ids.slice(1));
+  return new Set(stageIds.filter((id) => !open.has(id)));
 }
 
 /**
- * @returns the serialised list, and whether the cap dropped anything — reported rather than
- * silently truncated, because "your collapse state did not all fit" is a fact the caller may want
- * to act on and an absence the planner cannot otherwise explain.
+ * The closed set for the address, and how many it could not carry (never dropped in silence: the panel
+ * says so). Past the cap the open stages are listed instead, when there are fewer of them.
  */
-export function serialiseCollapsed(collapsed: ReadonlySet<string>): {
+export function serialiseCollapsed(
+  collapsed: ReadonlySet<string>,
+  stageIds: readonly string[] = [],
+): {
   value: string;
   withheld: number;
 } {
   const ids = [...collapsed];
+  if (ids.length > MAX_COLLAPSED_IN_URL) {
+    const open = stageIds.filter((id) => !collapsed.has(id));
+    if (stageIds.length > 0 && open.length <= MAX_COLLAPSED_IN_URL) {
+      return { value: [ALL_BUT, ...open].join(','), withheld: 0 };
+    }
+  }
   const kept = ids.slice(0, MAX_COLLAPSED_IN_URL);
   return { value: kept.join(','), withheld: Math.max(0, ids.length - kept.length) };
 }
 
 /** Read the whole view state out of the router's raw search object. */
-export function parseGanttViewState(raw: Record<string, unknown>): GanttViewState {
+export function parseGanttViewState(
+  raw: Record<string, unknown>,
+  stageIds: readonly string[] = [],
+): GanttViewState {
   const hidden = parseHiddenColumns(raw[GANTT_VIEW_PARAMS.hidden]);
   return {
     sort: parseSort(raw[GANTT_VIEW_PARAMS.sort]),
     hiddenColumns: hidden.stated ? hidden.hidden : new Set(DEFAULT_HIDDEN_COLUMNS),
     hiddenStated: hidden.stated,
-    collapsed: parseCollapsed(raw[GANTT_VIEW_PARAMS.collapsed]),
+    collapsed: parseCollapsed(raw[GANTT_VIEW_PARAMS.collapsed], stageIds),
     codeColumnIds: parseCodeColumnIds(raw[GANTT_VIEW_PARAMS.codes]),
   };
 }

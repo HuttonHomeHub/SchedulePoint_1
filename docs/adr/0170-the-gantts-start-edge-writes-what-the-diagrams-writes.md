@@ -8,6 +8,8 @@
   section), ADR-0134 (the arithmetic its implementation uses for a typed `Start` and `Finish`)
 - **Builds on:** ADR-0052 §3 (the diagram's start-edge semantic), ADR-0148 (one planning surface; the
   modes are gone), ADR-0048 (undo), ADR-0028 (the pen), ADR-0088 D1 (no flag)
+- **Amended by:** the owner, 2027-01-02 (app review area 5, finding 4) — a typed `Start` moves the activity and keeps
+  its length. The start **edge**, dragged, is as decided here.
 - **Spec:** [`docs/specs/gantt-start-edge-resize/`](../specs/gantt-start-edge-resize/feature-spec.md)
   (§4.8 is this ADR's outline; the milestone plan is beside it)
 

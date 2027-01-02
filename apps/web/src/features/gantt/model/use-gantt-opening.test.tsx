@@ -153,7 +153,7 @@ describe('useGanttOpening', () => {
     expect(result.current.narrowDefault).toBe(true);
   });
 
-  it('holds that the view opened narrow, even once a choice is stated', () => {
+  it('holds the width the view opened in, even once a choice is stated', () => {
     const ref = frame(300);
     const { result, rerender } = renderHook(
       ({ parsed }: { parsed: Parameters<typeof useGanttOpening>[0]['parsed'] }) =>
@@ -167,16 +167,9 @@ describe('useGanttOpening', () => {
         }),
       { initialProps: { parsed: UNSTATED as Parameters<typeof useGanttOpening>[0]['parsed'] } },
     );
-    expect(result.current.openingNarrow).toBe(true);
+    expect(result.current.openingFrameWidth).toBe(300);
     rerender({ parsed: { stated: true, hidden: new Set(['predecessors']) } });
     expect(result.current.narrowDefault).toBe(false);
-    expect(result.current.openingNarrow).toBe(true);
-  });
-
-  it('does not open narrow for a stated choice, or a wide frame', () => {
-    expect(render(300, { stated: true, hidden: new Set() }).result.current.openingNarrow).toBe(
-      false,
-    );
-    expect(render(THRESHOLD).result.current.openingNarrow).toBe(false);
+    expect(result.current.openingFrameWidth).toBe(300);
   });
 });

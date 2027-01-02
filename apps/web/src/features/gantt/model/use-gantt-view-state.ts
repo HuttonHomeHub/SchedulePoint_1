@@ -39,11 +39,19 @@ export interface GanttViewStateBundle extends GanttViewState {
  * and Back should leave the plan rather than walk backwards through six column choices. The view
  * SWITCH pushes (ADR-0059 §3) because it is one deliberate act; these are not.
  */
-export function useGanttViewState(): GanttViewStateBundle {
+const NO_STAGES: readonly string[] = [];
+
+export function useGanttViewState(
+  /** Every row that can be closed, for the "all but these" form. Keep its identity while it is the same. */
+  stageIds: readonly string[] = NO_STAGES,
+): GanttViewStateBundle {
   const [params, setParams] = useUrlFilterState(GANTT_VIEW_DEFAULTS, parseRaw);
 
-  const state = useMemo(() => parseGanttViewState(params), [params]);
-  const collapsedSerialised = useMemo(() => serialiseCollapsed(state.collapsed), [state.collapsed]);
+  const state = useMemo(() => parseGanttViewState(params, stageIds), [params, stageIds]);
+  const collapsedSerialised = useMemo(
+    () => serialiseCollapsed(state.collapsed, stageIds),
+    [state.collapsed, stageIds],
+  );
 
   const onSortChange = useCallback(
     (sort: GanttSort) => setParams({ [GANTT_VIEW_PARAMS.sort]: serialiseSort(sort) }),
@@ -58,8 +66,8 @@ export function useGanttViewState(): GanttViewStateBundle {
 
   const onCollapsedChange = useCallback(
     (collapsed: ReadonlySet<string>) =>
-      setParams({ [GANTT_VIEW_PARAMS.collapsed]: serialiseCollapsed(collapsed).value }),
-    [setParams],
+      setParams({ [GANTT_VIEW_PARAMS.collapsed]: serialiseCollapsed(collapsed, stageIds).value }),
+    [setParams, stageIds],
   );
 
   const onCodeColumnsChange = useCallback(

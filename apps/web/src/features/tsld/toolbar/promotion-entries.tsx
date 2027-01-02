@@ -81,6 +81,12 @@ export function pickAddKind(ctx: TsldToolbarContext, type: ActivityType): void {
   ctx.setCreateType(type);
 }
 
+/** Why a command the Gantt has no use for is shaded there. */
+export const CANVAS_ONLY_REASON = 'Only in the diagram view';
+
+const canvasOnly = (ctx: TsldToolbarContext): string | undefined =>
+  ctx.canvasActive ? undefined : CANVAS_ONLY_REASON;
+
 const noDiagram = (ctx: TsldToolbarContext): string | undefined =>
   ctx.hasDiagram ? undefined : LENS_NO_DIAGRAM_REASON;
 
@@ -146,6 +152,8 @@ export const COLOUR_ENTRIES: readonly PromotableEntry<TsldToolbarContext>[] = CO
     // `aria-pressed` and the roving stops are untouched; the track is a plain wrapper.
     cluster: COLOUR_CLUSTER,
     isActive: (ctx: TsldToolbarContext) => ctx.colourMode === mode,
+    isEnabled: (ctx: TsldToolbarContext) => ctx.canvasActive,
+    disabledReason: canvasOnly,
     onActivate: (ctx: TsldToolbarContext) => ctx.setColourMode(mode),
   }),
 );
@@ -176,6 +184,8 @@ export const VIEW_TOGGLE_ENTRIES: Partial<
     rank: 4,
     at: at('L4'),
     isActive: (ctx) => ctx.viewToggles.floatTails === true,
+    isEnabled: (ctx) => ctx.canvasActive,
+    disabledReason: canvasOnly,
     onActivate: (ctx) => ctx.toggleView('floatTails'),
   },
 };

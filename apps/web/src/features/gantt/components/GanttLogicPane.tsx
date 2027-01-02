@@ -66,7 +66,8 @@ export function GanttLogicPane({
     persist: 'on-change',
   });
   const bodyId = useId();
-  const open = !prefs.collapsed;
+  // With nothing selected there is one sentence to say, and it does not need a third of a laptop's chart.
+  const open = !prefs.collapsed && activity !== undefined;
   const facts = useMemo(() => {
     if (activity === undefined || !open) return null;
     return {
@@ -123,24 +124,32 @@ export function GanttLogicPane({
         />
       ) : null}
       <div className="bg-muted border-border flex min-h-9 shrink-0 items-center gap-2 border-b px-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-expanded={open}
-          aria-controls={open ? bodyId : undefined}
-          // Not "Logic" alone: the bar at the foot of the plan has a button of that name.
-          aria-label="Logic pane"
-          onClick={open ? prefs.collapse : prefs.expand}
-        >
-          {open ? (
-            <ChevronDown aria-hidden="true" className="size-4" />
-          ) : (
-            <ChevronUp aria-hidden="true" className="size-4" />
-          )}
-          Logic
-        </Button>
-        {activity === undefined ? null : (
+        {activity === undefined ? (
+          <span className="px-2 text-sm">Logic</span>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-expanded={open}
+            aria-controls={open ? bodyId : undefined}
+            // Not "Logic" alone: the bar at the foot of the plan has a button of that name.
+            aria-label="Logic pane"
+            onClick={open ? prefs.collapse : prefs.expand}
+          >
+            {open ? (
+              <ChevronDown aria-hidden="true" className="size-4" />
+            ) : (
+              <ChevronUp aria-hidden="true" className="size-4" />
+            )}
+            Logic
+          </Button>
+        )}
+        {activity === undefined ? (
+          <p className="text-muted-foreground min-w-0 flex-1 truncate text-sm">
+            Select an activity to see what drives it and what it drives.
+          </p>
+        ) : (
           <>
             <p className="min-w-0 flex-1 truncate text-sm">
               {activity.code === null ? null : (
@@ -161,11 +170,7 @@ export function GanttLogicPane({
       </div>
       {open ? (
         <div id={bodyId} className="min-h-0 flex-1 overflow-auto">
-          {activity === undefined || facts === null ? (
-            <p className="text-muted-foreground p-3 text-sm">
-              Select an activity to see what drives it and what it drives.
-            </p>
-          ) : (
+          {facts === null ? null : (
             <>
               <p className="border-border border-b px-3 py-2 text-sm" data-why-here>
                 <span className={STRONG}>Why it sits here </span>

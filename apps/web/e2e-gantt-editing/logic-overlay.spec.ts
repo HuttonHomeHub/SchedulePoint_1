@@ -77,7 +77,8 @@ async function planWithLink(page: Page): Promise<string> {
   return orgSlug;
 }
 
-const arrows = (page: Page) => page.locator('[data-testid="gantt-scroll"] svg path');
+// Direct children: the arrowhead's own shape is a path too, inside the marker.
+const arrows = (page: Page) => page.locator('[data-testid="gantt-scroll"] svg > path');
 
 test.describe.configure({ mode: 'serial' });
 

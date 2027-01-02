@@ -66,6 +66,7 @@ import { GanttColumnsGroup } from './gantt-columns-group';
 import {
   ADD_ACTION,
   ADD_ENTRY_FOR,
+  CANVAS_ONLY_REASON,
   COLOUR_ENTRIES,
   COLOUR_MODE_LABELS,
   COLOUR_MODE_ORDER,
@@ -417,9 +418,11 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
     reason: (ctx) =>
       !ctx.hasDiagram
         ? LENS_NO_DIAGRAM_REASON
-        : !ctx.hasRevisionPair
-          ? 'Choose what to compare in Compare revisions… first'
-          : undefined,
+        : !ctx.canvasActive
+          ? CANVAS_ONLY_REASON
+          : !ctx.hasRevisionPair
+            ? 'Choose what to compare in Compare revisions… first'
+            : undefined,
   },
   {
     id: 'resource-view',
@@ -488,9 +491,11 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
     reason: (ctx) =>
       !ctx.hasDiagram
         ? LENS_NO_DIAGRAM_REASON
-        : !ctx.levelResources
-          ? LEVELLING_OFF_REASON
-          : undefined,
+        : !ctx.canvasActive
+          ? CANVAS_ONLY_REASON
+          : !ctx.levelResources
+            ? LEVELLING_OFF_REASON
+            : undefined,
   },
   {
     id: 'over-allocation',
@@ -506,9 +511,11 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
     reason: (ctx) =>
       !ctx.hasDiagram
         ? LENS_NO_DIAGRAM_REASON
-        : ctx.hasOverAllocation || ctx.overAllocationHighlight
-          ? undefined
-          : OVER_ALLOCATION_EMPTY_REASON,
+        : !ctx.canvasActive
+          ? CANVAS_ONLY_REASON
+          : ctx.hasOverAllocation || ctx.overAllocationHighlight
+            ? undefined
+            : OVER_ALLOCATION_EMPTY_REASON,
   },
   {
     // The direct answer to the product owner's Q2. Filed under **Panels**, not in `View ▾`: a
@@ -768,6 +775,16 @@ const VIEW_SCOPED_TOGGLES: Partial<Record<keyof TsldViewToggles, 'gantt' | 'tsld
   // canvas. Found by `e2e-gantt-editing`, whose `name: 'Activity'` locator matched `Activity codes`
   // in the Gantt's `View ▾`: a substring collision that was also the evidence of the inert control.
   activityCodes: 'tsld',
+  // The Gantt has bars, a table and a grid of its own. These were offered there and changed nothing
+  // (app review area 5, finding 8); the today line, the data date and days off it does draw.
+  labels: 'tsld',
+  dates: 'tsld',
+  floatTails: 'tsld',
+  wbsBand: 'tsld',
+  dayGrid: 'tsld',
+  monthGrid: 'tsld',
+  yearGrid: 'tsld',
+  monthBands: 'tsld',
   centreItem: 'tsld',
   linkSlack: 'tsld',
 };
@@ -837,7 +854,7 @@ function GoToTodayControl({
   const caretRef = useRef<HTMLButtonElement>(null);
   const { open, openPanel, close, panel } = usePopoverPanel({ triggerRef: primaryRef });
 
-  const primaryDisabled = !(ctx.hasDiagram && ctx.canvasActive);
+  const primaryDisabled = !ctx.hasDiagram || ctx.planView === 'update';
   // **Only a state the reader can change** — ADR-0082's discriminator. This comment used to explain
   // why `SCHEDULING_MODES_ENABLED` was deliberately not folded in here (a flag being off is not
   // something a planner can act on, and shading the caret for it would print "Set the plan's start
@@ -845,7 +862,11 @@ function GoToTodayControl({
   // (one-planning-surface M-F-T5); the rule it was an instance of is not, so it is restated rather
   // than deleted with its example.
   const caretDisabled = ctx.plannedStart === null;
-  const primaryReason = canvasViewportReason(ctx, 'Add an activity to go to today');
+  const primaryReason = !ctx.hasDiagram
+    ? 'Add an activity to go to today'
+    : primaryDisabled
+      ? CANVAS_ONLY_REASON
+      : undefined;
 
   return (
     <>
@@ -970,7 +991,12 @@ function AddActivityControl({
         ? 'Pick finish driver'
         : 'Pick start driver'
       : 'Add';
-  const loeTooFew = ctx.loeSpanActivityCount < 2;
+  const loeReason =
+    ctx.planView === 'gantt'
+      ? CANVAS_ONLY_REASON
+      : ctx.loeSpanActivityCount < 2
+        ? LOE_TOO_FEW_REASON
+        : undefined;
   const armed = ctx.isAddingActivity || ctx.isLoeSpanning;
   // The primary region's action, which follows whichever tool this control currently reflects: it
   // arms Add when nothing is armed, and disarms whatever IS armed. Routing an armed LOE through
@@ -1035,7 +1061,7 @@ function AddActivityControl({
         openerRef={triggerRef}
         restoreFocusRef={mainButtonRef}
       >
-        <MenuSection label="Draw on the canvas" />
+        <MenuSection label={ctx.planView === 'gantt' ? 'Add a row' : 'Draw on the canvas'} />
         {/* Task is this menu's anchor and never promotes; the milestone kinds leave it for the bar
             (toolbar-redesign M5) while the viewport has room, and are back here below that. */}
         {ADD_ACTIVITY_TYPES.filter((type) => !entryOnBar(ADD_ENTRY_FOR[type], ctx)).map((type) => (
@@ -1067,7 +1093,7 @@ function AddActivityControl({
             `menuitemradio` (the `selected` prop) so the armed state still announces via `aria-checked`. */}
         <MenuItem
           selected={ctx.isLoeSpanning}
-          disabled={loeTooFew}
+          disabled={loeReason !== undefined}
           onSelect={() => ctx.toggleLoeSpanMode()}
         >
           <Check
@@ -1075,8 +1101,8 @@ function AddActivityControl({
             className={cn('size-4', ctx.isLoeSpanning ? 'opacity-100' : 'opacity-0')}
           />
           Level of Effort (hammock)
-          {loeTooFew ? (
-            <span className="text-muted-foreground ml-auto text-xs">{LOE_TOO_FEW_REASON}</span>
+          {loeReason !== undefined ? (
+            <span className="text-muted-foreground ml-auto text-xs">{loeReason}</span>
           ) : null}
         </MenuItem>
       </Menu>
@@ -1172,7 +1198,12 @@ function LinkControl({
         // The withdrawn `linking` statement's remainder (D3). `linkPicking` keeps its own band —
         // this trigger cannot distinguish the two pick phases, which is why that one stayed.
         {...(ctx.isLinking
-          ? { primaryDescription: 'Click the predecessor on the diagram. Esc to stop.' }
+          ? {
+              primaryDescription:
+                ctx.planView === 'gantt'
+                  ? 'Click the row that comes first, then the one that follows. Esc to stop.'
+                  : 'Click the predecessor on the diagram. Esc to stop.',
+            }
           : {})}
         title={
           disabled
@@ -1231,7 +1262,6 @@ function LinkControl({
  * (ADR-0059 §2) — panning, stepping and fitting are the canvas's own, and the Gantt's chart already
  * spans the plan, so there is nothing to fit it to.
  */
-const CANVAS_ONLY_REASON = 'Only in the diagram view';
 const ZOOM_DISABLED_REASON = 'Add an activity to enable zoom';
 const FIT_NO_DIAGRAM_REASON = 'Add an activity to fit the view';
 const PANEL_ZOOM_NO_DIAGRAM_REASON = 'Add an activity to zoom or fit the view';
@@ -2401,22 +2431,23 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
   };
 
   // Colour changes what every bar MEANS, so it stands on its own, right after what frames the diagram.
-  const colour = entryOnBar(COLOUR_ENTRIES[0], ctx) ? null : (
-    <fieldset className="flex min-w-0 flex-col gap-1.5">
-      <legend className={cn(VIEW_SECTION_HEADING, 'mb-1')}>Colour by</legend>
-      <ChoiceRow
-        label="Colour bars by"
-        name="tsld-colour-mode"
-        options={COLOUR_MODE_ORDER.map((mode) => ({
-          value: mode,
-          text: COLOUR_MODE_LABELS[mode],
-          before: 'Colour · ',
-          on: ctx.colourMode === mode,
-        }))}
-        onChoose={(mode) => ctx.setColourMode(mode)}
-      />
-    </fieldset>
-  );
+  const colour =
+    entryOnBar(COLOUR_ENTRIES[0], ctx) || ctx.planView === 'gantt' ? null : (
+      <fieldset className="flex min-w-0 flex-col gap-1.5">
+        <legend className={cn(VIEW_SECTION_HEADING, 'mb-1')}>Colour by</legend>
+        <ChoiceRow
+          label="Colour bars by"
+          name="tsld-colour-mode"
+          options={COLOUR_MODE_ORDER.map((mode) => ({
+            value: mode,
+            text: COLOUR_MODE_LABELS[mode],
+            before: 'Colour · ',
+            on: ctx.colourMode === mode,
+          }))}
+          onChoose={(mode) => ctx.setColourMode(mode)}
+        />
+      </fieldset>
+    );
   const unavailable = lensTogglesIn('show', ctx).filter((lens) => isUnavailable(lens, ctx));
   const sections = VIEW_TOGGLE_GROUP_ORDER.map(({ id, label }) => renderSection(id, label));
 
@@ -3285,6 +3316,9 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
         'Drag a box across bars to select them. Hold Ctrl (Cmd on a Mac) to add to the selection.',
       icon: <SquareDashedMousePointer className="size-4" />,
       isActive: (ctx: TsldToolbarContext) => ctx.isMarqueeSelecting,
+      isEnabled: (ctx: TsldToolbarContext) => ctx.canvasActive,
+      disabledReason: (ctx: TsldToolbarContext) =>
+        ctx.canvasActive ? undefined : CANVAS_ONLY_REASON,
       activeKind: 'armed' as const,
       onActivate: (ctx: TsldToolbarContext) => ctx.toggleMarqueeMode(),
     },
@@ -3297,11 +3331,12 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
       description: 'Auto-arrange lanes',
       icon: <AlignVerticalSpaceAround className="size-4" />,
       penGated: true,
-      disabledReason: (ctx) => ctx.scheduleRefusal('auto-arrange') ?? undefined,
+      disabledReason: (ctx) =>
+        ctx.scheduleRefusal('auto-arrange') ?? (ctx.canvasActive ? undefined : CANVAS_ONLY_REASON),
       // Shade-don't-hide (ADR-0031): the tool stays on the bar and greys with the rest of the
       // authoring cluster when the pen isn't held, rather than appearing/disappearing across
       // view↔edit. `canAutoArrange` gates it as enabled (via isEnabled), penGating greys it.
-      isEnabled: (ctx) => ctx.canAutoArrange,
+      isEnabled: (ctx) => ctx.canAutoArrange && ctx.canvasActive,
       onActivate: (ctx) => ctx.requestAutoArrange(),
     },
     /*

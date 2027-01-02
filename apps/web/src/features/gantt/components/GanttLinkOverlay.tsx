@@ -1,4 +1,6 @@
-import type { GanttLinkPath } from '../layout/link-paths';
+import { useId } from 'react';
+
+import { linkRoute, type GanttLinkPath, type LinkEnd } from '../layout/link-paths';
 
 /**
  * **The dependency arrows — one SVG in the existing scroll container.**
@@ -43,6 +45,7 @@ export function GanttLinkOverlay({
   chartLeft,
   barBoundsForRow,
 }: GanttLinkOverlayProps): React.ReactElement | null {
+  const arrowId = useId();
   if (paths.length === 0) return null;
 
   return (
@@ -56,6 +59,22 @@ export function GanttLinkOverlay({
       stroke="var(--muted-foreground)"
       fill="none"
     >
+      <defs>
+        {/* Which way a link runs is its meaning: without a head, two bars joined by a line say only that
+            they are related. */}
+        <marker
+          id={arrowId}
+          viewBox="0 0 6 6"
+          refX="5.5"
+          refY="3"
+          markerWidth="6"
+          markerHeight="6"
+          markerUnits="userSpaceOnUse"
+          orient="auto"
+        >
+          <path d="M 0 0 L 6 3 L 0 6 z" fill="var(--muted-foreground)" stroke="none" />
+        </marker>
+      </defs>
       {paths.map((path) => {
         // An off-window endpoint has no row, so it is drawn as a stub to the chart edge rather than
         // as if the chain stopped there — a link that ends in mid-air is a claim about the plan; a
@@ -69,23 +88,24 @@ export function GanttLinkOverlay({
         // both-off-window case, so this covers a row whose activity has no computed dates.
         if ((fromY === null || fromBar === null) && (toY === null || toBar === null)) return null;
 
-        const startX = fromBar === null ? 0 : chartLeft + fromBar.x + fromBar.width;
-        const startY = fromY ?? toY!;
-        const endX = toBar === null ? width : chartLeft + toBar.x;
-        const endY = toY ?? fromY!;
-
-        // The elbow: out of the predecessor, across a gutter, down or up, into the successor. Three
-        // segments, no search. A quarter of the row height as the gutter keeps the vertical leg off
-        // the bars it passes between.
-        const gutter = rowHeight / 4;
-        const midX = Math.max(startX + gutter, endX - gutter);
-        const d = `M ${String(startX)} ${String(startY)} H ${String(midX)} V ${String(endY)} H ${String(endX)}`;
+        const end = (bar: { x: number; width: number }, y: number): LinkEnd => ({
+          left: chartLeft + bar.x,
+          right: chartLeft + bar.x + bar.width,
+          y,
+        });
+        const d =
+          fromBar !== null && fromY !== null && toBar !== null && toY !== null
+            ? linkRoute(path.type, end(fromBar, fromY), end(toBar, toY))
+            : toBar !== null && toY !== null
+              ? `M ${String(chartLeft)} ${String(toY)} H ${String(chartLeft + toBar.x)}`
+              : `M ${String(chartLeft + fromBar!.x + fromBar!.width)} ${String(fromY!)} H ${String(width)}`;
 
         return (
           <path
             key={path.id}
             d={d}
             strokeWidth={1.25}
+            markerEnd={toBar === null ? undefined : `url(#${arrowId})`}
             // A dashed stub says "continues off-screen" without a second colour, which would need
             // its own contrast pair and would be one more thing to keep validated.
             strokeDasharray={path.fromOffscreen || path.toOffscreen ? '3 3' : undefined}

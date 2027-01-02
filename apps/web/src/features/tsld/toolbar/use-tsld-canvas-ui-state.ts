@@ -10,6 +10,7 @@ import type { Viewport, ZoomLevel } from '../render/render-model';
 
 import { readPlanView, writePlanView } from './plan-view-memory';
 
+import type { GanttPanelHandle } from '@/features/gantt/components/GanttPanel';
 import { FITTED_GANTT_SCALE, type GanttScale } from '@/features/gantt/layout/gantt-scale';
 
 /**
@@ -40,6 +41,7 @@ export interface TsldCanvasUiState {
   showHelp: boolean;
   setShowHelp: React.Dispatch<React.SetStateAction<boolean>>;
   canvasControlRef: React.RefObject<TsldCanvasHandle | null>;
+  ganttControlRef?: React.RefObject<GanttPanelHandle | null>;
   /**
    * The activity kind the next canvas draw creates (canvas-first authoring, ADR-0032). Driven by the
    * toolbar's Add split-button; the canvas reads it to collapse milestone draws to a zero-duration
@@ -298,6 +300,7 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
   const [createType, setCreateType] = useState<ActivityType>('TASK');
   const [linkType, setLinkType] = useState<DependencyType>('FS');
   const canvasControlRef = useRef<TsldCanvasHandle>(null);
+  const ganttControlRef = useRef<GanttPanelHandle>(null);
 
   const { colourMode, baselineOverlay, swimlanesOverride } = lensState;
   useEffect(() => {
@@ -439,6 +442,7 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
       showHelp,
       setShowHelp,
       canvasControlRef,
+      ganttControlRef,
       createType,
       setCreateType,
       linkType,

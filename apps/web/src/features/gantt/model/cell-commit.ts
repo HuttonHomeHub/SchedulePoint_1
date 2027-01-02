@@ -114,8 +114,8 @@ export function cellWriteFields(key: GanttCellKey, text: string, ctx: CellWriteC
     // comment on a `case` by folding every following comment line onto it, which produced one
     // 180-character line with the clauses in the wrong order. Correct code, unreadable comment.
     case 'duration': {
-      const fields = durationWriteFields(trimmed, ctx.hoursPerDay);
-      return fields === null ? refuse(GENERIC_REFUSAL) : write(fields);
+      const fields = durationWriteFields(weeksAsDays(trimmed, ctx), ctx.hoursPerDay);
+      return fields === null ? refuse('Enter a length like 5d, 4h or 2w.') : write(fields);
     }
 
     case 'percentComplete': {
@@ -139,6 +139,37 @@ export function cellWriteFields(key: GanttCellKey, text: string, ctx: CellWriteC
   }
 }
 
+/** How far a non-working run is followed before it is taken as the calendar's own business. */
+const MAX_DAYS_OFF = 366;
+
+/** The first working day from `iso`, or `iso` itself where there is no calendar to ask. */
+export function firstWorkingDay(
+  iso: string,
+  plannedStartIso: string | null,
+  isWorkingDay: ((dayOffset: number) => boolean) | null,
+): string {
+  if (plannedStartIso === null || isWorkingDay === null) return iso;
+  const from = daysBetween(plannedStartIso, iso);
+  for (let day = from; day < from + MAX_DAYS_OFF; day += 1) {
+    if (isWorkingDay(day)) return addCalendarDays(plannedStartIso, day);
+  }
+  return iso;
+}
+
+/**
+ * `2w` and `1w 2d` written as days, at the number of days the plan works in a week. Only the grid takes
+ * weeks: a duration is stored in working time, and the grid knows which days those are.
+ */
+function weeksAsDays(text: string, { isWorkingDay }: CellWriteContext): string {
+  const match = /^(\d+)\s*w(?:\s*(\d+)\s*d)?$/i.exec(text);
+  if (match === null) return text;
+  // The fullest of the first eight weeks, so a holiday at the plan's start does not shorten them all.
+  const worked = (week: number): number =>
+    [0, 1, 2, 3, 4, 5, 6].filter((day) => isWorkingDay?.(week * 7 + day) === true).length;
+  const week = isWorkingDay === null ? 5 : Math.max(...[0, 1, 2, 3, 4, 5, 6, 7].map(worked)) || 5;
+  return String(Number(match[1]) * week + Number(match[2] ?? 0));
+}
+
 /**
  * **A typed date writes what the equivalent canvas gesture writes** — ADR-0134, and every branch
  * below mirrors `use-plan-workspace-model.ts:1179-1216` rather than inventing a grid semantic.
@@ -148,7 +179,7 @@ export function cellWriteFields(key: GanttCellKey, text: string, ctx: CellWriteC
  * WORKING-day field. This docblock said "calendar days … the client holds no calendar" until
  * ADR-0170, which was false from the day the diagram's weekend fix shipped, and a five-day task
  * finished over a weekend came back two days off the date typed. A typed start is rolled forward
- * to a working day, as the diagram's resize does; with no calendar loaded the calendar span is
+ * to a working day; with no calendar loaded the calendar span is
  * written, for that window only.
  */
 function dateWriteFields(
@@ -187,11 +218,6 @@ function dateWriteFields(
     );
   }
 
-  const typed = parseCalendarDate(trimmed);
-  if (typed === null) {
-    return refuse('Enter a date like 05 Mar 2026 or 2026-03-05.');
-  }
-
   const { start, finish } = barDatesFor(activity, barDateSource);
   if (start === null || finish === null) {
     // Before the first recalculation there is no span to hold one end of, so there is no honest
@@ -200,25 +226,13 @@ function dateWriteFields(
     return refuse('This plan has not been calculated yet, so dates cannot be typed in.');
   }
 
+  // A date typed without its year is in the year of the one it replaces.
+  const typed = parseCalendarDate(trimmed, key === 'earlyStart' ? start : finish);
+  if (typed === null) return refuse('Enter a date like 5 Mar 2026 or 05/03/2026.');
+
   // Days count from `plannedStart`, the origin the predicate is keyed to. With no predicate the
   // origin is irrelevant (a calendar span), so the span's own start serves.
   const workingDays = plannedStartIso !== null ? isWorkingDay : null;
-  const placementFor = (
-    startIso: string,
-    finishIso: string,
-  ): { startIso: string; durationDays: number } => {
-    const origin = plannedStartIso !== null && workingDays !== null ? plannedStartIso : startIso;
-    const placement = spanToPlacement({
-      startDay: daysBetween(origin, startIso),
-      endDay: daysBetween(origin, finishIso),
-      isWorkingDay: workingDays,
-    });
-    return {
-      startIso: addCalendarDays(origin, placement.startDay),
-      durationDays: placement.durationDays,
-    };
-  };
-
   if (key === 'earlyFinish') {
     // **D3 — a typed `Finish` writes a DURATION and no constraint at all.** This
     // is the branch a reader expects to be `FNLT` and is not. A finish-edge resize "spreads
@@ -229,25 +243,24 @@ function dateWriteFields(
     // constraint and no placement the start is computed, so a later recalculation can move it and
     // carry this finish with it. The typed finish is not a pin — exactly as true of the drag.
     if (daysBetween(start, typed) < 0) return refuse('The finish cannot be before the start.');
-    const { durationDays } = placementFor(start, typed);
+    const origin = plannedStartIso !== null && workingDays !== null ? plannedStartIso : start;
+    const { durationDays } = spanToPlacement({
+      startDay: daysBetween(origin, start),
+      endDay: daysBetween(origin, typed),
+      isWorkingDay: workingDays,
+    });
     return write({ durationDays });
   }
 
-  if (daysBetween(typed, finish) < 0) return refuse('The start cannot be after the finish.');
-  const placed = placementFor(typed, finish);
-
   /**
-   * **D1 — hand-place, and write NO constraint.** A placement is advisory and a constraint is not;
-   * the effective-Visual pass pins the bar afterwards, exactly as it does for a reposition drop.
+   * **A typed start moves the activity and keeps its length** (owner, 2027-01-02, app review area 5,
+   * finding 4; amends ADR-0134 D1 and ADR-0170, which had it do what dragging the start edge does). Typed
+   * on a six-day activity, 1 December made it 66 days long and pushed the plan's finish out by three months.
    *
-   * **ADR-0134 D2's `SNET` branch is deleted with the mode** (M-F-T3/T6). It existed because in
-   * Early mode a start is computed, so pinning was the only honest way to move it — and the
-   * pinning overwrote whatever constraint the row carried, which is the same write the drag has
-   * stopped making one file over. A typed start and a dragged start now mean one thing, which is
-   * what ADR-0134 D1 asked of them in the first place: "a typed date writes the constraint a drag
-   * writes."
+   * It hand-places the bar and writes **no constraint**, exactly as a drag of the whole bar does, on the
+   * first working day from the date typed.
    */
-  return write({ visualStart: placed.startIso, durationDays: placed.durationDays });
+  return write({ visualStart: firstWorkingDay(typed, plannedStartIso, isWorkingDay) });
 }
 
 /**

@@ -181,6 +181,26 @@ export function sortActivities(
 }
 
 /**
+ * Each added row moved to sit under the one it was added from, when both are in this run of siblings. A
+ * new activity has no logic yet, so the order would send it to the top of its stage, away from where the
+ * planner asked for it.
+ */
+function keepBelow(
+  sorted: ActivitySummary[],
+  addedBelow: ReadonlyMap<string, string> | undefined,
+): ActivitySummary[] {
+  if (addedBelow === undefined || addedBelow.size === 0) return sorted;
+  const out = [...sorted];
+  for (const [addedId, aboveId] of addedBelow) {
+    const from = out.findIndex((a) => a.id === addedId);
+    if (from === -1 || !out.some((a) => a.id === aboveId)) continue;
+    const [added] = out.splice(from, 1);
+    out.splice(out.findIndex((a) => a.id === aboveId) + 1, 0, added!);
+  }
+  return out;
+}
+
+/**
  * Flatten activities into display rows, honouring the WBS parent tree (ADR-0038) and the caller's
  * collapsed set.
  *
@@ -197,8 +217,15 @@ export function buildRows(
   activities: readonly ActivitySummary[],
   sort: GanttSort,
   collapsed: ReadonlySet<string> = new Set(),
-  options: { unassignedBucket?: boolean; barDateSource?: BarDateSource | undefined } = {},
+  options: {
+    unassignedBucket?: boolean;
+    barDateSource?: BarDateSource | undefined;
+    /** Rows added since the last sort, each kept under the row it was added from: new id to that id. */
+    addedBelow?: ReadonlyMap<string, string> | undefined;
+  } = {},
 ): GanttRow[] {
+  const ordered = (siblings: readonly ActivitySummary[]): ActivitySummary[] =>
+    keepBelow(sortActivities(siblings, sort, options.barDateSource ?? 'early'), options.addedBelow);
   const byParent = new Map<string | null, ActivitySummary[]>();
   const ids = new Set(activities.map((a) => a.id));
 
@@ -216,7 +243,7 @@ export function buildRows(
   const walk = (parentId: string | null, depth: number): void => {
     const siblings = byParent.get(parentId);
     if (!siblings) return;
-    for (const activity of sortActivities(siblings, sort, options.barDateSource ?? 'early')) {
+    for (const activity of ordered(siblings)) {
       const children = byParent.get(activity.id);
       const hasChildren = children !== undefined && children.length > 0;
       const expanded = hasChildren ? !collapsed.has(activity.id) : undefined;
@@ -256,7 +283,7 @@ export function buildRows(
   });
   if (expanded) {
     const members = activities.filter((a) => unfiled.has(a.id));
-    for (const activity of sortActivities(members, sort)) {
+    for (const activity of ordered(members)) {
       // A bucket member is by definition top-level and not a summary, so it can have no subtree of
       // its own — the walk below it would always be empty.
       rows.push({ kind: 'activity', activity, depth: 1, hasChildren: false });

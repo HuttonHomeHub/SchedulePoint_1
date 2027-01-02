@@ -76,3 +76,21 @@ describe('whyItSitsHere', () => {
     expect(say({ earlyStart: null, earlyFinish: null })).toMatch(/Recalculate/);
   });
 });
+
+describe('a bar placed before its logic allows', () => {
+  it('says so, and not that the link it has broken is driving it', () => {
+    expect(
+      say(
+        {
+          visualStart: '2026-02-02',
+          visualEffectiveStart: '2026-02-02',
+          visualEffectiveFinish: '2026-02-06',
+        },
+        [into('Piling')],
+        'visual',
+      ),
+    ).toBe(
+      'It was placed here by hand, before its logic allows. Its logic would allow 09 Feb 2026.',
+    );
+  });
+});

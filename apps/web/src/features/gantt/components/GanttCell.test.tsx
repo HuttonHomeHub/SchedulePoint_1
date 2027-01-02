@@ -36,6 +36,8 @@ function renderCell(over: Partial<React.ComponentProps<typeof GanttCell>> = {}) 
     onBegin: noop,
     onChange: noop,
     onCommit: noop,
+    onLeave: noop,
+    onTab: () => false,
     onCancel: noop,
     ...over,
   };
@@ -133,6 +135,8 @@ describe('a cell that is shut', () => {
             onBegin={noop}
             onChange={noop}
             onCommit={noop}
+            onLeave={() => undefined}
+            onTab={() => false}
             onCancel={noop}
             registerShow={second}
           />
@@ -225,6 +229,8 @@ describe('a cell that is open', () => {
             onBegin={noop}
             onChange={noop}
             onCommit={onCommit}
+            onLeave={() => undefined}
+            onTab={() => false}
             onCancel={noop}
           />
         </div>
@@ -255,6 +261,8 @@ describe('a cell that is open', () => {
             onBegin={noop}
             onChange={noop}
             onCommit={noop}
+            onLeave={() => undefined}
+            onTab={() => false}
             onCancel={onCancel}
           />
         </div>
@@ -289,6 +297,8 @@ describe('a cell that is open', () => {
               onBegin={noop}
               onChange={noop}
               onCommit={noop}
+              onLeave={() => undefined}
+              onTab={() => false}
               onCancel={noop}
             />
           </div>
@@ -347,5 +357,28 @@ describe('a cell that is open', () => {
     const input = screen.getByRole('textbox');
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(input).not.toHaveAttribute('aria-describedby');
+  });
+});
+
+describe('leaving an open cell', () => {
+  it('says so when the field loses focus, rather than throwing the text away', () => {
+    const onLeave = vi.fn();
+    const onCancel = vi.fn();
+    renderCell({ editing: true, onLeave, onCancel });
+    fireEvent.blur(screen.getByRole('textbox'));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+    expect(onCancel).not.toHaveBeenCalled();
+  });
+
+  it('asks for the next cell on Tab, and saves where there is none', () => {
+    const onCommit = vi.fn();
+    const onTab = vi.fn(() => true);
+    renderCell({ editing: true, onCommit, onTab });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Tab', shiftKey: true });
+    expect(onTab).toHaveBeenCalledWith(true);
+    expect(onCommit).not.toHaveBeenCalled();
+    onTab.mockReturnValue(false);
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Tab' });
+    expect(onCommit).toHaveBeenCalledTimes(1);
   });
 });

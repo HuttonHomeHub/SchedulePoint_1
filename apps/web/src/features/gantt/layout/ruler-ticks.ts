@@ -127,6 +127,21 @@ export function buildRulerTicks(
 }
 
 /**
+ * The name of the month the chart opens part-way through, where there is room for it before the first
+ * month line: a plan that starts on the 4th had its first month named nowhere. `null` when there is not.
+ */
+export function leadingMonthLabel(
+  anchorIso: string,
+  widthPx: number,
+  ticks: readonly RulerTick[],
+  minLabelPitchPx: number = MONTH_LABEL_MIN_PITCH_PX,
+): string | null {
+  const firstName = ticks.find((tick) => tick.label !== '');
+  if (anchorIso.endsWith('-01') || (firstName?.x ?? widthPx) < minLabelPitchPx) return null;
+  return MONTH_FORMAT.format(new Date(`${anchorIso}T00:00:00Z`));
+}
+
+/**
  * One label per month of a year, so a caller can measure the widest the locale produces rather
  * than assuming English's "Sept". The year's digits are the same width in every month.
  */

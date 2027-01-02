@@ -51,6 +51,15 @@ export function whyItSitsHere(input: {
       `It was placed here by hand. Its logic would allow ${formatCalendarDate(activity.earlyStart)}.`,
     ];
   }
+  if (
+    activity.visualStart !== null &&
+    activity.earlyStart !== null &&
+    start < activity.earlyStart
+  ) {
+    return [
+      `It was placed here by hand, before its logic allows. Its logic would allow ${formatCalendarDate(activity.earlyStart)}.`,
+    ];
+  }
   const driving = predecessors.filter((link) => link.isDriving);
   if (driving.length > 0) {
     const parts: WhyPart[] = [];

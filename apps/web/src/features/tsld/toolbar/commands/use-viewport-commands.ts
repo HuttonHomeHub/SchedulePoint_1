@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import type { TsldToolbarContext } from '../tsld-toolbar-context';
 
 import { useAnnounce } from '@/components/ui/announcer';
+import type { GanttPanelHandle } from '@/features/gantt/components/GanttPanel';
 import {
   FITTED_GANTT_SCALE,
   PRESET_GANTT_SCALE,
@@ -33,6 +34,8 @@ export function useViewportCommands(args: {
   /** The Gantt's scale, commanded instead of the canvas while the Gantt is the view. */
   setGanttScale: React.Dispatch<React.SetStateAction<GanttScale>>;
   ganttShown: boolean;
+  /** The Gantt's own way to a date. */
+  ganttControlRef?: React.RefObject<GanttPanelHandle | null> | undefined;
   requestFit: () => void;
   /** The current selection, for `zoomToSelection`. Null when nothing is selected. */
   selectedActivityId: string | null;
@@ -46,6 +49,7 @@ export function useViewportCommands(args: {
     setCanvasZoomPreset,
     setGanttScale,
     ganttShown,
+    ganttControlRef,
     requestFit,
     selectedActivityId,
     selectedActivityName,
@@ -92,10 +96,17 @@ export function useViewportCommands(args: {
   // announces the jump (WCAG 4.1.3) since the canvas repaint is otherwise invisible to AT.
   const goToDate = useCallback<TsldToolbarContext['goToDate']>(
     (iso: string) => {
+      const shown = formatCalendarDate(iso);
+      if (ganttShown) {
+        // The chart is as long as the plan, so there are dates it cannot go to. It said it had gone.
+        const there = ganttControlRef?.current?.goToDate(iso) ?? false;
+        announce(there ? `Jumped to ${shown}.` : `${shown} is outside the plan’s dates.`);
+        return;
+      }
       canvasControlRef.current?.goToDate(iso);
-      announce(`Jumped to ${formatCalendarDate(iso)}.`);
+      announce(`Jumped to ${shown}.`);
     },
-    [canvasControlRef, announce],
+    [canvasControlRef, ganttShown, ganttControlRef, announce],
   );
 
   // Zoom to selection (`docs/specs/canvas-search-navigation/` M3): the fourth viewport command, and

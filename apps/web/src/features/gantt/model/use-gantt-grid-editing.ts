@@ -1,5 +1,5 @@
 import type { ActivitySummary } from '@repo/types';
-import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 
 import { commitCell, type UpdateActivityFieldsFn } from './cell-commit';
 import {
@@ -53,7 +53,7 @@ function usePinNote(): (key: GanttCellKey) => string {
       if (explained) return '';
       setExplained(true);
       return key === 'earlyStart'
-        ? ' Typing a start date pins the activity there; the bar shows a constraint mark. Undo with Ctrl+Z.'
+        ? ' Typing a start date moves the activity there and keeps its length. Undo with Ctrl+Z.'
         : ' Typing a finish date changes the duration, keeping the start where it is. Undo with Ctrl+Z.';
     },
     [explained],
@@ -92,7 +92,12 @@ export function useGanttGridEditing({
 }): GanttGridEditing {
   const [state, dispatch] = useReducer(reduceCellEdit, IDLE);
   const pinNoteFor = usePinNote();
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  /**
+   * True while an open cell still has something to settle. Leaving a field saves it, and closing one
+   * moves focus, so the same field blurs again on its way out: Escape would save what it had just thrown
+   * away, and Enter would save twice. Each way of closing takes this first.
+   */
+  const unsettled = useRef(false);
 
   // Read straight from the props. An earlier version mirrored `activities` and `state` into refs to
   // keep `commit` stable across renders — a habit borrowed from the canvas, where a new function per
@@ -123,32 +128,37 @@ export function useGanttGridEditing({
     });
 
   const begin = useCallback((target: GanttCellTarget, seed: string) => {
-    setErrorMessage(null);
+    unsettled.current = true;
     dispatch({ type: 'begin', target, seed });
   }, []);
 
   const change = useCallback((text: string) => {
-    setErrorMessage(null);
     dispatch({ type: 'change', text });
   }, []);
 
   const cancel = useCallback(() => {
-    setErrorMessage(null);
+    unsettled.current = false;
     dispatch({ type: 'cancel' });
     onCellClosed();
   }, [onCellClosed]);
 
-  const commit = async (): Promise<void> => {
+  /**
+   * Save the open cell. `closed` runs once it is shut, and not when the value is refused: back to the row
+   * after Enter, on to the next cell after Tab, and nothing when the planner has clicked somewhere else,
+   * whose focus must stay where they put it.
+   */
+  const settle = async (closed: () => void): Promise<void> => {
     const current = state;
-    if (current.status !== 'editing') return;
+    if (current.status !== 'editing' || !unsettled.current) return;
     const before = find(current.target.activityId);
     if (before === undefined) return;
+    unsettled.current = false;
 
     // Nothing typed — closing is not a write. Sending an unchanged value would burn a version bump
     // and an undo entry on a cell the planner merely tabbed through.
     if (current.text === current.seed) {
       dispatch({ type: 'cancel' });
-      onCellClosed();
+      closed();
       return;
     }
 
@@ -165,7 +175,6 @@ export function useGanttGridEditing({
     });
 
     if (result.ok) {
-      setErrorMessage(null);
       // One undo entry per committed cell, recorded with the server's post-edit row so the inverse
       // PATCHes a definition that really existed.
       recordUpdate(before, result.activity);
@@ -182,11 +191,11 @@ export function useGanttGridEditing({
       // recalculation starts its own state changes. Two `announce` calls in one tick is a race
       // whichever order they are written in, so there is only ever one.
       announce(`${before.name} updated.${pinNoteFor(current.target.key)}`);
-      onCellClosed();
+      closed();
       return;
     }
 
-    setErrorMessage(result.failure.message);
+    unsettled.current = true;
     dispatch({ type: 'failed', message: result.failure.message });
     // Spoken too: the text stays in the field for correction, but a refusal a planner cannot see
     // (the cell may be off-screen after a recalculation) would otherwise be silent.
@@ -221,9 +230,11 @@ export function useGanttGridEditing({
     gateFor,
     begin,
     change,
-    commit: () => void commit(),
+    commit: () => void settle(onCellClosed),
+    commitAway: () => void settle(() => undefined),
+    commitAndOpen: (next) => void settle(() => begin(next.target, next.seed)),
     cancel,
-    errorMessage,
+    errorMessage: state.status === 'error' ? state.message : null,
     onCellClosed,
   };
 }

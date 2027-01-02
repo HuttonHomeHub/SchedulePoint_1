@@ -347,6 +347,13 @@ export async function showGantt(page: Page): Promise<void> {
   await expect(ganttGrid(page)).toBeVisible();
 }
 
+/** Switch the baseline on: its bars and its column follow the one button, in both views. */
+export async function showBaseline(page: Page): Promise<void> {
+  const button = page.locator('[data-toolbar-item="baseline-overlay"]').first();
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
+
 /**
  * The diagram's **parallel focusable listbox** — the accessible representation ADR-0026 built by
  * hand because a canvas has none. It is the right probe for "the two views are the same model":

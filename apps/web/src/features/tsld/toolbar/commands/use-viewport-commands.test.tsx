@@ -64,3 +64,26 @@ describe('while the Gantt is showing', () => {
     expect(setGanttScale).not.toHaveBeenCalled();
   });
 });
+
+describe('Go to date in the Gantt', () => {
+  it('goes there, and says when the chart does not reach it', () => {
+    const goTo = vi.fn((iso: string) => iso < '2028-01-01');
+    const { result } = renderHook(() =>
+      useViewportCommands({
+        canvasControlRef: { current: null },
+        setCanvasZoomPreset: vi.fn(),
+        setGanttScale: vi.fn(),
+        ganttShown: true,
+        ganttControlRef: { current: { goToDate: goTo } },
+        requestFit: vi.fn(),
+        selectedActivityId: null,
+        selectedActivityName: null,
+      }),
+    );
+    result.current.goToDate('2027-03-15');
+    expect(goTo).toHaveBeenCalledWith('2027-03-15');
+    expect(announce).toHaveBeenLastCalledWith('Jumped to 15 Mar 2027.');
+    result.current.goToDate('2030-01-01');
+    expect(announce).toHaveBeenLastCalledWith('01 Jan 2030 is outside the plan’s dates.');
+  });
+});
