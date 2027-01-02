@@ -700,4 +700,7 @@ export async function setLevelResources(page: Page, orgSlug: string, on: boolean
 /** Open `View ▾`. Its toggles are native checkboxes in labels, so they take the `checkbox` role. */
 export async function openViewMenu(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'View', exact: true }).click();
+  // What this plan has nothing for is folded at the foot, with its reasons.
+  const folded = page.getByRole('button', { name: /^Not available now/ });
+  if ((await folded.count()) > 0) await folded.click();
 }

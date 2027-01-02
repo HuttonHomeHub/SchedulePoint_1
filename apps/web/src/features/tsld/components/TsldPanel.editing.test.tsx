@@ -660,7 +660,7 @@ describe('TsldPanel editing (M2)', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Auto-arrange lanes' }));
     expect(
-      await screen.findByText('Already arranged: neither option would move anything.'),
+      await screen.findByText('Already arranged: no option would move anything.'),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Tidy' }));
     expect(onAutoArrange).not.toHaveBeenCalled();

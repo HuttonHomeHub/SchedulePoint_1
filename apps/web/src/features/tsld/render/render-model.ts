@@ -388,6 +388,8 @@ export interface NodeMark {
   rung: CriticalityRung;
   /** The activity whose bar ink the rim follows, so a Colour-by lens keeps rim and bar in step. */
   ownerId: string;
+  /** The other activity of a shared node, which keeps the node at full strength while either matches. */
+  otherId?: string;
 }
 
 /**
@@ -429,7 +431,8 @@ export function nodeMarks(
         const prevRung = criticalityRung(prev.activity);
         const heavier = heavierRung(prevRung, rung);
         const ownerId = heavier === rung ? activity.id : prev.activity.id;
-        marks.push({ ...start, rung: heavier, ownerId });
+        const otherId = ownerId === activity.id ? prev.activity.id : activity.id;
+        marks.push({ ...start, rung: heavier, ownerId, otherId });
       } else {
         marks.push({ ...start, rung, ownerId: activity.id });
       }

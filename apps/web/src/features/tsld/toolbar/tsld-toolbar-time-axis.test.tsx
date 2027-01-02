@@ -42,16 +42,16 @@ describe('TSLD toolbar — range-anchored zoom presets (flag on)', () => {
     const panel = screen.getByRole('dialog', { name: 'View' });
     const group = within(panel).getByRole('radiogroup', { name: 'Zoom level' });
     for (const name of [
-      'Day — 2 weeks',
-      'Week — 1 month',
-      'Month — 3 months',
-      'Quarter — 1 year',
-      'Year — 3 years',
+      /^Day ?— 2 weeks$/,
+      /^Week ?— 1 month$/,
+      /^Month ?— 3 months$/,
+      /^Quarter ?— 1 year$/,
+      /^Year ?— 3 years$/,
     ]) {
       expect(within(group).getByRole('radio', { name })).toBeInTheDocument();
     }
     // The active preset is still marked — the move must not lose which framing is in force.
-    expect(within(group).getByRole('radio', { name: 'Week — 1 month' })).toBeChecked();
+    expect(within(group).getByRole('radio', { name: /^Week/ })).toBeChecked();
   });
 
   it('still drives setZoomPreset on pick, same as flag-off', () => {
@@ -61,7 +61,7 @@ describe('TSLD toolbar — range-anchored zoom presets (flag on)', () => {
     renderToolbar(ctx({ setZoomPreset, zoomPreset: 'day' }));
     fireEvent.click(screen.getByRole('button', { name: /View/ }));
     const panel = screen.getByRole('dialog', { name: 'View' });
-    fireEvent.click(within(panel).getByRole('radio', { name: 'Quarter — 1 year' }));
+    fireEvent.click(within(panel).getByRole('radio', { name: /^Quarter/ }));
     expect(setZoomPreset).toHaveBeenCalledWith('quarter');
   });
 });

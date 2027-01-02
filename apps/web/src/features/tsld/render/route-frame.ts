@@ -55,7 +55,7 @@ export interface PlateScoring {
  */
 export type RouteFrameScene = Pick<
   TsldScene,
-  'activities' | 'edges' | 'dataDate' | 'isWorkingDay' | 'lagHandles' | 'activeLagId'
+  'activities' | 'edges' | 'dataDate' | 'isWorkingDay' | 'lagHandles' | 'activeLagId' | 'dimmedIds'
 >;
 
 export interface RouteFrame {
@@ -181,7 +181,11 @@ export function routeFrame(
     );
     if (!anchors) return null;
     // Read-only collection beside the handles: it changes no returned line (FC-G1).
-    if (collecting) {
+    // A link that has receded leaves its marks off the bars, as it leaves its arrows and figures off.
+    const receded =
+      scene.dimmedIds !== undefined &&
+      (scene.dimmedIds.has(edge.predecessorId) || scene.dimmedIds.has(edge.successorId));
+    if (collecting && !receded) {
       if (midBar(pred, anchors.pred)) attachPoints.push({ x: anchors.pred.x, y: anchors.pred.y });
       if (midBar(succ, anchors.succ)) attachPoints.push({ x: anchors.succ.x, y: anchors.succ.y });
     }
@@ -194,7 +198,7 @@ export function routeFrame(
       // spread for a run or a handle to stay with.
       const walkedSucc = edge.type === 'FS' || edge.type === 'FF';
       const run = lagRunSegment(pred, succ, edge.type, lag, view, scene.dataDate, walk, rectCache);
-      if (run) lagRuns.push(run);
+      if (run && !receded) lagRuns.push(run);
       if (lagHandlePoints) {
         // Collected off the ANCHOR, not the run: a clamped anchor (a lag past the bar's extent)
         // yields no run but is still grabbable, and that is exactly the case where an invisible
@@ -202,7 +206,8 @@ export function routeFrame(
         const anchor = walkedSucc ? anchors.succ : anchors.pred;
         const point: Point = { x: anchor.x, y: anchor.y };
         if (edge.id !== undefined && edge.id === scene.activeLagId) out.activeLagHandle = point;
-        else lagHandlePoints.push(point);
+        // Not on a link that has receded: the dots were the darkest marks left on a faded diagram.
+        else if (!receded) lagHandlePoints.push(point);
       }
     }
     const from = anchors.pred;

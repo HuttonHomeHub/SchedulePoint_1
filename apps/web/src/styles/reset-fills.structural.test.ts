@@ -70,6 +70,9 @@ const ALLOWED = new Set([
   'features/activities/components/ActivityQuickCard.tsx',
   // The same card for a link, over the same diagram.
   'features/dependencies/components/LinkCard.tsx',
+  // A bar's name beside it, and the note on the squeezed rows: the same place again.
+  'features/tsld/components/BarTip.tsx',
+  'features/tsld/components/TsldCanvas.tsx',
   // Rendered inside a dialog, which is top-layer.
   'features/interchange/components/InterchangeReportTable.tsx',
   // A page in its own right, outside every scope.

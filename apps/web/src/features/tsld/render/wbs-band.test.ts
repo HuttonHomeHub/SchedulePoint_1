@@ -2,12 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { daysBetween, screenXOfDay, type Size, type Viewport } from './render-model';
 import {
+  packBandRows,
   WBS_BAND_MAX_DEPTH,
+  WBS_BAND_MAX_ROWS,
   WBS_BAND_PAD_Y,
   WBS_BAND_ROW_GAP,
   WBS_BAND_ROW_HEIGHT,
   wbsBandBars,
-  wbsBandDepths,
   wbsBandHeight,
   wbsBandHitTest,
   type WbsBandGroup,
@@ -35,32 +36,66 @@ describe('wbsBandHeight', () => {
     expect(wbsBandHeight(2)).toBe(wbsBandHeight(1) + WBS_BAND_ROW_HEIGHT + WBS_BAND_ROW_GAP);
   });
 
-  // The cap is the whole point: the band must not take the canvas away a row at a time as a
-  // planner nests deeper.
-  it('is bounded by the depth cap however deep the plan goes', () => {
-    const capped = wbsBandHeight(WBS_BAND_MAX_DEPTH + 1);
-    expect(wbsBandHeight(50)).toBe(capped);
-  });
-
   it('treats a negative count as none', () => {
     expect(wbsBandHeight(-3)).toBe(0);
   });
 });
 
-describe('wbsBandDepths', () => {
-  it('counts DISTINCT depths present, not the deepest plus one', () => {
-    // Only depth 2 present: one sub-row, not three with two empty above it.
-    expect(wbsBandDepths([group({ label: 'deep', depth: 2 })])).toBe(1);
+describe('packBandRows', () => {
+  const at = (label: string, depth: number, start: string, finish: string): WbsBandGroup =>
+    group({ label, depth, start, finish });
+  const rowsOf = (groups: WbsBandGroup[]): (number | undefined)[] => {
+    const { rowOf } = packBandRows(groups);
+    return groups.map((g) => rowOf.get(g));
+  };
+
+  it('puts groups that follow one another in one row', () => {
+    const groups = [at('a', 0, '2026-03-02', '2026-03-06'), at('b', 0, '2026-03-07', '2026-03-10')];
+    expect(rowsOf(groups)).toEqual([0, 0]);
   });
 
-  it('excludes depths beyond the cap, agreeing with wbsBandBars', () => {
+  // Drawn in one row they covered each other and their names ran together (app review area 4).
+  it('gives groups that overlap in time a row each', () => {
     const groups = [
-      group({ label: 'a', depth: 0 }),
-      group({ label: 'b', depth: 1 }),
-      group({ label: 'c', depth: 5 }),
+      at('a', 0, '2026-03-02', '2026-03-20'),
+      at('b', 0, '2026-03-10', '2026-03-30'),
+      at('c', 0, '2026-03-25', '2026-04-10'),
     ];
-    expect(wbsBandDepths(groups)).toBe(2);
-    expect(wbsBandBars(groups, DATA_DATE, view, size).map((b) => b.label)).toEqual(['a', 'b']);
+    expect(rowsOf(groups)).toEqual([0, 1, 0]);
+  });
+
+  it('starts each level under the whole of the one above it', () => {
+    const groups = [
+      at('a', 0, '2026-03-02', '2026-03-20'),
+      at('b', 0, '2026-03-10', '2026-03-30'),
+      at('inside', 1, '2026-03-02', '2026-03-06'),
+    ];
+    expect(rowsOf(groups)).toEqual([0, 1, 2]);
+  });
+
+  it('leaves a level that would not fit to the diagram, and everything below it', () => {
+    const blocks = Array.from({ length: WBS_BAND_MAX_ROWS }, (_, i) =>
+      at(`block ${String(i)}`, 1, '2026-03-02', '2026-06-30'),
+    );
+    const groups = [
+      at('plan', 0, '2026-03-02', '2026-06-30'),
+      ...blocks,
+      at('level', 2, '2026-03-02', '2026-03-06'),
+    ];
+    const packed = packBandRows(groups);
+    expect(packed.deepest).toBe(0);
+    expect(packed.rows).toBe(1);
+    expect(wbsBandBars(groups, DATA_DATE, view, size).map((b) => b.label)).toEqual(['plan']);
+  });
+
+  it('never draws past the depth cap, and always draws the outermost level', () => {
+    const many = Array.from({ length: 9 }, (_, i) =>
+      at(`top ${String(i)}`, 0, '2026-03-02', '2026-06-30'),
+    );
+    expect(packBandRows(many).deepest).toBe(0);
+    expect(packBandRows([group({ label: 'deep', depth: WBS_BAND_MAX_DEPTH + 1 })]).deepest).toBe(
+      -1,
+    );
   });
 });
 

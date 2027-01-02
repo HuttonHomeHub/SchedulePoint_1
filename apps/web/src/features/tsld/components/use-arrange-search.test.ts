@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { inSwimlaneLanes } from '../model/swimlane-lanes';
 import { compareObjectives } from '../render/layout-objective';
 import type { LayoutPartition } from '../render/layout-partition';
 import type { OptimiseRequest } from '../render/optimise-layout-protocol';
@@ -10,11 +11,11 @@ import { runOptimiseLayout as searchInProcess } from '../render/test-support/in-
 import { DEFAULT_VIEW_TOGGLES } from '../render/view-toggles';
 
 import {
-  inSwimlaneLanes,
   relayoutBudget,
   useArrangeSearch,
   type ArrangeSearchInput,
   type ArrangeSearchState,
+  overlapFixLanes,
 } from './use-arrange-search';
 
 /**
@@ -146,7 +147,8 @@ describe('useArrangeSearch row budget', () => {
       ]),
     );
 
-    expect(requests[1]?.options).toEqual({ budget: 2 });
+    // Tidy, the overlaps fixed and scored, then Re-layout.
+    expect(requests[2]?.options).toEqual({ budget: 2 });
   });
 
   it('adds no budget to a plan over the search limit, where Re-layout is only scored', async () => {
@@ -211,7 +213,7 @@ describe('useArrangeSearch multi-start', () => {
   it('searches from more than the pack when the starts differ, each with its own budget', async () => {
     await ready(linkedPlan());
 
-    const [tidy, ...relayout] = requests;
+    const [tidy, , ...relayout] = requests;
     expect(tidy?.options).toEqual({});
     expect(relayout.length).toBeGreaterThan(1);
     for (const r of relayout) expect(r.options?.budget).toBeGreaterThanOrEqual(6);
@@ -219,7 +221,7 @@ describe('useArrangeSearch multi-start', () => {
 
   it('keeps the best start by the product order, and is never worse than the pack start', async () => {
     const state = await ready(linkedPlan());
-    const relayout = requests.slice(1);
+    const relayout = requests.slice(2);
     const results = relayout.map((r) => searchInProcess(r));
     const finals = await Promise.all(results);
     const best = finals[pickBestStart(finals)]!;
@@ -346,5 +348,49 @@ describe('inSwimlaneLanes', () => {
       ['d', 1],
       ['u', 0],
     ]);
+  });
+});
+
+describe('overlapFixLanes', () => {
+  const moved = (input: ArrangeSearchInput): [string, number][] =>
+    [...overlapFixLanes(input)].filter(
+      ([id, lane]) => input.activities.find((a) => a.id === id)?.laneIndex !== lane,
+    );
+
+  it('moves the later bar of a pair to the nearest row with room, and nothing else', () => {
+    const activities = [
+      bar('a', 0, 0, 10),
+      bar('b', 0, 5, 10),
+      bar('below', 1, 6, 3),
+      bar('far', 3, 0, 40),
+    ];
+    // Row 1 is taken over those days and row 2 is free.
+    expect(moved(inputOf(activities, []))).toEqual([['b', 2]]);
+  });
+
+  it('clears a row of three that all overlap', () => {
+    const activities = [bar('a', 0, 0, 10), bar('b', 0, 1, 10), bar('c', 0, 2, 10)];
+    const lanes = overlapFixLanes(inputOf(activities, []));
+    expect(new Set(lanes.values()).size).toBe(3);
+  });
+
+  it('moves nothing where nothing overlaps', () => {
+    expect(moved(inputOf([bar('a', 0, 0, 5), bar('b', 0, 5, 5)], []))).toEqual([]);
+  });
+
+  it('keeps each bar in its own swimlane', () => {
+    const input = {
+      ...inputOf([bar('a', 0, 0, 10), bar('b', 0, 5, 10), bar('c', 0, 5, 10)], []),
+      swimlanes: {
+        swimlaneOf: new Map([
+          ['a', 'one'],
+          ['b', 'one'],
+          ['c', 'two'],
+        ]),
+        order: ['one', 'two'],
+      },
+    };
+    // `c` shares the row number and not the swimlane, so it overlaps nothing.
+    expect(moved(input)).toEqual([['b', 1]]);
   });
 });

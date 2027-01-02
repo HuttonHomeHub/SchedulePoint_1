@@ -42,6 +42,9 @@ function renderRows(context: TsldToolbarContext) {
 function viewLens(name: string): HTMLElement {
   const trigger = screen.getByRole('button', { name: /^View/ });
   if (trigger.getAttribute('aria-expanded') !== 'true') fireEvent.click(trigger);
+  // What this plan has nothing for is folded at the foot of the panel, with its reasons.
+  const folded = screen.queryByRole('button', { name: /^Not available now/ });
+  if (folded?.getAttribute('aria-expanded') === 'false') fireEvent.click(folded);
   return screen.getByRole('checkbox', { name });
 }
 

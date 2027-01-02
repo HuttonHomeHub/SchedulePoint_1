@@ -4,7 +4,7 @@ import { wbsBandGroups, type WbsBandGroupInput } from './wbs-groups';
 
 import {
   isWithinBandDepth,
-  wbsBandDepths,
+  packBandRows,
   wbsBandHeight,
   type BarDateSource,
 } from '@/features/tsld';
@@ -63,13 +63,14 @@ export function deriveWbsBandSource(
   // disappear from both surfaces at once — invisible, unselectable on the canvas, and contradicting
   // `wbs-band.ts`'s own docblock, which says such a summary "is still an ordinary bar in the diagram".
   // Keyed on `isWithinBandDepth`, imported from the band, so the two halves of the cap are one rule.
+  const { deepest, rows } = packBandRows(groups);
   const bandIds = new Set(
-    groups.filter((g) => g.id !== null && isWithinBandDepth(g.depth)).map((g) => g.id),
+    groups.filter((g) => g.id !== null && isWithinBandDepth(g.depth, deepest)).map((g) => g.id),
   );
   return {
     active: true,
     groups,
-    height: wbsBandHeight(wbsBandDepths(groups)),
+    height: wbsBandHeight(rows),
     sceneActivities: activities.filter((a) => a.type !== 'WBS_SUMMARY' || !bandIds.has(a.id)),
   };
 }

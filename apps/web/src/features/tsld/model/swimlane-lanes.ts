@@ -5,6 +5,7 @@ import {
   type SwimlaneInput,
   type SwimlaneProjection,
 } from '../render/project-swimlanes';
+import type { RenderActivity } from '../render/render-model';
 
 import type { SwimlaneLaneFacts } from './reposition-announcement';
 
@@ -789,4 +790,17 @@ export function assignToSwimlanes(
     requested: firstLane,
     original: lead.moving[0]!.lane,
   };
+}
+
+/**
+ * The activities as the search reads them while swimlanes are shown: each drawn one carries its lane
+ * **inside its swimlane**. An activity with no lane there (not drawn, so on no row) gets 0 and never
+ * its stored or display lane — handing the search a lane in the wrong coordinate system would move a
+ * bar by the difference.
+ */
+export function inSwimlaneLanes(
+  activities: readonly RenderActivity[],
+  lanes: ReadonlyMap<string, number>,
+): RenderActivity[] {
+  return activities.map((a) => ({ ...a, laneIndex: lanes.get(a.id) ?? 0 }));
 }

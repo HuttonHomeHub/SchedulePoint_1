@@ -1,12 +1,14 @@
 import type { ActivityType, DependencyType, SwimlaneSource } from '@repo/types';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { TsldCanvasHandle } from '../components/TsldCanvas';
 import type { EditMode } from '../interaction/gesture-machine';
 import type { ColourMode, FilterAttr } from '../render/lenses';
 import type { LogicPathMode } from '../render/logic-path';
 import { DEFAULT_VIEW_TOGGLES, type TsldViewToggles } from '../render/paint';
-import type { ZoomLevel } from '../render/render-model';
+import type { Viewport, ZoomLevel } from '../render/render-model';
+
+import { readPlanView, writePlanView } from './plan-view-memory';
 
 import { FITTED_GANTT_SCALE, type GanttScale } from '@/features/gantt/layout/gantt-scale';
 
@@ -65,7 +67,8 @@ export interface TsldCanvasUiState {
   /**
    * The **insight-lens** view state (spec `docs/specs/canvas-lenses/`) —
    * the client filter query + attribute toggles, the Colour-by mode, and the Baseline-overlay switch.
-   * Pure CLIENT VIEW STATE, exactly like {@link viewToggles}: never server state, never persisted; it
+   * Pure CLIENT VIEW STATE, exactly like {@link viewToggles}: never server state. The colour mode and the
+   * overlays are kept per plan on this device (`plan-view-memory.ts`); the query never is. It
    * re-derives the scene's dimmed-id / colour / ghost maps whenever it or the queries change. Defaults
    * (empty query, no attrs, Criticality, overlay off) produce no dim/fill/ghost ⇒ byte-for-byte parity.
    */
@@ -122,6 +125,12 @@ export interface TsldCanvasUiState {
    * job; with no match there is nothing to select and this is what is left.
    */
   requestFocusDiagram: () => void;
+  /** Where this plan's diagram was left, on this device. Absent where there is no plan to keep it for. */
+  viewMemory?: {
+    planId: string;
+    restore: (dataDate: string) => Viewport | null;
+    remember: (view: Viewport, dataDate: string) => void;
+  };
 }
 
 /** The canvas nav/authoring view-state shape (see {@link TsldCanvasUiState.navState}). */
@@ -218,6 +227,24 @@ export function swimlanesShown(override: boolean | null, source: SwimlaneSource)
   return override ?? source !== 'NONE';
 }
 
+const togglesFor = (planId: string | undefined): TsldViewToggles => ({
+  ...DEFAULT_VIEW_TOGGLES,
+  ...readPlanView(planId).toggles,
+});
+
+/** The remembered lenses of a plan, each at its default, or for the colours as they stand, where unset. */
+function lensesFor(
+  planId: string | undefined,
+  colourMode: ColourMode,
+): Pick<LensState, 'colourMode' | 'baselineOverlay' | 'swimlanesOverride'> {
+  const kept = readPlanView(planId);
+  return {
+    colourMode: kept.colourMode ?? colourMode,
+    baselineOverlay: kept.baselineOverlay ?? DEFAULT_LENS_STATE.baselineOverlay,
+    swimlanesOverride: kept.swimlanesOverride ?? DEFAULT_LENS_STATE.swimlanesOverride,
+  };
+}
+
 /**
  * @param planId the plan the canvas is showing. Plan-specific state is **per plan**
  * (`docs/TECH_DEBT.md` #422 and #424): switching to a plan already opened in this session keeps the
@@ -227,9 +254,12 @@ export function swimlanesShown(override: boolean | null, source: SwimlaneSource)
  */
 export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
   const [mode, setMode] = useState<EditMode>('select');
-  const [viewToggles, setViewToggles] = useState<TsldViewToggles>(DEFAULT_VIEW_TOGGLES);
+  const [viewToggles, setViewToggles] = useState<TsldViewToggles>(() => togglesFor(planId));
   const [loeStartId, setLoeStartId] = useState<string | null>(null);
-  const [lensState, setLensState] = useState<LensState>(DEFAULT_LENS_STATE);
+  const [lensState, setLensState] = useState<LensState>(() => ({
+    ...DEFAULT_LENS_STATE,
+    ...lensesFor(planId, DEFAULT_LENS_STATE.colourMode),
+  }));
   const [navState, setNavState] = useState<NavState>(DEFAULT_NAV_STATE);
   // React's "adjust state while rendering" pattern: a reset on a prop change needs no effect, and
   // so never paints one frame of the previous plan's state.
@@ -241,16 +271,16 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
     // `mode` goes back to 'select' through an ordinary state change, so `TsldPanel`'s mode effects
     // (disarm announcements, releasing the pick's recalculation hold, dropping the LOE start) run
     // exactly as they do for any other disarm.
-    setViewToggles(DEFAULT_VIEW_TOGGLES);
+    setViewToggles(togglesFor(planId));
     setMode('select');
     setLoeStartId(null);
     // PERSONAL PREFERENCES are kept: the filter query and attributes, the colour mode and the
     // revision-comparison overlay describe how this planner likes to look at a plan, not the plan.
     setLensState((s) => ({
       ...s,
-      baselineOverlay: DEFAULT_LENS_STATE.baselineOverlay,
+      // As this plan was left, where it has been open before (app review area 4, finding 2).
+      ...lensesFor(planId, s.colourMode),
       levelledOverlay: DEFAULT_LENS_STATE.levelledOverlay,
-      swimlanesOverride: DEFAULT_LENS_STATE.swimlanesOverride,
       searchCursorId: DEFAULT_LENS_STATE.searchCursorId,
     }));
     setNavState((s) => ({
@@ -268,6 +298,39 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
   const [createType, setCreateType] = useState<ActivityType>('TASK');
   const [linkType, setLinkType] = useState<DependencyType>('FS');
   const canvasControlRef = useRef<TsldCanvasHandle>(null);
+
+  const { colourMode, baselineOverlay, swimlanesOverride } = lensState;
+  useEffect(() => {
+    if (planId === undefined) return;
+    writePlanView(planId, {
+      toggles: viewToggles,
+      colourMode,
+      baselineOverlay,
+      swimlanesOverride,
+    });
+  }, [planId, viewToggles, colourMode, baselineOverlay, swimlanesOverride]);
+  const viewMemory = useMemo<TsldCanvasUiState['viewMemory']>(
+    () =>
+      planId === undefined
+        ? undefined
+        : {
+            planId,
+            restore: (dataDate) => {
+              const { viewport } = readPlanView(planId);
+              return viewport?.dataDate === dataDate ? viewport : null;
+            },
+            remember: (view, dataDate) =>
+              writePlanView(planId, {
+                viewport: {
+                  pxPerDay: view.pxPerDay,
+                  originX: view.originX,
+                  originY: view.originY,
+                  dataDate,
+                },
+              }),
+          },
+    [planId],
+  );
 
   const toggleView = useCallback(
     (key: keyof TsldViewToggles): void => setViewToggles((v) => ({ ...v, [key]: !v[key] })),
@@ -397,8 +460,10 @@ export function useTsldCanvasUiState(planId?: string): TsldCanvasUiState {
       setConflictCursorId,
       requestSelectActivity,
       requestFocusDiagram,
+      ...(viewMemory ? { viewMemory } : {}),
     }),
     [
+      viewMemory,
       mode,
       viewToggles,
       toggleView,

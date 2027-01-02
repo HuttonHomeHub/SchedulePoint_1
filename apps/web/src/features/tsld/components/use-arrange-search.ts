@@ -1,3 +1,4 @@
+import { rowOccupancy, type PackItem } from '@repo/layout';
 import { useEffect, useState } from 'react';
 
 import type { LayoutObjective } from '../render/layout-objective';
@@ -46,7 +47,7 @@ import type { TsldViewToggles } from '../render/view-toggles';
  * whole Tidy there is measured past 10 s. Re-layout is then evaluated but not searched, so its
  * figures describe the plain pack, and Tidy is reported as bounded for the dialog to explain.
  */
-export type ArrangeChoice = 'tidy' | 'relayout';
+export type ArrangeChoice = 'overlaps' | 'tidy' | 'relayout';
 
 export interface ArrangeOutcome {
   /** The moves the confirm writes: only activities whose lane changes. */
@@ -64,6 +65,8 @@ export type ArrangeSearchState =
     }
   | {
       kind: 'ready';
+      /** Moves only what overlaps, whatever the plan's size. */
+      overlaps: ArrangeOutcome;
       tidy: ArrangeOutcome | null;
       relayout: ArrangeOutcome;
       /** Set when Tidy was not run because the plan is over the size limit. */
@@ -125,19 +128,6 @@ export function arrangeRequest(
   };
 }
 
-/**
- * The activities as the search reads them while swimlanes are shown: each drawn one carries its lane
- * **inside its swimlane**. An activity with no lane there (not drawn, so on no row) gets 0 and never
- * its stored or display lane — handing the search a lane in the wrong coordinate system would move a
- * bar by the difference.
- */
-export function inSwimlaneLanes(
-  activities: readonly RenderActivity[],
-  lanes: ReadonlyMap<string, number>,
-): RenderActivity[] {
-  return activities.map((a) => ({ ...a, laneIndex: lanes.get(a.id) ?? 0 }));
-}
-
 /** The moves from `current` to `lanes`, in a fixed order. */
 export function changesBetween(
   activities: readonly RenderActivity[],
@@ -147,6 +137,54 @@ export function changesBetween(
     .filter((a) => (lanes.get(a.id) ?? a.laneIndex) !== a.laneIndex)
     .map((a) => ({ id: a.id, laneIndex: lanes.get(a.id)! }))
     .sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+}
+
+/**
+ * **Fix overlaps**: of each pair that overlaps in a row, the later bar steps to the nearest row with room,
+ * inside its own swimlane, and nothing else moves. The same walk an edit's own tidying makes
+ * (`resolveNewOverlaps`), over the overlaps that are already there. On a plan past Tidy's limit the only
+ * way to clear a handful was to pack some two thousand activities again (app review area 4, finding 5).
+ */
+export function overlapFixLanes(input: ArrangeSearchInput): Map<string, number> {
+  const lanes = new Map(input.activities.map((a) => [a.id, a.laneIndex]));
+  const items = new Map<string, PackItem>();
+  for (const a of input.activities) {
+    if (a.drawnStart === null) continue;
+    items.set(a.id, {
+      id: a.id,
+      laneIndex: a.laneIndex,
+      startDay: axisDayOf(a.type, input.dataDate, a.drawnStart),
+      endDay: axisDayOf(a.type, input.dataDate, a.drawnFinish ?? a.drawnStart),
+    });
+  }
+  const partition = input.swimlanes?.swimlaneOf;
+  const rows = new Map<string, PackItem[]>();
+  for (const item of items.values()) {
+    const key = `${partition?.get(item.id) ?? ''}|${String(item.laneIndex)}`;
+    const row = rows.get(key);
+    if (row) row.push(item);
+    else rows.set(key, [item]);
+  }
+  const later = (a: PackItem, b: PackItem): number =>
+    a.startDay - b.startDay || (a.id < b.id ? -1 : 1);
+  const movers: PackItem[] = [];
+  for (const row of rows.values()) {
+    // Kept in drawn order: a bar that starts before the last kept one ends is the one that steps aside.
+    let end = -Infinity;
+    for (const item of [...row].sort(later)) {
+      if (item.startDay <= end) movers.push(item);
+      else end = item.endDay;
+    }
+  }
+  const occupancy = rowOccupancy([...items.values()], partition);
+  for (const item of movers.sort(later)) {
+    const to = occupancy.nearestFree(item);
+    if (to === item.laneIndex) continue;
+    occupancy.move(item.id, to);
+    item.laneIndex = to;
+    lanes.set(item.id, to);
+  }
+  return lanes;
 }
 
 /**
@@ -263,7 +301,7 @@ export function useArrangeSearch(
         let tidy: ArrangeOutcome | null = null;
         // The diagram as it stands, scored. Tidy's seed is exactly that, so it comes for free when
         // Tidy runs; when it is bounded, one evaluation with no search supplies it.
-        let before: LayoutObjective | null = null;
+        let before: LayoutObjective;
         if (bounded) {
           const r = await runOptimiseLayout(arrangeRequest(input, current, { passes: 0 }, widths), {
             signal,
@@ -278,6 +316,20 @@ export function useArrangeSearch(
           before = r.seed;
           tidy = { changes: changesBetween(input.activities, r.lanes), before, after: r.final };
         }
+        const fixed = overlapFixLanes(input);
+        const fixedChanges = changesBetween(input.activities, fixed);
+        const overlaps: ArrangeOutcome = {
+          changes: fixedChanges,
+          before,
+          after:
+            fixedChanges.length === 0
+              ? before
+              : (
+                  await runOptimiseLayout(arrangeRequest(input, fixed, { passes: 0 }, widths), {
+                    signal,
+                  })
+                ).seed,
+        };
         const { requests } = relayoutRuns(input, current, packed, widths);
         const results = await runOptimiseLayoutPool(requests, {
           signal,
@@ -287,12 +339,13 @@ export function useArrangeSearch(
         // Re-layout's own seed is the pack, so its "before" is the diagram's, never the pack's.
         const relayout: ArrangeOutcome = {
           changes: changesBetween(input.activities, r.lanes),
-          before: before ?? r.seed,
+          before,
           after: r.final,
         };
         if (!signal.aborted) {
           setState({
             kind: 'ready',
+            overlaps,
             tidy,
             relayout,
             bounded: bounded ? { drawn, limit: OPTIMISE_MAX_ACTIVITIES } : null,

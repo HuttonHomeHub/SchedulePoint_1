@@ -202,6 +202,9 @@ export interface LegendDrawn {
   visualConflict: boolean;
   window: boolean;
   overAllocation: boolean;
+  constraint: boolean;
+  /** A milestone with a date constraint, which carries its mark inside the triangle. */
+  constrainedMilestone: boolean;
 }
 
 /** The facts {@link legendDrawnFor} reads — the panel's own scene activities and dependencies. */
@@ -213,6 +216,7 @@ export interface LegendDrawnInput {
     laneOverlap?: boolean | undefined;
     percentComplete?: number | undefined;
     visualConflict?: boolean | undefined;
+    constraint?: string | null | undefined;
   }>;
   dependencies: ReadonlyArray<{ isDriving?: boolean | undefined; lagMinutes: number }>;
   nonWorking: boolean;
@@ -221,6 +225,9 @@ export interface LegendDrawnInput {
   window: boolean;
   overAllocation: boolean;
 }
+
+const isMilestoneType = (type: string): boolean =>
+  type === 'START_MILESTONE' || type === 'FINISH_MILESTONE';
 
 /** Derive {@link LegendDrawn} from what the panel holds, so the key and the painter read one source. */
 export function legendDrawnFor(input: LegendDrawnInput): LegendDrawn {
@@ -240,13 +247,15 @@ export function legendDrawnFor(input: LegendDrawnInput): LegendDrawn {
     drivingLinks: dependencies.some((d) => d.isDriving !== false),
     nonDrivingLinks: dependencies.some((d) => d.isDriving === false),
     laggedLinks: dependencies.some((d) => d.lagMinutes !== 0),
-    milestone: some((a) => a.type === 'START_MILESTONE' || a.type === 'FINISH_MILESTONE'),
+    milestone: some((a) => isMilestoneType(a.type)),
     levelOfEffort: some((a) => a.type === 'LEVEL_OF_EFFORT'),
     wbsSummary: some((a) => a.type === 'WBS_SUMMARY'),
     progress: some((a) => (a.percentComplete ?? 0) > 0),
     visualConflict: some((a) => a.visualConflict === true),
     window: input.window,
     overAllocation: input.overAllocation,
+    constraint: some((a) => a.constraint != null && !isMilestoneType(a.type)),
+    constrainedMilestone: some((a) => a.constraint != null && isMilestoneType(a.type)),
   };
 }
 
@@ -273,7 +282,9 @@ function isDrawn(item: LegendItem, d: LegendDrawn): boolean {
   }
   if ('gapLabel' in item || 'chevron' in item) return d.links;
   if ('lagPlate' in item || 'attachDot' in item || 'lag' in item) return d.laggedLinks;
+  if ('constrained' in item) return d.constrainedMilestone;
   if ('milestone' in item) return d.milestone;
+  if ('pin' in item) return d.constraint;
   if ('loe' in item) return d.levelOfEffort;
   if ('summary' in item) return d.wbsSummary;
   if ('progress' in item) return d.progress;
@@ -291,7 +302,7 @@ function legendItems(
   swimlaneBoundary: boolean,
   drawn: LegendDrawn | undefined,
 ): ReadonlyArray<LegendItem> {
-  const all = lens ? lensItems(lens) : LEGEND;
+  const all = lens ? lensItems(lens, drawn !== undefined) : LEGEND;
   // A surface that can never draw a constraint keys neither the task pin nor the milestone's "!".
   const kept = withoutConstraint
     ? all.filter((item) => !('pin' in item) && !('constrained' in item))
@@ -300,13 +311,14 @@ function legendItems(
   return drawn ? withBoundary.filter((item) => isDrawn(item, drawn)) : withBoundary;
 }
 
-function lensItems(lens: LensLegendInfo): ReadonlyArray<LegendItem> {
+function lensItems(lens: LensLegendInfo, onlyUsed: boolean): ReadonlyArray<LegendItem> {
   const items: LegendItem[] = [];
   if (lens.colourMode === 'criticality') {
     items.push(...CRITICALITY_SWATCHES);
   } else {
     // The mode's colour bands (text-labelled), then the retained criticality outline shape cues.
     for (const band of lens.colour.bands) {
+      if (onlyUsed && band.unused === true) continue;
       items.push({ label: band.label, swatch: { backgroundColor: band.colour } });
     }
     if (lens.colour.moreCount > 0) {
@@ -441,16 +453,14 @@ export function TsldLegend({
             </span>
           ) : 'conflict' in item ? (
             <span aria-hidden="true" className="inline-flex h-3 w-5 items-center justify-center">
-              <span
-                style={{
-                  width: 0,
-                  height: 0,
-                  borderLeft: '4px solid transparent',
-                  borderRight: '4px solid transparent',
-                  borderBottom: '6px solid var(--warning)',
-                  outline: '0.5px solid var(--foreground)',
-                }}
-              />
+              {/* `drawConflictBadge`'s own shape: 14 by 12, its "!" cut out in the ground. */}
+              <svg width="14" height="12" viewBox="0 0 14 12">
+                <path d="M0.5 11.5 L13.5 11.5 L7 0.5 Z" style={{ fill: 'var(--warning)' }} />
+                <g style={{ fill: 'var(--canvas)' }}>
+                  <rect x="6.25" y="4" width="1.5" height="4" />
+                  <rect x="6.25" y="9" width="1.5" height="1.5" />
+                </g>
+              </svg>
             </span>
           ) : 'overlap' in item ? (
             <span aria-hidden="true" className="relative inline-flex h-3 w-5 justify-center">

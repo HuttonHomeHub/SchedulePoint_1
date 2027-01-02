@@ -195,7 +195,7 @@ test('the Arrange worker loads and runs with no CSP violation', async ({ page })
   await page.locator('[data-toolbar-item="auto-arrange"]').click();
   const dialog = page.getByRole('dialog', { name: 'Arrange the diagram' });
   await expect(dialog.getByRole('status')).toHaveText(
-    /^(Already arranged: neither option would move anything\.|Both options are ready\.)$/,
+    /^(Already arranged: no option would move anything\.|All three options are ready\.)$/,
     { timeout: 30_000 },
   );
   expectClean(await violations(page), 'the Arrange dialog and its worker');

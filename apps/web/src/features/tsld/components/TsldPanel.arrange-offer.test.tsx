@@ -128,7 +128,10 @@ describe('TsldPanel — the Arrange offer', () => {
     const onAutoArrange = vi.fn(() => Promise.resolve({ applied: true, conflict: null }));
     render(<Harness onAutoArrange={onAutoArrange} />);
     fireEvent.click(screen.getByRole('button', { name: 'Arrange…' }));
-    expect(screen.getByRole('radio', { name: 'Tidy' })).toHaveAttribute('aria-checked', 'true');
+    expect(await screen.findByRole('radio', { name: 'Tidy' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
     fireEvent.click(await screen.findByRole('button', { name: 'Tidy: move 1 activity' }));
     expect(onAutoArrange).toHaveBeenCalledWith([{ id: 'b', laneIndex: 1 }]);
   });

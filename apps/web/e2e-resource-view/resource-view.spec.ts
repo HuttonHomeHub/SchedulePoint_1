@@ -132,6 +132,8 @@ test('a planner reveals the canvas resource strip, reads a resource’s load, an
   // nothing over-allocated — the item shades with the reason (shade-don't-hide, matching Next-conflict).
   const overAllocationButton = page.getByRole('checkbox', { name: 'Flag over-allocated' });
   await openView();
+  // A switch this plan has nothing for is folded at the foot of the panel, with its reason.
+  await page.getByRole('button', { name: /^Not available now/ }).click();
   await expect(overAllocationButton).toBeVisible();
   await expect(overAllocationButton).toHaveAttribute('aria-disabled', 'true');
   // The empty-state reason is `aria-describedby`-linked now, not a `title` — so it is readable by a

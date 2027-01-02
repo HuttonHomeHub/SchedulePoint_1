@@ -6,7 +6,7 @@ import {
   type DependencySummary,
   type DependencyType,
 } from '@repo/types';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { EditIntent, EditMode, LoeSpanStep } from '../interaction/gesture-machine';
 import { useCoalescedDurationNudge } from '../interaction/use-coalesced-duration-nudge';
@@ -14,6 +14,7 @@ import { useCoalescedNudge } from '../interaction/use-coalesced-nudge';
 import { useCoalescedPluralNudge } from '../interaction/use-coalesced-plural-nudge';
 import { useSwimlaneEditing } from '../interaction/use-swimlane-editing';
 import { arrangeOfferMessage, computeLaneArrangement } from '../model/arrange-lanes';
+import { barTipFor } from '../model/bar-tip';
 import { clampLaneDelta, isNoOp } from '../model/bulk-move';
 import {
   addAll,
@@ -48,7 +49,7 @@ import {
   swimlanePluralAnnouncement,
 } from '../model/reposition-announcement';
 import { moveToSwimlaneGate, type SwimlaneAssignment } from '../model/swimlane-assignment';
-import { edgeNoteFor, type SwimlaneLanePlacement } from '../model/swimlane-lanes';
+import { edgeNoteFor, inSwimlaneLanes, type SwimlaneLanePlacement } from '../model/swimlane-lanes';
 import { useUnshownHistoryAnnouncement } from '../model/use-unshown-history-announcement';
 import {
   announceChainStep,
@@ -98,6 +99,7 @@ import {
   slackByDependencyId,
   type LinkGap,
   type Point,
+  type Viewport,
 } from '../render/render-model';
 import type { ResourceStripSnapshot } from '../render/resource-strip';
 import { drawnSpanPlacement, rollForwardToWorkingDay } from '../render/snap';
@@ -109,7 +111,7 @@ import { useThemeVersion } from '../render/use-theme-version';
 import { useTsldCanvasUiState, type TsldCanvasUiState } from '../toolbar/use-tsld-canvas-ui-state';
 import { useRecalcOutcomeAnnouncer } from '../use-recalc-outcome-announcer';
 
-import { ArrangeSearchDialog } from './ArrangeDialog';
+import type { BarTipContent } from './BarTip';
 import { BulkSelectionBar } from './BulkSelectionBar';
 import { CanvasModeBand, modeStatementText, type CanvasModeStatement } from './CanvasModeBand';
 import { CreateActivityPopover } from './CreateActivityPopover';
@@ -120,12 +122,7 @@ import { sceneOrigin, TsldCanvas, type PendingGhost, type SelectModifier } from 
 import { legendDrawnFor, TsldLegend } from './TsldLegend';
 import { TsldToolbar } from './TsldToolbar';
 import { TsldViewControls } from './TsldViewControls';
-import {
-  inSwimlaneLanes,
-  type ArrangeChoice,
-  type ArrangeOutcome,
-  type ArrangeSearchInput,
-} from './use-arrange-search';
+import type { ArrangeChoice, ArrangeOutcome, ArrangeSearchInput } from './use-arrange-search';
 
 import { CanvasDock } from '@/components/layout/workspace/canvas-dock';
 import { useAnnounce } from '@/components/ui/announcer';
@@ -153,6 +150,11 @@ import { barDatesFor } from '@/lib/bar-dates';
 import { formatCalendarDate } from '@/lib/format-date';
 import type { ScopeGate } from '@/lib/scope-gate';
 import { cn } from '@/lib/utils';
+
+/** The Arrange window and its search, fetched the first time it is opened: most visits never do. */
+const ArrangeSearchDialog = lazy(() =>
+  import('./ArrangeDialog').then((m) => ({ default: m.ArrangeSearchDialog })),
+);
 
 /** Fixed screen anchor for the keyboard (`n`) create popover — a stable top-left corner, since a
  * keyboard invocation has no pointer position (the drag/toolbar paths pass the real anchor). */
@@ -689,6 +691,13 @@ export interface TsldPanelProps {
   onToggleFloatPaths?: ((activity: ActivitySummary) => void) | undefined;
 }
 
+/** What an arrangement says it did. */
+const ARRANGED: Record<ArrangeChoice, string> = {
+  overlaps: 'Cleared the overlaps',
+  tidy: 'Tidied the diagram',
+  relayout: 'Re-laid out the diagram',
+};
+
 interface PendingSpan {
   startDriverId: string;
   finishDriverId: string;
@@ -903,6 +912,7 @@ export function TsldPanel({
     setLoeStartId,
     lensState,
     navState,
+    viewMemory,
   } = canvasUi ?? ownCanvasUi;
   const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
   /** A level of effort whose two ends are picked and whose name is being typed. */
@@ -2386,6 +2396,17 @@ export function TsldPanel({
     );
   };
 
+  const describeBar = (id: string): BarTipContent | null => {
+    const activity = activities.find((a) => a.id === id);
+    return activity ? barTipFor(activity, barDateSource) : null;
+  };
+  const announceOverview = (rows: number | null): void =>
+    announce(
+      rows === null
+        ? 'Rows back at reading size.'
+        : `Showing all ${String(rows)} rows. Press Fit again for the dates only.`,
+    );
+
   const selectEvery = (): void => {
     const next = replaceAll(activities.map((a) => a.id));
     setSelection(next);
@@ -3004,9 +3025,7 @@ export function TsldPanel({
         if (result.conflict) showConflict(result.conflict);
         if (result.applied) {
           const n = outcome.changes.length;
-          announce(
-            `${choice === 'tidy' ? 'Tidied' : 'Re-laid out'} the diagram; ${n} ${n === 1 ? 'activity' : 'activities'} moved.`,
-          );
+          announce(`${ARRANGED[choice]}; ${n} ${n === 1 ? 'activity' : 'activities'} moved.`);
         }
       })
       .catch((err: unknown) => {
@@ -4044,6 +4063,15 @@ export function TsldPanel({
               // receives `undefined` and builds the scene it always built.
               selectedIds={selection.ids.length > 1 ? selection.ids : undefined}
               fitSignal={fitSignal}
+              viewKey={viewMemory?.planId}
+              {...(viewMemory
+                ? {
+                    restoreView: () => viewMemory.restore(dataDate),
+                    onViewSettled: (view: Viewport) => viewMemory.remember(view, dataDate),
+                  }
+                : {})}
+              onOverviewChange={announceOverview}
+              describeBar={describeBar}
               editing={editingEnabled}
               mode={mode}
               createType={createType}
@@ -4413,14 +4441,18 @@ export function TsldPanel({
         error={bulkError}
       />
 
-      <ArrangeSearchDialog
-        key={arrangeRun}
-        input={arrangeInput}
-        onClose={closeAutoArrange}
-        onConfirm={runAutoArrange}
-        pending={arranging}
-        error={arrangeError}
-      />
+      {arrangeRun > 0 ? (
+        <Suspense fallback={null}>
+          <ArrangeSearchDialog
+            key={arrangeRun}
+            input={arrangeInput}
+            onClose={closeAutoArrange}
+            onConfirm={runAutoArrange}
+            pending={arranging}
+            error={arrangeError}
+          />
+        </Suspense>
+      ) : null}
 
       {/*
         The shortcuts sheet is NOT mounted here any more. It lived inside this panel, which the

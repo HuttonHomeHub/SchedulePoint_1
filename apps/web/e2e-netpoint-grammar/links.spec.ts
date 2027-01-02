@@ -590,14 +590,19 @@ test.describe('Links-and-labels — two-way tracks', () => {
           // Each column's long vertical runs of link ink (a bar is 6 px tall and a node 15 px, so
           // neither passes for one).
           const minRun = 20 * dpr;
+          // A line stops either side of the words it passes behind, a name of up to two lines or a date,
+          // and it is still one line.
+          const wordGap = 40 * dpr;
           const runs: { x: number; top: number; bottom: number }[] = [];
           for (let x = 0; x < width; x += 1) {
             let top = -1;
+            let last = -1;
             for (let y = 0; y <= height; y += 1) {
               const ink = y < height && isInk(x, y);
               if (ink && top < 0) top = y;
-              if (!ink && top >= 0) {
-                if (y - top >= minRun) runs.push({ x, top, bottom: y });
+              if (ink) last = y;
+              if (top >= 0 && (y === height || y - last > wordGap)) {
+                if (last + 1 - top >= minRun) runs.push({ x, top, bottom: last + 1 });
                 top = -1;
               }
             }

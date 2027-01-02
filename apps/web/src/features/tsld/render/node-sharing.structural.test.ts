@@ -42,7 +42,8 @@ describe('the node and date layers share one adjacency predicate', () => {
   });
 
   it('the node pass takes its nodes from nodeMarks, which asks sharesNode', () => {
-    expect(paint).toMatch(/paintNodes\(ctx, nodeMarks\(/);
+    expect(paint).toMatch(/const nodes = nodeMarks\(frame\.laneRows\(\)/);
+    expect(paint).toMatch(/paintNodes\(ctx, nodes/);
     const model = code('render-model.ts');
     const body = /export function nodeMarks\([\s\S]*?\n}\n/.exec(model)?.[0] ?? '';
     expect(body, 'nodeMarks not found').not.toBe('');

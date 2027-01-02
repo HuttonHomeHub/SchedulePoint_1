@@ -35,13 +35,15 @@ function setup(
   over: { query?: string; attrs?: ReadonlySet<FilterAttr>; cursor?: string | null } = {},
 ) {
   const centerOnDate = vi.fn();
+  /** False for a bar the diagram does not draw, as the canvas answers. */
+  const centerOnActivity = vi.fn((id: string) => id !== 'd');
   const setSearchCursorId = vi.fn();
   const setFilterQuery = vi.fn();
   const requestSelectActivity = vi.fn();
   const requestFocusDiagram = vi.fn();
   const announce = vi.fn();
   const canvasControlRef = {
-    current: { centerOnDate },
+    current: { centerOnDate, centerOnActivity },
   } as unknown as React.RefObject<TsldCanvasHandle | null>;
 
   const view = renderHook(
@@ -63,6 +65,7 @@ function setup(
   return {
     view,
     centerOnDate,
+    centerOnActivity,
     setSearchCursorId,
     setFilterQuery,
     requestSelectActivity,
@@ -91,10 +94,11 @@ describe('useSearchNavigation', () => {
   });
 
   it('centres, selects and announces the first match', () => {
-    const { view, centerOnDate, setSearchCursorId, requestSelectActivity, announce } = setup();
+    const { view, centerOnActivity, setSearchCursorId, requestSelectActivity, announce } = setup();
     act(() => view.result.current.goToMatch('next'));
     expect(setSearchCursorId).toHaveBeenCalledWith('b');
-    expect(centerOnDate).toHaveBeenCalledWith('2026-01-03');
+    // On the bar as drawn. Its early dates are not where a placed bar is.
+    expect(centerOnActivity).toHaveBeenCalledWith('b');
     expect(announce).toHaveBeenCalledWith('Match 1 of 3: Pile B.');
     expect(requestSelectActivity).toHaveBeenCalledWith('b', { focusListbox: false });
   });
@@ -138,6 +142,12 @@ describe('useSearchNavigation', () => {
     expect(setSearchCursorId).not.toHaveBeenCalled();
     expect(requestSelectActivity).not.toHaveBeenCalled();
     expect(announce).not.toHaveBeenCalled();
+  });
+
+  it('says when a search matches nothing, and not while there is no search', () => {
+    expect(setup({ query: 'zzz' }).view.result.current.noMatches).toBe(true);
+    expect(setup({ query: '' }).view.result.current.noMatches).toBe(false);
+    expect(setup().view.result.current.noMatches).toBe(false);
   });
 
   it('is silent when the search is inactive', () => {

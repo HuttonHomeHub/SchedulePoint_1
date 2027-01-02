@@ -581,7 +581,7 @@ test.describe('swimlanes by hand', () => {
 });
 
 /**
- * **The floor** (1024 × 600, ADR-0179): what `View ▾` costs with the lens lit and Structure expanded,
+ * **The floor** (1024 × 600, ADR-0179): what `View ▾` costs with the lens lit,
  * and whether the gutter has room to stay expanded. Neither is a unit-testable fact — they are about
  * a real layout.
  */
@@ -626,9 +626,6 @@ test.describe('the 1024 × 600 floor', () => {
       'View ▾ scrolls inside itself in its default state',
     ).toBeLessThanOrEqual(1);
 
-    const structure = panel.getByRole('button', { name: /^Structure/ });
-    await structure.click();
-    await expect(structure).toHaveAttribute('aria-expanded', 'true');
     for (const control of [lensCheckbox(panel), manageButton(panel)]) {
       await control.scrollIntoViewIfNeeded();
       const hit = await control.evaluate((el) => {

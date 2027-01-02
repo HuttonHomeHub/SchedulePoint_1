@@ -55,7 +55,7 @@ import {
   History,
   PenLine,
 } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 
 import { FILTER_ATTRS, type ColourMode } from '../render/lenses';
 import type { TsldViewToggles } from '../render/paint';
@@ -134,22 +134,6 @@ import { undoRedoHints } from '@/features/undo-redo';
 import { historyPhrase } from '@/lib/history-phrase';
 import { cn } from '@/lib/utils';
 
-/**
- * The `View ▾` panel's checkbox/radio row.
- *
- * `min-h-6 py-1` is the WCAG 2.2 SC 2.5.8 ≥24px pointer target, which all six of these rows were
- * missing — they were `flex items-center gap-2 text-sm`, hand-rolled six times, each a copy of the
- * previous one. `CheckboxField` exists precisely to centralise this and states the floor as its own
- * job, but it forwards a ref for RHF `register()` and these are controlled toggles inside a menu
- * panel, so the migration is a larger change than the defect warrants; the remainder is
- * `docs/TECH_DEBT.md` #138(b). One constant is what stops the seventh copy being written without it.
- *
- * It stays 24 px under a coarse pointer on purpose: the Zoom level and Colour-by radio rows are the house
- * 44 px rule's named exception, decided 2026-11-01 (`docs/DECISIONS.md`, #561), because growing them
- * breaks SC-13's 420 px `View ▾` bar. Do not add `pointer-coarse:min-h-*` here.
- */
-const TOGGLE_ROW = 'flex min-h-6 items-center gap-2 py-1 text-sm';
-
 const ZOOM_LABELS: Record<string, string> = {
   day: 'Day',
   week: 'Week',
@@ -158,20 +142,18 @@ const ZOOM_LABELS: Record<string, string> = {
   year: 'Year',
 };
 
-/** The three `View▾` groups (feature-spec.md §4.8): structure (grid tiers), markers (on-canvas
- * indicators), and insight overlays (the flag-gated ADR-0054 lenses + the Late-start overlay,
- * which stops being a special case set apart by an incidental border and becomes an ordinary
- * member here). */
-type ViewToggleGroupId = 'zoom' | 'structure' | 'markers' | 'insight' | 'columns';
+/** `View ▾`'s sections, in the words a planner uses: what frames the diagram, what it shows, and the
+ * grid and lines behind it (app review area 4, finding 11: the three sections were named for what the
+ * marks are to the code, and a planner had to open two to find one). */
+type ViewToggleGroupId = 'zoom' | 'show' | 'grid' | 'columns';
 
 const VIEW_TOGGLE_GROUP_ORDER: ReadonlyArray<{ id: ViewToggleGroupId; label: string }> = [
   // Zoom leads the panel (ADR-0091 D3). It is the only control here that changes what the diagram
   // FRAMES rather than what it draws on top, so it reads before anything that annotates that frame
-  // — the same argument that puts colour-by first inside Insight overlays.
+  // — the same argument that puts colour-by right after it.
   { id: 'zoom', label: 'Zoom' },
-  { id: 'structure', label: 'Structure' },
-  { id: 'markers', label: 'Markers' },
-  { id: 'insight', label: 'Insight overlays' },
+  { id: 'show', label: 'Show' },
+  { id: 'grid', label: 'Grid and lines' },
   // The Gantt's grid columns (ADR-0095 M5-T1). Here rather than as a `Columns ▾` button above the
   // grid, which is what the plan's entry-point line named: that button is a new horizontal band,
   // and ADR-0092 spent a whole milestone reclaiming 249 px of chrome from above the diagram on the
@@ -358,7 +340,7 @@ export const swimlanesOverLimitNote = (typeName: string, count: number, limit: n
 export const LENS_TOGGLES: readonly LensToggle[] = [
   {
     id: 'baseline-overlay',
-    group: 'insight',
+    group: 'show',
     label: 'Baseline overlay',
     // **Promoted onto the deck** (foot-row-and-deck M6), and it is the only one of the three the
     // product owner named that could be. `Float paths` was ALREADY a deck item then (it has since
@@ -409,7 +391,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
   },
   {
     id: 'compare-overlay',
-    group: 'insight',
+    group: 'show',
     label: 'Compare on diagram',
     // **The description states what the picture does NOT carry** (spec §4.8, ADR-0122). A link is
     // not a selectable object in this product and there is no listbox of edges, so a screen-reader
@@ -441,7 +423,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
   },
   {
     id: 'resource-view',
-    group: 'insight',
+    group: 'show',
     label: 'Resource view',
     enabled: true,
     checked: (ctx) => ctx.resourceViewOpen,
@@ -490,7 +472,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
      * with the worst stress state reserved rather than judged per toggle.
      */
     id: 'levelled-overlay',
-    group: 'insight',
+    group: 'show',
     label: 'Levelled placement',
     promotion: {
       at: PROMOTION_LADDER.L5,
@@ -512,7 +494,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
   },
   {
     id: 'over-allocation',
-    group: 'insight',
+    group: 'show',
     label: 'Flag over-allocated',
     enabled: true,
     checked: (ctx) => ctx.overAllocationHighlight,
@@ -529,7 +511,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
           : OVER_ALLOCATION_EMPTY_REASON,
   },
   {
-    // The direct answer to the product owner's Q2. Filed under **Panels**, not Insight overlays: a
+    // The direct answer to the product owner's Q2. Filed under **Panels**, not in `View ▾`: a
     // panel is a surface you read *beside* the diagram, not a mark drawn *on* it — which is the
     // distinction the other group names already make.
     id: 'legend',
@@ -570,7 +552,7 @@ export const LENS_TOGGLES: readonly LensToggle[] = [
   },
   {
     id: 'swimlanes',
-    group: 'structure',
+    group: 'show',
     label: 'Swimlanes',
     // **Offered since M2-T11**, which lit the lens; there is no operator switch (ADR-0088), so this
     // is a literal and the record's other gates are its `reason`s (swimlanes ui-architecture C1).
@@ -715,13 +697,24 @@ function lensLadderEntries(): readonly PromotableEntry<TsldToolbarContext>[] {
  */
 const VIEW_TOGGLE_META: Record<keyof TsldViewToggles, { group: ViewToggleGroupId; label: string }> =
   {
-    dayGrid: { group: 'structure', label: 'Day grid' },
-    monthGrid: { group: 'structure', label: 'Month grid' },
-    yearGrid: { group: 'structure', label: 'Year grid' },
-    monthBands: { group: 'structure', label: 'Month bands' },
-    wbsBand: { group: 'structure', label: 'WBS band' },
-    // The Gantt's dependency arrows (M4). Listed under `structure` because that is what it is —
-    // the shape of the programme rather than a marker on it — and it lives in `View ▾` rather than
+    labels: { group: 'show', label: 'Labels' },
+    dates: { group: 'show', label: 'Dates' },
+    centreItem: { group: 'show', label: 'Duration & float' },
+    // NetPoint grammar M4-T1 (spec §4.13 C1): beside `labels`, both default off.
+    activityCodes: { group: 'show', label: 'Activity codes' },
+    // Renamed from `Link slack` (NetPoint grammar M3-T3): it now labels every waiting link's gap in
+    // working days rather than the selection's slack. The key keeps its name for the reason given
+    // for `floatTails` above.
+    linkSlack: { group: 'show', label: 'Link gaps' },
+    // **Renamed, not replaced** (one-planning-surface M-E): the float and drift tails were one fact
+    // drawn twice and became one bracket, so the control describes the same overlay under a name
+    // that matches the picture. The KEY stays `floatTails` because renaming it would touch three
+    // consumers and the whole `TsldViewToggles` contract to say nothing new.
+    //
+    // It is also what a planner's device has stored since 2027-01-02 (`plan-view-memory.ts`).
+    floatTails: { group: 'show', label: 'Feasible window' },
+    wbsBand: { group: 'show', label: 'WBS band' },
+    // The Gantt's dependency arrows (M4). It lives in `View ▾` rather than
     // on Row 1 or Row 2 deliberately (spec SC-6): those rows are already the subject of two epics
     // spent fitting them, and a toggle nobody presses twice a session does not earn a slot there.
     //
@@ -729,39 +722,23 @@ const VIEW_TOGGLE_META: Record<keyof TsldViewToggles, { group: ViewToggleGroupId
     // is offered wherever the menu is. On the canvas it is inert — the diagram has always drawn its
     // logic — which is honest rather than confusing: the toggle says what the VIEW shows, and the
     // view that ignores it is the one already showing everything.
-    logicLinks: { group: 'structure', label: 'Logic links' },
-    // The data-date status line (canvas status & feedback M1) — listed before Today because on a
-    // statused programme the data date sits left of (before) today, and the menu order should read
-    // in diagram order.
-    dataDate: { group: 'markers', label: 'Data date line' },
-    today: { group: 'markers', label: 'Today line' },
-    nonWorking: { group: 'markers', label: 'Non-working' },
-    labels: { group: 'markers', label: 'Labels' },
-    // NetPoint grammar M4-T1 (spec §4.13 C1): beside `labels`, both default off.
-    activityCodes: { group: 'markers', label: 'Activity codes' },
-    centreItem: { group: 'markers', label: 'Duration & float' },
-    dates: { group: 'insight', label: 'Dates' },
-    // **Renamed, not replaced** (one-planning-surface M-E): the float and drift tails were one fact
-    // drawn twice and became one bracket, so the control describes the same overlay under a name
-    // that matches the picture. The KEY stays `floatTails` because renaming it would touch three
-    // consumers and the whole `TsldViewToggles` contract to say nothing new.
-    //
-    // **NOT because it preserves a planner's state — there is none to preserve.** The plan's risk
-    // note said so and it is false: `use-tsld-canvas-ui-state.ts` holds these in
-    // `useState(DEFAULT_VIEW_TOGGLES)` and calls them "never persisted" in its own docblock, so the
-    // toggle already resets on every mount under either name. The first version of this comment
-    // repeated the plan's sentence; it is corrected here rather than left to be cited later.
-    floatTails: { group: 'insight', label: 'Feasible window' },
-    // Renamed from `Link slack` (NetPoint grammar M3-T3): it now labels every waiting link's gap in
-    // working days rather than the selection's slack. The key keeps its name for the reason given
-    // for `floatTails` above.
-    linkSlack: { group: 'insight', label: 'Link gaps' },
+    logicLinks: { group: 'show', label: 'Logic links' },
     // **The overlay survives the mode** (one-planning-surface M-F-T5). It was gated on
     // `VITE_SCHEDULING_MODES` because ADR-0033 shipped it beside the Early/Visual selector, but it
     // reads the LATE dates and has never consulted `schedulingMode` — so deleting the mode leaves it
     // with nothing to be gated on. Ungating it is what stops the collapse taking a working read-only
     // lens away as collateral.
-    lateOverlay: { group: 'insight', label: 'Late-start overlay' },
+    lateOverlay: { group: 'show', label: 'Late-start overlay' },
+    dayGrid: { group: 'grid', label: 'Day grid' },
+    monthGrid: { group: 'grid', label: 'Month grid' },
+    yearGrid: { group: 'grid', label: 'Year grid' },
+    monthBands: { group: 'grid', label: 'Month bands' },
+    // The data-date status line (canvas status & feedback M1) — listed before Today because on a
+    // statused programme the data date sits left of (before) today, and the menu order should read
+    // in diagram order.
+    dataDate: { group: 'grid', label: 'Data date line' },
+    today: { group: 'grid', label: 'Today line' },
+    nonWorking: { group: 'grid', label: 'Non-working' },
   };
 
 function visibleViewToggleKeysIn(group: ViewToggleGroupId): ReadonlyArray<keyof TsldViewToggles> {
@@ -1416,7 +1393,11 @@ function LiveSearchControl({
     ? ctx.searchStatus.index === null
       ? `${ctx.searchStatus.total} ${ctx.searchStatus.total === 1 ? 'match' : 'matches'}`
       : `${ctx.searchStatus.index} of ${ctx.searchStatus.total}`
-    : null;
+    : // Said where the count would be: everything on the diagram has faded, and only a screen reader was
+      // told why (app review area 4, finding 13).
+      ctx.noMatches
+      ? 'No matches'
+      : null;
   const countText = ctx.searchStatus
     ? ctx.searchStatus.index === null
       ? `${ctx.searchStatus.total} ${ctx.searchStatus.total === 1 ? 'activity matches' : 'activities match'}. Press Enter to go to the first.`
@@ -1528,7 +1509,7 @@ function LiveSearchControl({
       {countChip ? (
         <span
           aria-hidden="true"
-          className="text-muted-foreground ml-1 shrink-0 text-xs whitespace-nowrap"
+          className="text-muted-foreground ml-2.5 shrink-0 text-xs whitespace-nowrap"
         >
           {countChip}
         </span>
@@ -2052,7 +2033,7 @@ function CurrentConflictStatus({
   );
 }
 
-/** The checkbox body of the `View▾` popover — grouped into Structure / Markers / Insight overlays
+/** The checkbox body of the `View▾` popover — grouped into Show and Grid and lines
  * (feature-spec.md §4.8), one `<fieldset>` + `<legend>` per non-empty group. The panel's height
  * cap and scroll live in `usePopoverPanel` itself since fix-slice M-C (#203) — the local
  * `max-h-[60vh]` workaround this block used to carry named the estimate-only clamp as its cause,
@@ -2083,50 +2064,67 @@ function viewTriggerLabel(ctx: TsldToolbarContext): string {
 }
 
 /**
- * **How View ▾ is laid out, and which sections start folded** (toolbar-redesign M2-T3, V6).
+ * **How View ▾ is laid out**: one narrow column (the owner's choice of two drawings, 2027-01-02, app
+ * review area 4 finding 11). It was three columns, 703 px wide, and hid the diagram it changes; at this
+ * width it hangs mostly over the Explorer, so a planner sees each choice take effect.
  *
- * One column of ~1,265 px of content could not fit the 1024 × 600 floor: the panel measured 584 px
- * in 600, and two balanced columns were still about 633 px against SC-13's 420 (`m0-measurement.md`
- * §0.8). So the panel is **three columns**, and the sections a planner opens least — Structure
- * (grid tiers, WBS band), Markers (on-canvas indicators) and, in the Gantt, Columns (a chooser and
- * its width fields: 681 px on its own, which left the Gantt's panel at 584 of 600 with an inner
- * scroll) — start **folded**.
- *
- * **The columns are not one section each, and the first draft that did that measured 593 px.**
- * Insight overlays alone is the colour-by radios, four plain toggles and three lenses that carry
- * their own visible hint or reason (ADR-0082/0122 — a shut lens says why, in words, beside itself),
- * which wrap to several lines in a 213 px column. No assignment of whole sections can bring that
- * under the budget, so Insight spans **two** columns and splits inside: what changes how the bars are
- * drawn (colour-by and the four toggles) on the left, the three lenses with their sentences on the
- * right. The first column holds everything else — Zoom, the two folded sections and, in the Gantt,
- * its columns.
- *
- * DOM order is visual order: left column top to bottom, then Insight's two halves, so a keyboard
- * reader meets the controls in the order a sighted one reads them. Below `sm:` it is one column.
+ * Everything a planner can use is in the open. What this plan has nothing for is folded at the foot with
+ * its reasons, rather than taking a third of the panel to say so. On a window too short for the whole
+ * column (SC-13: no inner scroll at 1024 × 600) it is two columns with the grid folded as well, and in the
+ * Gantt its Columns always start folded.
  */
-const VIEW_FIRST_COLUMN: ReadonlyArray<ViewToggleGroupId> = [
-  'zoom',
-  'structure',
-  'markers',
-  'columns',
-];
-
-/** The sections that start folded. Their open state is the disclosure's own, for one opening
- * (ADR-0169): the panel unmounts on close, so every opening starts folded again. */
-/**
- * One look for every section heading in View ▾ — the `<legend>` of an open section and the button
- * of a folded one — so the panel does not read as two systems. Uppercase small-caps ink is the
- * heading; a folded one adds the border and hover wash that say it can be pressed.
- */
+const VIEW_SHORT_WINDOW_PX = 700;
 const VIEW_SECTION_HEADING = 'text-muted-foreground text-xs font-medium tracking-wide uppercase';
 const VIEW_FOLDED_TRIGGER =
   'border-border hover:bg-muted ml-0 w-full justify-start border text-xs font-medium tracking-wide uppercase';
 
-const VIEW_FOLDED_SECTIONS: ReadonlySet<ViewToggleGroupId> = new Set([
-  'structure',
-  'markers',
-  'columns',
-]);
+/**
+ * One choice from a short set, drawn as a segmented control over native radios: the radio keeps its full
+ * name ("Month — 3 months") for a screen reader and in its tip, where the segment has room for a word.
+ */
+function ChoiceRow<T extends string>({
+  label,
+  name,
+  options,
+  onChoose,
+}: {
+  label: string;
+  name: string;
+  options: readonly { value: T; text: string; before?: string; after?: string; on: boolean }[];
+  onChoose: (value: T) => void;
+}): React.ReactElement {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="bg-muted border-input flex gap-0.5 rounded-md border p-0.5"
+    >
+      {options.map(({ value, text, before = '', after = '', on }) => (
+        <label
+          key={value}
+          title={`${before}${text}${after}`}
+          className={cn(
+            'has-[:focus-visible]:ring-ring relative flex min-h-6 flex-1 cursor-pointer items-center justify-center rounded-sm border px-1 text-sm whitespace-nowrap has-[:focus-visible]:ring-2',
+            on
+              ? 'bg-background border-input shadow-xs'
+              : 'text-muted-foreground hover:text-foreground border-transparent',
+          )}
+        >
+          <input
+            type="radio"
+            name={name}
+            checked={on}
+            onChange={() => onChoose(value)}
+            className="absolute inset-0 cursor-pointer opacity-0"
+          />
+          {before ? <span className="sr-only">{before}</span> : null}
+          {text}
+          {after ? <span className="sr-only">{after}</span> : null}
+        </label>
+      ))}
+    </div>
+  );
+}
 
 /** An icon-only zoom step in the View panel: named by `aria-label` and a tooltip (ADR-0117). */
 function ZoomStepButton({
@@ -2200,50 +2198,91 @@ function SwimlanesManageButton({ ctx }: { ctx: TsldToolbarContext }): React.Reac
   );
 }
 
+/**
+ * A lens this plan has nothing for, folded away with its reason. Swimlanes stays in the open however it
+ * stands: the way to set them up is beneath it.
+ */
+const isUnavailable = (lens: LensToggle, ctx: TsldToolbarContext): boolean =>
+  lens.id !== 'swimlanes' && lens.reason(ctx) !== undefined;
+
 function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElement {
   const zoomReasonId = useId();
+  // Read once per opening: the panel unmounts on close.
+  const [shortWindow] = useState(() => window.innerHeight < VIEW_SHORT_WINDOW_PX);
+  // The relocated lens toggles (ADR-0090 M2-T2). `aria-disabled` + a guard rather than native
+  // `disabled`, per ADR-0083: a control whose only operation is changing its value takes the ARIA
+  // form, so the row stays focusable and its REASON stays readable — which is the whole point of
+  // moving these rather than dropping them. The reason is `aria-describedby`-linked to the input
+  // (never folded into its name) and shown visibly beside it, because this surface has no `title`
+  // tooltip to fall back on and a sighted planner needs it as much as a screen-reader one.
+  const lensRow = (lens: LensToggle): React.ReactElement => {
+    const reason = lens.reason(ctx);
+    const shut = reason !== undefined;
+    const note = typeof lens.note === 'function' ? lens.note(ctx) : lens.note;
+    // The ids and the hand-built `aria-describedby` are gone: `CheckboxField` owns both, and its
+    // `mergeDescribedBy` already carries a hint AND a gate reason together — which is what the
+    // removed line was doing by hand, one component down. Keeping a second implementation of that
+    // merge is how the two drift.
+    const checkbox = (
+      <CheckboxField
+        key={lens.id}
+        label={lens.label}
+        density="compact"
+        data-view-lens={lens.id}
+        checked={lens.checked(ctx)}
+        // The lens's own rule, expressed as the gate the primitive already speaks (ADR-0083):
+        // shut with a LINKED reason rather than a native `disabled`, which would take the control
+        // out of the tab order and drop its explanation with it.
+        gate={{ writable: !shut, reason: reason ?? null }}
+        {...(note ? { hint: note } : {})}
+        onChange={() => {
+          if (!shut) lens.toggle(ctx);
+        }}
+      />
+    );
+    // The swimlanes lens carries its command beneath it (ui-architecture C2): a checkbox never
+    // opens a dialog, so setting up and managing get a button of their own.
+    return lens.id === 'swimlanes' ? (
+      <div key={lens.id} className="flex flex-col gap-1.5">
+        {checkbox}
+        <SwimlanesManageButton ctx={ctx} />
+      </div>
+    ) : (
+      checkbox
+    );
+  };
+
   const renderSection = (id: ViewToggleGroupId, label: string): React.ReactElement | null => {
     // A toggle on the bar is not also a row here (toolbar-redesign M5); the entry says which.
     const keys = viewToggleKeysFor(id, ctx.planView).filter(
       (key) => !entryOnBar(VIEW_TOGGLE_ENTRIES[key], ctx),
     );
-    const lenses = lensTogglesIn(id, ctx);
-    // `zoom` and `insight` render content that is not a toggle or a lens (the two radio
-    // groups), so an emptiness test that only counts those would drop them. Without this the
+    const lenses = lensTogglesIn(id, ctx).filter((lens) => !isUnavailable(lens, ctx));
+    // `zoom` renders content that is not a toggle or a lens (its radio group), so an emptiness test that only counts those would drop them. Without this the
     // zoom group is registered, ordered, typed — and never rendered: a milestone with no entry
     // point, which is the ADR-0081 defect exactly, and one no typecheck can see.
     // `columns` renders content that is neither a toggle nor a lens, so it needs its entry
     // here or it would be registered, ordered, typed — and never drawn. That is the exact
     // failure the zoom group's own note records, and it is invisible to a typecheck.
-    const hasOwnContent =
-      id === 'zoom' || id === 'insight' || (id === 'columns' && ctx.ganttColumns !== undefined);
+    const hasOwnContent = id === 'zoom' || (id === 'columns' && ctx.ganttColumns !== undefined);
     if (keys.length === 0 && lenses.length === 0 && !hasOwnContent) return null;
 
     const zoomRows =
       id === 'zoom' ? (
-        // The relocated zoom presets (ADR-0091 D3). This RELOCATES ADR-0056 §1, it does not
-        // withdraw it: `pxPerDayForPreset`, `presetOf`/`isAtPreset` and the required-width
-        // parameter are untouched — only the surface that calls them moves. A radio group for
-        // the same reason colour-by is one: the levels are exclusive, which the menu expressed
-        // with `menuitemradio` and this expresses natively. Each row carries its target visible
-        // range, so the names stop being ambiguous about what they frame.
-        <div role="radiogroup" aria-label="Zoom level" className="flex flex-col gap-2">
-          {ZOOM_LEVELS.map((level) => (
-            <label key={level} className={TOGGLE_ROW}>
-              <input
-                type="radio"
-                name="tsld-zoom-preset"
-                // Unchecked while the Gantt is fitted, so choosing the level it last had is a change.
-                checked={
-                  ctx.zoomPreset === level && (ctx.planView !== 'gantt' || ctx.ganttFramesPreset)
-                }
-                onChange={() => ctx.setZoomPreset(level)}
-                className="accent-primary size-4"
-              />
-              {`${ZOOM_LABELS[level] ?? level} — ${ZOOM_RANGE_LABELS[level]}`}
-            </label>
-          ))}
-        </div>
+        // The zoom presets (ADR-0056 §1, moved here by ADR-0091 D3). Radios, because the levels are
+        // exclusive; each names the range it frames.
+        <ChoiceRow
+          label="Zoom level"
+          name="tsld-zoom-preset"
+          options={ZOOM_LEVELS.map((level) => ({
+            value: level,
+            text: ZOOM_LABELS[level] ?? level,
+            after: ` — ${ZOOM_RANGE_LABELS[level]}`,
+            // Unchecked while the Gantt is fitted, so choosing the level it last had is a change.
+            on: ctx.zoomPreset === level && (ctx.planView !== 'gantt' || ctx.ganttFramesPreset),
+          }))}
+          onChoose={(level) => ctx.setZoomPreset(level)}
+        />
       ) : null;
     // **Fit to plan, here as well as in the cluster.** The cluster is in the diagram's corner, and
     // while a dock has taken the stage (or a foot row has left it too short to hold the card) it is
@@ -2307,31 +2346,6 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
       id === 'columns' && ctx.ganttColumns !== undefined ? (
         <GanttColumnsGroup columns={ctx.ganttColumns} />
       ) : null;
-    // Colour-by leads the Insight group (ADR-0090 M2-T2): it is the one control here that changes
-    // what every bar MEANS rather than adding a mark on top, so it reads first. A radio group, not
-    // checkboxes — the three modes are exclusive, which the old menu-button expressed with
-    // `menuitemradio` and this expresses natively.
-    const colourRows =
-      id === 'insight' && !entryOnBar(COLOUR_ENTRIES[0], ctx) ? (
-        <div
-          role="radiogroup"
-          aria-label="Colour bars by"
-          className="border-border mb-1 flex flex-col gap-2 border-b pb-2"
-        >
-          {COLOUR_MODE_ORDER.map((mode) => (
-            <label key={mode} className={TOGGLE_ROW}>
-              <input
-                type="radio"
-                name="tsld-colour-mode"
-                checked={ctx.colourMode === mode}
-                onChange={() => ctx.setColourMode(mode)}
-                className="accent-primary size-4"
-              />
-              Colour · {COLOUR_MODE_LABELS[mode]}
-            </label>
-          ))}
-        </div>
-      ) : null;
     const toggleRows = keys.map((key) => (
       <CheckboxField
         key={key}
@@ -2341,74 +2355,25 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
         onChange={() => ctx.toggleView(key)}
       />
     ));
-    // The relocated lens toggles (ADR-0090 M2-T2). `aria-disabled` + a guard rather than native
-    // `disabled`, per ADR-0083: a control whose only operation is changing its value takes the ARIA
-    // form, so the row stays focusable and its REASON stays readable — which is the whole point of
-    // moving these rather than dropping them. The reason is `aria-describedby`-linked to the input
-    // (never folded into its name) and shown visibly beside it, because this surface has no `title`
-    // tooltip to fall back on and a sighted planner needs it as much as a screen-reader one.
-    const lensRows = lenses.map((lens) => {
-      const reason = lens.reason(ctx);
-      const shut = reason !== undefined;
-      const note = typeof lens.note === 'function' ? lens.note(ctx) : lens.note;
-      // The ids and the hand-built `aria-describedby` are gone: `CheckboxField` owns both, and its
-      // `mergeDescribedBy` already carries a hint AND a gate reason together — which is what the
-      // removed line was doing by hand, one component down. Keeping a second implementation of that
-      // merge is how the two drift.
-      const checkbox = (
-        <CheckboxField
-          key={lens.id}
-          label={lens.label}
-          density="compact"
-          data-view-lens={lens.id}
-          checked={lens.checked(ctx)}
-          // The lens's own rule, expressed as the gate the primitive already speaks (ADR-0083):
-          // shut with a LINKED reason rather than a native `disabled`, which would take the control
-          // out of the tab order and drop its explanation with it.
-          gate={{ writable: !shut, reason: reason ?? null }}
-          {...(note ? { hint: note } : {})}
-          onChange={() => {
-            if (!shut) lens.toggle(ctx);
-          }}
-        />
-      );
-      // The swimlanes lens carries its command beneath it (ui-architecture C2): a checkbox never
-      // opens a dialog, so setting up and managing get a button of their own.
-      return lens.id === 'swimlanes' ? (
-        <div key={lens.id} className="flex flex-col gap-1.5">
-          {checkbox}
-          <SwimlanesManageButton ctx={ctx} />
-        </div>
-      ) : (
-        checkbox
-      );
-    });
+    const lensRows = lenses.map(lensRow);
 
-    const rows =
-      id === 'insight' ? (
-        // Two halves, side by side from `sm:` — see `VIEW_FIRST_COLUMN` for why Insight is split.
-        <div className="grid grid-cols-1 items-start gap-x-5 gap-y-2 sm:grid-cols-2">
-          <div className="flex flex-col gap-2">
-            {colourRows}
-            {toggleRows}
-          </div>
-          <div className="flex flex-col gap-2">{lensRows}</div>
-        </div>
-      ) : (
-        <>
-          {zoomRows}
-          {fitRow}
-          {columnsRows}
-          {toggleRows}
-          {lensRows}
-        </>
-      );
+    const rows = (
+      <>
+        {zoomRows}
+        {fitRow}
+        {columnsRows}
+        {toggleRows.length > 0 ? (
+          <div className="grid grid-cols-2 items-start gap-x-3">{toggleRows}</div>
+        ) : null}
+        {lensRows}
+      </>
+    );
 
     // A folded section is a disclosure (APG): the button names it, and `collapsed="hidden"` unmounts
     // the rows rather than clipping them, so a folded toggle is not a tab stop a sighted keyboard
     // reader cannot see (WCAG 2.4.7). The rows keep a named group inside, so a reader who opens it
     // hears what they are in.
-    if (VIEW_FOLDED_SECTIONS.has(id)) {
+    if (id === 'columns' || (id === 'grid' && shortWindow)) {
       const onCount =
         keys.filter((key) => ctx.viewToggles[key]).length +
         lenses.filter((lens) => lens.checked(ctx)).length;
@@ -2428,30 +2393,66 @@ function ViewTogglesPanel({ ctx }: { ctx: TsldToolbarContext }): React.ReactElem
       );
     }
     return (
-      <fieldset
-        key={id}
-        // Insight spans the other two columns (`VIEW_FIRST_COLUMN`).
-        className={cn('flex min-w-0 flex-col gap-2', id === 'insight' && 'sm:col-span-2')}
-      >
+      <fieldset key={id} className="flex min-w-0 flex-col gap-1.5">
         <legend className={cn(VIEW_SECTION_HEADING, 'mb-1')}>{label}</legend>
         {rows}
       </fieldset>
     );
   };
 
-  const labels = new Map(VIEW_TOGGLE_GROUP_ORDER.map(({ id, label }) => [id, label]));
-  const sectionFor = (id: ViewToggleGroupId): React.ReactElement | null =>
-    renderSection(id, labels.get(id) ?? id);
-  const first = VIEW_FIRST_COLUMN.flatMap((id) => {
-    const section = sectionFor(id);
-    return section === null ? [] : [section];
-  });
-  const insight = sectionFor('insight');
+  // Colour changes what every bar MEANS, so it stands on its own, right after what frames the diagram.
+  const colour = entryOnBar(COLOUR_ENTRIES[0], ctx) ? null : (
+    <fieldset className="flex min-w-0 flex-col gap-1.5">
+      <legend className={cn(VIEW_SECTION_HEADING, 'mb-1')}>Colour by</legend>
+      <ChoiceRow
+        label="Colour bars by"
+        name="tsld-colour-mode"
+        options={COLOUR_MODE_ORDER.map((mode) => ({
+          value: mode,
+          text: COLOUR_MODE_LABELS[mode],
+          before: 'Colour · ',
+          on: ctx.colourMode === mode,
+        }))}
+        onChoose={(mode) => ctx.setColourMode(mode)}
+      />
+    </fieldset>
+  );
+  const unavailable = lensTogglesIn('show', ctx).filter((lens) => isUnavailable(lens, ctx));
+  const sections = VIEW_TOGGLE_GROUP_ORDER.map(({ id, label }) => renderSection(id, label));
+
+  const rest = (
+    <>
+      {sections.slice(2)}
+      {unavailable.length > 0 ? (
+        <Disclosure
+          label={`Not available now (${String(unavailable.length)})`}
+          collapsed="hidden"
+          triggerClassName={VIEW_FOLDED_TRIGGER}
+        >
+          <div role="group" aria-label="Not available now" className="flex flex-col gap-2">
+            {unavailable.map(lensRow)}
+          </div>
+        </Disclosure>
+      ) : null}
+    </>
+  );
 
   return (
-    <div className="grid grid-cols-1 items-start gap-x-5 gap-y-3 sm:grid-cols-3">
-      {first.length > 0 ? <div className="flex min-w-0 flex-col gap-3">{first}</div> : null}
-      {insight}
+    <div
+      className={
+        // Two columns where the window is too short for one, the second for what the diagram shows.
+        shortWindow
+          ? 'grid w-152 max-w-full grid-cols-2 items-start gap-x-5 gap-y-3'
+          : 'flex w-74 max-w-full flex-col gap-3'
+      }
+    >
+      <div className="flex min-w-0 flex-col gap-3">
+        {sections[0]}
+        {colour}
+        {shortWindow ? rest : null}
+      </div>
+      {sections[1]}
+      {shortWindow ? null : rest}
     </div>
   );
 }
@@ -2951,7 +2952,7 @@ export function buildTsldToolbarItems(): ToolbarItem<TsldToolbarContext>[] {
           labelState={api.labelState}
           quietIcons={api.quietIcons}
           closeOnChangeOf={ctx.promotion}
-          // Three columns (`VIEW_FIRST_COLUMN` and Insight), which a 20 rem panel cannot hold.
+          // The panel sets its own width, and wants two columns on a short window.
           panelWidth="wide"
         >
           <ViewTogglesPanel ctx={ctx} />

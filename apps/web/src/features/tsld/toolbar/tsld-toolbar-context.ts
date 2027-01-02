@@ -514,6 +514,8 @@ export interface TsldToolbarContext {
    * screen-reader user hears it once, from the shared announcer, rather than twice.
    */
   searchStatus: { total: number; index: number | null } | null;
+  /** A search or filter is on and nothing matches it, which the field says where the count would be. */
+  noMatches?: boolean;
   /**
    * Jump to the next (or previous) search match, wrapping: centre it, select it, and announce
    * "<i> of <n>: <name>". A no-op when the search matches nothing or is inactive. View-only (every

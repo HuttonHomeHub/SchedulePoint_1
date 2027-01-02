@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LegendPanelPosition } from '../toolbar/use-legend-panel-prefs';
 
-import { TsldLegend, type LensLegendInfo } from './TsldLegend';
+import { TsldLegend, type LegendDrawn, type LensLegendInfo } from './TsldLegend';
 
 import { deltaInLayout, layoutRect } from '@/components/layout/workspace/workspace-scale';
 import { Button } from '@/components/ui/button';
@@ -31,6 +31,11 @@ export interface TsldLegendPanelProps {
   leftInsetPx?: number;
   /** Swimlanes are drawn, so the key gains the boundary rule between them (swimlanes M2-T11). */
   swimlaneBoundary?: boolean;
+  /**
+   * What this plan is drawing. The key lists those marks, with a button for all of them: it listed some 25
+   * whatever was on screen, over a good part of a laptop's diagram (app review area 4, finding 14).
+   */
+  drawn?: LegendDrawn | undefined;
 }
 
 /**
@@ -54,8 +59,10 @@ export function TsldLegendPanel({
   lens,
   leftInsetPx = 0,
   swimlaneBoundary = false,
+  drawn,
 }: TsldLegendPanelProps): React.ReactElement | null {
   const panelRef = useRef<HTMLDivElement>(null);
+  const [showAll, setShowAll] = useState(false);
   const dragOrigin = useRef<{ pointerX: number; pointerY: number; x: number; y: number } | null>(
     null,
   );
@@ -215,8 +222,20 @@ export function TsldLegendPanel({
             orientation="vertical"
             swimlaneBoundary={swimlaneBoundary}
             {...(lens ? { lens } : {})}
+            drawn={showAll ? undefined : drawn}
           />
         </Surface>
+        {drawn ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground mt-1 -ml-2"
+            aria-expanded={showAll}
+            onClick={() => setShowAll((all) => !all)}
+          >
+            {showAll ? 'Show what is drawn' : 'Show all'}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

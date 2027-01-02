@@ -1,5 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { DEFAULT_VIEW_TOGGLES } from '../render/view-toggles';
 
 import { swimlanesShown, useTsldCanvasUiState } from './use-tsld-canvas-ui-state';
 
@@ -170,6 +172,7 @@ describe('useTsldCanvasUiState', () => {
 
   // `docs/TECH_DEBT.md` #424: the rest of the hook's state is split by the product owner's decision
   // of 2026-09-30 — plan-specific state resets on a plan change, personal preferences are kept.
+  beforeEach(() => localStorage.clear());
   const renderOnPlanA = () =>
     renderHook(({ planId }) => useTsldCanvasUiState(planId), {
       initialProps: { planId: 'plan-a' },
@@ -237,6 +240,58 @@ describe('useTsldCanvasUiState', () => {
     expect(result.current.loeStartId).toBe('act-4');
     expect(result.current.lensState.baselineOverlay).toBe(true);
     expect(result.current.navState.isolateActive).toBe(true);
+  });
+});
+
+describe('a plan comes back as it was left (app review area 4)', () => {
+  beforeEach(() => localStorage.clear());
+
+  const open = (planId: string) => renderHook(() => useTsldCanvasUiState(planId)).result;
+
+  it('keeps the colours, the switches and the overlays of each plan', () => {
+    const first = open('plan-a');
+    act(() => {
+      first.current.toggleView('wbsBand');
+      first.current.setColourMode('totalFloat');
+      first.current.toggleBaselineOverlay();
+      first.current.setSwimlanesOverride(false);
+    });
+    const again = open('plan-a').current;
+    expect(again.viewToggles.wbsBand).toBe(true);
+    expect(again.lensState.colourMode).toBe('totalFloat');
+    expect(again.lensState.baselineOverlay).toBe(true);
+    expect(again.lensState.swimlanesOverride).toBe(false);
+    // And only that plan's.
+    expect(open('plan-b').current.lensState.colourMode).toBe('criticality');
+  });
+
+  it('never opens a plan with the late-start overlay on, which pauses editing', () => {
+    const first = open('plan-a');
+    act(() => first.current.toggleView('lateOverlay'));
+    expect(open('plan-a').current.viewToggles.lateOverlay).toBe(false);
+  });
+
+  it('keeps the place, and drops it once the data date has moved', () => {
+    const view = { pxPerDay: 12, originX: -340, originY: -600 };
+    open('plan-a').current.viewMemory?.remember(view, '2026-01-01');
+    const memory = open('plan-a').current.viewMemory;
+    expect(memory?.restore('2026-01-01')).toMatchObject(view);
+    expect(memory?.restore('2026-02-01')).toBeNull();
+  });
+
+  it('opens at the defaults when what is stored is not a view', () => {
+    localStorage.setItem(
+      'schedulepoint-tsld-plan-views',
+      JSON.stringify({
+        'plan-a': { toggles: { labels: 'yes' }, colourMode: 'plaid', viewport: { pxPerDay: 0 } },
+      }),
+    );
+    const { viewToggles, lensState, viewMemory } = open('plan-a').current;
+    expect(viewToggles).toEqual(DEFAULT_VIEW_TOGGLES);
+    expect(lensState.colourMode).toBe('criticality');
+    expect(viewMemory?.restore('2026-01-01')).toBeNull();
+    localStorage.setItem('schedulepoint-tsld-plan-views', 'not json');
+    expect(open('plan-a').current.viewToggles).toEqual(DEFAULT_VIEW_TOGGLES);
   });
 });
 

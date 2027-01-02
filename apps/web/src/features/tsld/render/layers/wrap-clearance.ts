@@ -26,6 +26,8 @@ export interface WrapClearance {
     lineH: number,
     range: { min: number; max: number },
   ): number;
+  /** True where a link passes through the box of a text of width `w` centred at (`cx`, `y`). */
+  crossed(lane: number, cx: number, w: number, y: number, lineH: number): boolean;
   /** How many times the segment index was built (at most once) and how many segments were tested. */
   readonly stats: { builds: number; tests: number };
 }
@@ -54,6 +56,28 @@ export function createWrapClearance(
       }
     }
     return byLane.get(lane) ?? [];
+  };
+  const meets = (
+    lane: number,
+    cx: number,
+    w: number,
+    y: number,
+    lineH: number,
+    pad: number,
+  ): boolean => {
+    const x0 = cx - w / 2;
+    const x1 = cx + w / 2;
+    const y0 = y - lineH / 2 - pad;
+    const y1 = y + lineH / 2 + pad;
+    for (const l of [lane - 1, lane]) {
+      for (const [a, b] of near(l)) {
+        stats.tests += 1;
+        if (Math.max(a.x, b.x) < x0 || Math.min(a.x, b.x) > x1) continue;
+        if (Math.max(a.y, b.y) < y0 || Math.min(a.y, b.y) > y1) continue;
+        return true;
+      }
+    }
+    return false;
   };
   return {
     stats,
@@ -84,20 +108,7 @@ export function createWrapClearance(
       }
       return best;
     },
-    clear(lane, cx, w, y, lineH) {
-      const x0 = cx - w / 2;
-      const x1 = cx + w / 2;
-      const y0 = y - lineH / 2 - padY;
-      const y1 = y + lineH / 2 + padY;
-      for (const l of [lane - 1, lane]) {
-        for (const [a, b] of near(l)) {
-          stats.tests += 1;
-          if (Math.max(a.x, b.x) < x0 || Math.min(a.x, b.x) > x1) continue;
-          if (Math.max(a.y, b.y) < y0 || Math.min(a.y, b.y) > y1) continue;
-          return false;
-        }
-      }
-      return true;
-    },
+    clear: (lane, cx, w, y, lineH) => !meets(lane, cx, w, y, lineH, padY),
+    crossed: (lane, cx, w, y, lineH) => meets(lane, cx, w, y, lineH, 0),
   };
 }

@@ -84,6 +84,8 @@ test('the non-driving link ink is a real token on the canvas and in its key', as
   // from the mark it names is a key to a mark that is not there.
   // Located by `data-toolbar-item`, never by copy: the Legend is promoted onto the command row.
   await page.locator('[data-toolbar-item="legend"]').click();
+  // The legend opens on the marks this plan draws; the whole key is one press away.
+  await page.getByRole('button', { name: 'Show all', exact: true }).click();
   const legend = page.getByRole('list', { name: 'Legend' });
   await expect(legend.getByText('Gap in working days')).toBeVisible();
   await expect(legend.getByText('Non-driving link — dashed')).toHaveCount(0);
