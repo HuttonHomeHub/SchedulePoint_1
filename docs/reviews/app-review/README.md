@@ -6,13 +6,13 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step                                          | State                                                                                            |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list. |
-| 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                        |
-| 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).    |
-| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). Done: #1479, all sixteen.                       |
-| 5. Area 4, Logic diagram: reading and tidying | Reviewed: [findings](04-reading-and-tidying.md). **Waiting for the owner to choose.**            |
+| Step                                          | State                                                                                                                |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                     |
+| 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                                            |
+| 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).                        |
+| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). Done: #1479, all sixteen.                                           |
+| 5. Area 4, Logic diagram: reading and tidying | Reviewed: [findings](04-reading-and-tidying.md). The owner chose all fifteen; **being fixed**, 3 and 11 drawn first. |
 
 ## How each area is done
 

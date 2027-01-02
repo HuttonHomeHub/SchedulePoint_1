@@ -2,7 +2,8 @@
 
 Reviewed 2027-01-02 on the development copy (`dev` after #1478, with #1479 on top), in Chromium.
 
-**The owner's choice:** not made yet. Change nothing until it is.
+**The owner's choice (2027-01-02):** fix all fifteen in one pull request on `claude/app-review-reading`. Draw 3 (fit) and 11 (the
+View panel) for approval before building them.
 
 ## What was done
 

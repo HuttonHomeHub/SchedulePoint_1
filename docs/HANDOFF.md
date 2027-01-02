@@ -9,8 +9,8 @@ epic boundary; its history is in git.
 
 Read [`reviews/app-review/README.md`](reviews/app-review/README.md): the map, the rules, the order and "Where we are".
 Area 1 (import and export) is merged as #1476. Area 2 (progress) is merged as #1477 and #1478 (the weekly update sheet, `docs/specs/weekly-progress-sheet/`). Area 3 (logic
-diagram: drawing and linking) is merged as #1479. **Area 4 (logic diagram: reading and tidying) is reviewed and waits for the
-owner to choose** from [`04-reading-and-tidying.md`](reviews/app-review/04-reading-and-tidying.md), on `claude/app-review-reading`. None of areas 1 to 3 is released. Change nothing in the app until the owner has
+diagram: drawing and linking) is merged as #1479. **Area 4 (logic diagram: reading and tidying) is reviewed and is being fixed: the
+owner chose all fifteen** in [`04-reading-and-tidying.md`](reviews/app-review/04-reading-and-tidying.md), on `claude/app-review-reading`. None of areas 1 to 3 is released. Change nothing in the app until the owner has
 chosen from an area's findings; then one pull request per area, tried on port 3003 before it merges.
 
 ## Before that: the Gantt, in two pull requests (the owner, 2026-12-31)
