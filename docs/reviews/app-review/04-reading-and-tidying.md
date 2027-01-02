@@ -2,8 +2,8 @@
 
 Reviewed 2027-01-02 on the development copy (`dev` after #1478, with #1479 on top), in Chromium.
 
-**The owner's choice (2027-01-02):** fix all fifteen in one pull request on `claude/app-review-reading`. Draw 3 (fit) and 11 (the
-View panel) for approval before building them.
+**The owner's choice (2027-01-02):** fix all fifteen in one pull request on `claude/app-review-reading`. Drawings approved the same day: 3 = A, Fit squeezes every row
+on screen and a click opens one at reading size; 11 = A, one narrow column under the View button (`~/sp-ux/serve/reading.html`).
 
 ## What was done
 
