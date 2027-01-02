@@ -161,6 +161,8 @@ const PALETTE: LensPalette = {
 function colourable(over: Partial<ColourableActivity> = {}): ColourableActivity {
   return {
     id: 'x',
+    type: 'TASK',
+    percentComplete: 0,
     isCritical: false,
     isNearCritical: false,
     totalFloat: 10,
@@ -467,6 +469,8 @@ describe('buildBaselineGhosts', () => {
 function legendActivity(over: Partial<LegendActivity> = {}): LegendActivity {
   return {
     id: 'x',
+    type: 'TASK',
+    percentComplete: 0,
     name: 'X',
     code: null,
     isCritical: false,

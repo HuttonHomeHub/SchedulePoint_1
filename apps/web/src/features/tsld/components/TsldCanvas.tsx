@@ -1566,7 +1566,9 @@ export function TsldCanvas({
           zoomed.pxPerDay > before.pxPerDay &&
           (extent.maxDay - extent.minDay) * before.pxPerDay <= size.width
         ) {
-          const now = scene.todayOffset ?? 0;
+          // A plan that today is not in, all behind or all ahead, is read from its data date.
+          const today = scene.todayOffset;
+          const now = today != null && today >= extent.minDay && today <= extent.maxDay ? today : 0;
           viewRef.current = centredOn(
             zoomed,
             size,
@@ -2683,9 +2685,12 @@ export function TsldCanvas({
             // day→px transform, y through the scene's fixed `LANE_HEIGHT` lane rows compressed onto
             // the box's lane scale (the deliberate axis asymmetry — ADR-0100 decision 4).
             const leftDay = -v.originX / v.pxPerDay;
-            const topLane = -v.originY / LANE_HEIGHT;
+            // With every row squeezed on screen, the frame is every row.
+            const topLane = overviewRef.current ? 0 : -v.originY / LANE_HEIGHT;
             const w = (size.width / v.pxPerDay) * mapping.view.pxPerDay;
-            const h = (size.height / LANE_HEIGHT) * mapping.pxPerLane;
+            const h = overviewRef.current
+              ? MINIMAP_BOX.height
+              : (size.height / LANE_HEIGHT) * mapping.pxPerLane;
             // Clamp to the box and keep the frame legible: below 8px a border-only rectangle
             // reads as a smudge (spec AC-2.2).
             const cw = Math.min(MINIMAP_BOX.width, Math.max(8, w));
@@ -3139,7 +3144,8 @@ export function TsldCanvas({
         bottom: COLUMN_INSET_PX + clipShift + (resourceStripActive ? RESOURCE_STRIP_HEIGHT : 0),
       }}
     >
-      {overview !== null ? (
+      {/* Beside an open minimap there is not the height for both, and the button says the same. */}
+      {overview !== null && !minimapActive ? (
         <div
           data-testid="tsld-overview-note"
           className="border-border bg-popover text-popover-foreground rounded-md border px-3 py-2 text-sm shadow-md"
@@ -3149,7 +3155,7 @@ export function TsldCanvas({
           <p className="text-muted-foreground">Press Fit again for the dates only.</p>
         </div>
       ) : null}
-      {minimapActive && minimapRoom && overview === null ? (
+      {minimapActive && minimapRoom ? (
         <TsldMinimap
           activities={activities}
           dataDate={dataDate}
