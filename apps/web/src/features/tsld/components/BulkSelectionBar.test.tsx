@@ -97,16 +97,18 @@ describe('one line, no overflow', () => {
       'Move to swimlane…',
       'Set code…',
       'Delete',
-      'Clear selection',
+      'Clear',
     ]);
+    // Short on screen, so the bar fits beside the plan facts; whole to a reader.
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toHaveTextContent('Clear');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.queryByRole('button', { name: /more/i })).toBeNull();
   });
 
-  it('wraps rather than clips, asks the dock for its own line, and never ellipsises the caption', () => {
+  it('wraps rather than clips, sits beside the plan facts, and never ellipsises the caption', () => {
     renderBar({ primaryName: 'Fabricate and erect precast stair cores, blk B' });
     const bar = screen.getByTestId('bulk-selection-bar');
-    expect(bar).toHaveAttribute('data-dock-row');
+    expect(bar).not.toHaveAttribute('data-dock-row');
     expect(bar).toHaveClass('flex-wrap', 'min-w-0');
     expect(bar).not.toHaveAttribute('title');
     expect(screen.getByText('5 selected').closest('p')).not.toHaveClass('truncate');

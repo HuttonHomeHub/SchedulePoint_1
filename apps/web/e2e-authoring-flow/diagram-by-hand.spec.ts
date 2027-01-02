@@ -94,7 +94,7 @@ test('a link is drawn by dragging, changed on its card and undone; a right-click
   await card.getByLabel('Lag').press('Escape');
   await expect(card).toBeHidden();
   await page.keyboard.press('ControlOrMeta+z');
-  await expect(page.getByText(/Undid edit link/)).toBeVisible();
+  await expect(page.getByText(/Undid edit link/).first()).toBeVisible();
 
   // A right-click selects the bar and opens what can be done to it.
   await canvas(page).click({ position: digAt, button: 'right' });

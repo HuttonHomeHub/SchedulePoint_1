@@ -434,6 +434,8 @@ function IsolateControl({
               disabled,
             }),
             'rounded-r-none pr-1',
+            // Icon-only, it is the width of its neighbours: 21 px where the workspace is scaled otherwise.
+            '@max-selection-bar/dock:min-w-8 @max-selection-bar/dock:justify-center',
           )}
         >
           <Route aria-hidden="true" className="size-4" />
