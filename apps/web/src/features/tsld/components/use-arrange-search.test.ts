@@ -1,6 +1,7 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { inSwimlaneLanes } from '../model/swimlane-lanes';
 import { compareObjectives } from '../render/layout-objective';
 import type { LayoutPartition } from '../render/layout-partition';
 import type { OptimiseRequest } from '../render/optimise-layout-protocol';
@@ -10,7 +11,6 @@ import { runOptimiseLayout as searchInProcess } from '../render/test-support/in-
 import { DEFAULT_VIEW_TOGGLES } from '../render/view-toggles';
 
 import {
-  inSwimlaneLanes,
   relayoutBudget,
   useArrangeSearch,
   type ArrangeSearchInput,

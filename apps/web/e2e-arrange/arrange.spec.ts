@@ -153,12 +153,12 @@ test('Re-layout says it may use the rows the diagram has, and does not spend the
 
   await page.locator('[data-toolbar-item="auto-arrange"]').click();
   const dialog = page.getByRole('dialog', { name: 'Arrange the diagram' });
-  await expect(dialog.getByRole('status')).toHaveText('Both options are ready.', {
+  await expect(dialog.getByRole('status')).toHaveText('All three options are ready.', {
     timeout: 20_000,
   });
 
   const relayout = dialog.getByRole('radio', { name: 'Re-layout' });
-  await expect(relayout).toContainText('It may use as many lanes as the diagram has now.');
+  await expect(relayout).toContainText('It may use as many lanes as the diagram has now,');
   await expect(relayout.locator('dl > div').filter({ hasText: 'Lanes' }).locator('dd')).toHaveText(
     '10 → 3',
   );
@@ -232,7 +232,7 @@ test('an already-arranged plan opens the dialog and says there is nothing to mov
   await page.locator('[data-toolbar-item="auto-arrange"]').click();
   const dialog = page.getByRole('dialog', { name: 'Arrange the diagram' });
   await expect(dialog.getByRole('status')).toHaveText(
-    'Already arranged: neither option would move anything.',
+    'Already arranged: no option would move anything.',
     { timeout: 20_000 },
   );
   await expect(dialog.getByRole('button', { name: 'Tidy' })).toHaveAttribute(

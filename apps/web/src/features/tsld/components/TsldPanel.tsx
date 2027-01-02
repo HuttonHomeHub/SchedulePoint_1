@@ -6,7 +6,7 @@ import {
   type DependencySummary,
   type DependencyType,
 } from '@repo/types';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { EditIntent, EditMode, LoeSpanStep } from '../interaction/gesture-machine';
 import { useCoalescedDurationNudge } from '../interaction/use-coalesced-duration-nudge';
@@ -49,7 +49,7 @@ import {
   swimlanePluralAnnouncement,
 } from '../model/reposition-announcement';
 import { moveToSwimlaneGate, type SwimlaneAssignment } from '../model/swimlane-assignment';
-import { edgeNoteFor, type SwimlaneLanePlacement } from '../model/swimlane-lanes';
+import { edgeNoteFor, inSwimlaneLanes, type SwimlaneLanePlacement } from '../model/swimlane-lanes';
 import { useUnshownHistoryAnnouncement } from '../model/use-unshown-history-announcement';
 import {
   announceChainStep,
@@ -111,7 +111,6 @@ import { useThemeVersion } from '../render/use-theme-version';
 import { useTsldCanvasUiState, type TsldCanvasUiState } from '../toolbar/use-tsld-canvas-ui-state';
 import { useRecalcOutcomeAnnouncer } from '../use-recalc-outcome-announcer';
 
-import { ArrangeSearchDialog } from './ArrangeDialog';
 import type { BarTipContent } from './BarTip';
 import { BulkSelectionBar } from './BulkSelectionBar';
 import { CanvasModeBand, modeStatementText, type CanvasModeStatement } from './CanvasModeBand';
@@ -123,12 +122,7 @@ import { sceneOrigin, TsldCanvas, type PendingGhost, type SelectModifier } from 
 import { legendDrawnFor, TsldLegend } from './TsldLegend';
 import { TsldToolbar } from './TsldToolbar';
 import { TsldViewControls } from './TsldViewControls';
-import {
-  inSwimlaneLanes,
-  type ArrangeChoice,
-  type ArrangeOutcome,
-  type ArrangeSearchInput,
-} from './use-arrange-search';
+import type { ArrangeChoice, ArrangeOutcome, ArrangeSearchInput } from './use-arrange-search';
 
 import { CanvasDock } from '@/components/layout/workspace/canvas-dock';
 import { useAnnounce } from '@/components/ui/announcer';
@@ -156,6 +150,11 @@ import { barDatesFor } from '@/lib/bar-dates';
 import { formatCalendarDate } from '@/lib/format-date';
 import type { ScopeGate } from '@/lib/scope-gate';
 import { cn } from '@/lib/utils';
+
+/** The Arrange window and its search, fetched the first time it is opened: most visits never do. */
+const ArrangeSearchDialog = lazy(() =>
+  import('./ArrangeDialog').then((m) => ({ default: m.ArrangeSearchDialog })),
+);
 
 /** Fixed screen anchor for the keyboard (`n`) create popover — a stable top-left corner, since a
  * keyboard invocation has no pointer position (the drag/toolbar paths pass the real anchor). */
@@ -4442,14 +4441,18 @@ export function TsldPanel({
         error={bulkError}
       />
 
-      <ArrangeSearchDialog
-        key={arrangeRun}
-        input={arrangeInput}
-        onClose={closeAutoArrange}
-        onConfirm={runAutoArrange}
-        pending={arranging}
-        error={arrangeError}
-      />
+      {arrangeRun > 0 ? (
+        <Suspense fallback={null}>
+          <ArrangeSearchDialog
+            key={arrangeRun}
+            input={arrangeInput}
+            onClose={closeAutoArrange}
+            onConfirm={runAutoArrange}
+            pending={arranging}
+            error={arrangeError}
+          />
+        </Suspense>
+      ) : null}
 
       {/*
         The shortcuts sheet is NOT mounted here any more. It lived inside this panel, which the
