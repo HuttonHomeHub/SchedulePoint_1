@@ -1,6 +1,7 @@
 import type {
   ActivityStep,
   ActivitySummary,
+  ActivityType,
   BaselineVarianceRow,
   CrossPlanDependencySummary,
   DependencySummary,
@@ -434,20 +435,6 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
   // in a ref rather than state: its only consumer is a keydown handler, so storing it in state would
   // re-render the whole workspace on every selection transition — including marquee drags, which
   // emit one per frame — to feed something that reads it lazily and renders nothing.
-  /**
-   * "Insert activity below" (ADR-0095 M5-T5): the create dialog's target parent, or `undefined`
-   * when it is shut. A THREE-state value on purpose — `undefined` closed, `null` open at the top
-   * level, an id open inside that summary — because "no parent" and "not open" are different facts
-   * and collapsing them would make an insert at the top level indistinguishable from a closed
-   * dialog.
-   */
-  const [insertParentId, setInsertParentId] = useState<string | null | undefined>(undefined);
-  const openInsertActivity = useCallback(
-    (parentId: string | null) => setInsertParentId(parentId),
-    [],
-  );
-  const closeInsertActivity = useCallback(() => setInsertParentId(undefined), []);
-
   const pluralSelectionRef = useRef<readonly string[]>([]);
   // Whether that selection is PLURAL, as reactive state — the one bit of it a renderer needs.
   // `buildSelectionBarContext` returns null above one (ADR-0080: the bulk bar replaces the singular
@@ -1634,8 +1621,8 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
   );
 
   /**
-   * Record an activity **created from a dialog** — the panel's "New activity" and the Gantt's "Insert
-   * activity below" (undo-redo M3). Called by `ActivityCreateDialog` with the row the server returned.
+   * Record an activity **created from a dialog or a Gantt row** — the panel's "New activity" and the
+   * Gantt's Add (undo-redo M3). Called with the row the server returned.
    * It is the same step the canvas's draw records: undo deletes the row, and redo restores that
    * delete's batch, so the id is stable and a later step that names it stays valid (ADR-0176).
    */
@@ -1659,6 +1646,33 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     },
     [editHistory, deleteActivity.mutateAsync, restoreDeleteBatch.mutateAsync],
   );
+  /**
+   * Add a row to the Gantt's table: an activity of this type, filed under `parentId`, one undo step. It is
+   * given no start, so its links will place it; a start would hold it where the planner never put it. Its
+   * lane is a new one below the diagram's, where nothing can overlap it.
+   */
+  const addGanttRow = async (input: {
+    type: ActivityType;
+    parentId: string | null;
+    name: string;
+  }): Promise<ActivitySummary> => {
+    const lanes = (activities.data ?? []).map((a) => a.laneIndex);
+    try {
+      const created = await createPlacedActivity.mutateAsync({
+        name: input.name,
+        type: input.type,
+        durationDays: isMilestoneType(input.type) ? 0 : 1,
+        laneIndex: lanes.length === 0 ? 0 : Math.max(...lanes) + 1,
+        ...(input.parentId === null ? {} : { parentId: input.parentId }),
+      });
+      recordActivityCreate(created);
+      autoRecalc.notify();
+      return created;
+    } catch (error) {
+      pen.onWriteRejected(error);
+      throw error;
+    }
+  };
   /**
    * Record a **re-parenting** batch — Indent / Outdent, a summary's Members save, the bulk-assign bar.
    * One endpoint call is one step however many rows it moved (undo-redo M3). A batch that moved
@@ -3273,9 +3287,6 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     pasteClipboard,
     onPluralSelectionChange,
     pluralSelectionActive,
-    insertParentId,
-    openInsertActivity,
-    closeInsertActivity,
     // Queries
     plan,
     project,
@@ -3482,6 +3493,7 @@ export function usePlanWorkspaceModel(orgSlug: string, planId: string) {
     dropLinkPickSignal,
     // TSLD edit callbacks
     onTsldCreate,
+    addGanttRow,
     onTsldReposition,
     // Bar-end resize (ADR-0052 M2 finish, M3 start): the
     // full-definition durationDays PATCH (+ a hand-placed `visualStart` for a start drag) +

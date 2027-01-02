@@ -22,6 +22,9 @@
   `docs/specs/gantt-polish/`.
 - **Amended:** 2027-01-01 — a pane under the chart says why the selected activity sits where it does and lists its
   links. It reads and navigates; changing a link stays in the editor. `docs/specs/gantt-logic-pane/`.
+- **Amended:** 2027-01-02 — adding and linking are done in the table itself: Add puts in a row with its name open, Link
+  joins two rows pressed, and "Insert activity below" no longer opens a form. A cell left is saved. The baseline follows
+  the one Baseline button in both views. `docs/reviews/app-review/05-gantt.md`.
 - **Amends:** ADR-0059 (its §4 "read-only, no dependency arrows" first ship, and its §2 shared time
   axis extended to the inverse direction), ADR-0093 (discharges the promise it left outstanding)
 - **Builds on:** ADR-0022/0023/0033 (recalculation, dates, scheduling modes), ADR-0028 (the pen),

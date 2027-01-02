@@ -133,7 +133,9 @@ export function reduceCellEdit(
     case 'begin':
       // Beginning elsewhere mid-flight is refused: the commit owns the cell until it settles, and
       // two open cells is a state this model deliberately cannot represent.
-      if (state.status === 'committing') return state;
+      // The cell being saved cannot be reopened under its own write; another one can be, or the double
+      // click that left the first would do nothing.
+      if (state.status === 'committing' && sameTarget(state.target, action.target)) return state;
       return {
         status: 'editing',
         target: action.target,
@@ -225,6 +227,10 @@ export interface GanttGridEditing {
   begin: (target: GanttCellTarget, seed: string) => void;
   change: (text: string) => void;
   commit: () => void;
+  /** Save because the planner went elsewhere: focus stays where they put it. */
+  commitAway: () => void;
+  /** Save, then open the next cell along. */
+  commitAndOpen: (next: { target: GanttCellTarget; seed: string }) => void;
   cancel: () => void;
   /** The message from the last refusal, or null. */
   errorMessage: string | null;

@@ -133,7 +133,7 @@ describe('cellWriteFields', () => {
       const result = fieldsOf(
         cellWriteFields('earlyStart', '04 Mar 2026', ctx({ barDateSource: 'visual' })),
       );
-      expect(result).toEqual({ visualStart: '2026-03-04', durationDays: 3 });
+      expect(result).toEqual({ visualStart: '2026-03-04' });
       expect(result).not.toHaveProperty('constraintType');
     });
 
@@ -165,43 +165,27 @@ describe('cellWriteFields', () => {
         ).toEqual({ durationDays: 7 });
       });
 
-      it('a typed start across a weekend writes working days, the finish held', () => {
-        // Finish Fri 6; new start Tue 3 → Tue–Fri = 4. (Calendar and working agree inside a week, so
-        // this is the control case the weekend one below must differ from.)
-        expect(
-          fieldsOf(cellWriteFields('earlyStart', '03 Mar 2026', ctx({ ...MON_FRI_PLAN }))),
-        ).toEqual({ visualStart: '2026-03-03', durationDays: 4 });
-        // Finish moved out to Tue 10; start Fri 6 → Fri, Mon, Tue = 3, not the calendar 5.
-        const longer = activity({
-          earlyFinish: '2026-03-10',
-          visualEffectiveFinish: '2026-03-10',
-        });
-        expect(
-          fieldsOf(
-            cellWriteFields(
-              'earlyStart',
-              '06 Mar 2026',
-              ctx({ ...MON_FRI_PLAN, activity: longer }),
-            ),
-          ),
-        ).toEqual({ visualStart: '2026-03-06', durationDays: 3 });
+      it('a typed start moves the activity and never its length', () => {
+        // Owner, 2027-01-02: it held the finish, so an early date made a six-day task 66 days long.
+        for (const text of ['03 Mar 2026', '20 Mar 2026', '01 Dec 2025']) {
+          const fields = fieldsOf(cellWriteFields('earlyStart', text, ctx({ ...MON_FRI_PLAN })));
+          expect(fields, text).not.toHaveProperty('durationDays');
+        }
       });
 
       it('rolls a typed start on a weekend FORWARD, and writes the rolled date', () => {
-        // Sat 7 → Mon 9, as the diagram's resize does; the finish (Tue 10) is held: Mon, Tue.
-        const longer = activity({
-          earlyFinish: '2026-03-10',
-          visualEffectiveFinish: '2026-03-10',
-        });
         expect(
-          fieldsOf(
-            cellWriteFields(
-              'earlyStart',
-              '07 Mar 2026',
-              ctx({ ...MON_FRI_PLAN, activity: longer }),
-            ),
-          ),
-        ).toEqual({ visualStart: '2026-03-09', durationDays: 2 });
+          fieldsOf(cellWriteFields('earlyStart', '07 Mar 2026', ctx({ ...MON_FRI_PLAN }))),
+        ).toEqual({ visualStart: '2026-03-09' });
+      });
+
+      it('reads a duration in weeks at the days the plan works in one', () => {
+        expect(
+          fieldsOf(cellWriteFields('duration', '2w', ctx({ ...MON_FRI_PLAN, hoursPerDay: 8 }))),
+        ).toEqual({ durationMinutes: 10 * 8 * 60 });
+        expect(
+          fieldsOf(cellWriteFields('duration', '1w 2d', ctx({ ...MON_FRI_PLAN, hoursPerDay: 8 }))),
+        ).toEqual({ durationMinutes: 7 * 8 * 60 });
       });
 
       it('honours a holiday exception in the predicate', () => {
@@ -254,7 +238,7 @@ describe('cellWriteFields', () => {
       // output, so the parser has to accept that form or the product refuses the value it showed.
       expect(
         fieldsOf(cellWriteFields('earlyStart', formatCalendarDate('2026-03-04'), ctx())),
-      ).toEqual({ visualStart: '2026-03-04', durationDays: 3 });
+      ).toEqual({ visualStart: '2026-03-04' });
     });
 
     it('refuses a MANDATORY constraint with a reason naming where to change it', () => {
@@ -289,10 +273,12 @@ describe('cellWriteFields', () => {
       );
     });
 
-    it('refuses a start after the finish, and a finish before the start', () => {
-      expect(reasonOf(cellWriteFields('earlyStart', '20 Mar 2026', ctx()))).toMatch(
-        /start cannot be after the finish/i,
-      );
+    it('takes a date typed with slashes, or without its year, and refuses a finish before the start', () => {
+      for (const text of ['04/03/2026', '4/3/26', '4/3', '4 Mar']) {
+        expect(fieldsOf(cellWriteFields('earlyStart', text, ctx())), text).toEqual({
+          visualStart: '2026-03-04',
+        });
+      }
       expect(reasonOf(cellWriteFields('earlyFinish', '01 Mar 2026', ctx()))).toMatch(
         /finish cannot be before the start/i,
       );

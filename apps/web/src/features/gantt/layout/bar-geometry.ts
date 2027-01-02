@@ -77,7 +77,8 @@ export function barGeometry(
   // Total float is measured in the activity's own calendar (ADR-0037) and stored in whole days;
   // the tail is drawn on the same calendar-day axis as the bar, which is an approximation the
   // TSLD's float tails already make (ADR-0054) — consistent between the two views by construction.
-  const floatDays = activity.totalFloat ?? 0;
+  // Drawn at its latest dates a bar has used its float, so a tail after it would promise time there is not.
+  const floatDays = source === 'late' ? 0 : (activity.totalFloat ?? 0);
   const floatWidth = floatDays > 0 ? floatDays * pxPerDay : 0;
 
   return {
@@ -170,4 +171,33 @@ export function spanGeometry(
   const x = daysBetween(anchorIso, span.start) * pxPerDay;
   const spanDays = daysBetween(span.start, span.finish) + 1;
   return { x, width: Math.max(spanDays * pxPerDay, MIN_BAR_WIDTH_PX) };
+}
+
+/** Below this a day is too thin to shade, and the shading would be a grey wash over the whole chart. */
+const DAY_OFF_MIN_PX = 3;
+
+/** The runs of days nobody works, in chart pixels, for the shading behind the bars. */
+export function daysOffRuns(input: {
+  anchorIso: string;
+  plannedStartIso: string | null;
+  widthPx: number;
+  pxPerDay: number;
+  isWorkingDay: ((dayOffset: number) => boolean) | null;
+}): { x: number; width: number }[] {
+  const { anchorIso, plannedStartIso, widthPx, pxPerDay, isWorkingDay } = input;
+  if (isWorkingDay === null || plannedStartIso === null || pxPerDay < DAY_OFF_MIN_PX) return [];
+  const origin = daysBetween(plannedStartIso, anchorIso);
+  const runs: { x: number; width: number }[] = [];
+  let from: number | null = null;
+  const days = Math.ceil(widthPx / pxPerDay);
+  for (let day = 0; day <= days; day += 1) {
+    const off = day < days && !isWorkingDay(origin + day);
+    if (off) from ??= day;
+    else if (from !== null) {
+      const x = from * pxPerDay;
+      runs.push({ x, width: Math.min(day * pxPerDay, widthPx) - x });
+      from = null;
+    }
+  }
+  return runs;
 }

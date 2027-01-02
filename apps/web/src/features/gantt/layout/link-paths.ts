@@ -170,3 +170,47 @@ export function predecessorNamesBySuccessor(
   }
   return map;
 }
+
+/** How far a line runs out of a bar before it turns. */
+const LINK_GUTTER_PX = 7;
+/** Half a bar's height, where an arrow coming down onto it stops. */
+const BAR_HALF_PX = 7;
+
+/** One end of a link: the bar's edges, and the middle of its row. */
+export interface LinkEnd {
+  left: number;
+  right: number;
+  y: number;
+}
+
+/**
+ * The line for one link, from the end of the bar the type names to the end it names on the other: a
+ * start-to-start link leaves from the left and arrives on the left. Every link was drawn finish to start
+ * whatever its type was. It arrives pointing at the bar, so the arrowhead says which way it runs.
+ *
+ * The usual case, work that follows straight on, drops onto the next bar from above or below. Going
+ * round to its left-hand end would take the line back through the bar it came from.
+ */
+export function linkRoute(type: DependencyType, from: LinkEnd, to: LinkEnd): string {
+  const leavesFinish = type === 'FS' || type === 'FF';
+  const arrivesStart = type === 'FS' || type === 'SS';
+  const x1 = leavesFinish ? from.right : from.left;
+  const x2 = arrivesStart ? to.left : to.right;
+  const out = x1 + (leavesFinish ? LINK_GUTTER_PX : -LINK_GUTTER_PX);
+  const into = x2 + (arrivesStart ? -LINK_GUTTER_PX : LINK_GUTTER_PX);
+  const start = `M ${String(x1)} ${String(from.y)}`;
+  const down = to.y >= from.y ? 1 : -1;
+
+  if (type === 'FS' && from.y !== to.y && into < out && x2 + LINK_GUTTER_PX >= out) {
+    return `${start} H ${String(out)} V ${String(to.y - down * BAR_HALF_PX)}`;
+  }
+  if (type === 'SS' || type === 'FF') {
+    const turn = type === 'SS' ? Math.min(out, into) : Math.max(out, into);
+    return `${start} H ${String(turn)} V ${String(to.y)} H ${String(x2)}`;
+  }
+  if (type === 'FS' ? into >= out : into <= out) {
+    return `${start} H ${String(into)} V ${String(to.y)} H ${String(x2)}`;
+  }
+  const between = (from.y + to.y) / 2;
+  return `${start} H ${String(out)} V ${String(between)} H ${String(into)} V ${String(to.y)} H ${String(x2)}`;
+}

@@ -1,7 +1,21 @@
 import type { ActivitySummary, BaselineVarianceRow, DependencySummary } from '@repo/types';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { ChevronDown, ChevronRight } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  ListChevronsDownUp,
+  ListChevronsUpDown,
+  TriangleAlert,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import { barLabelMode, constraintBadge } from '../layout/bar-annotations';
 import {
@@ -9,6 +23,7 @@ import {
   baselineGeometry,
   chartAnchor,
   chartWidth,
+  daysOffRuns,
   spanGeometry,
 } from '../layout/bar-geometry';
 import { columnRules } from '../layout/column-rules';
@@ -30,6 +45,7 @@ import {
   columnsMoved,
   dateAtChartX,
   finishEdgePlacement,
+  landedSpan,
   previewBarSpan,
   startDayAtChartX,
   startEdgePlacement,
@@ -43,6 +59,7 @@ import {
 } from '../layout/link-paths';
 import {
   DEFAULT_GANTT_SORT,
+  UNASSIGNED_ROW_ID,
   buildRows,
   rowDisclosure,
   rowId,
@@ -108,6 +125,7 @@ import {
 import { LoadingShape, Skeleton } from '@/components/ui/page';
 import { PanelResizer } from '@/components/ui/panel-resizer';
 import { Surface } from '@/components/ui/surface';
+import { useTooltip } from '@/components/ui/tooltip';
 import { OFF_FLOAT_PATH_LABEL } from '@/features/float-paths';
 import type { SelectionBarContext } from '@/features/plan-actions/selection-actions';
 import { joinConflictReasons, matchingConflictFlags } from '@/features/tsld/render/conflicts';
@@ -150,6 +168,15 @@ const FALLBACK_PX_PER_DAY = 6;
 const START_HANDLE_MIN_BAR_PX = 16;
 
 const GRIP_MARKS = [0, 1, 2] as const;
+
+/** Half the milestone diamond's width, point to point. */
+const MILESTONE_HALF_PX = 8;
+
+/** Room the dates beside a dragged bar need. */
+const DRAG_NOTE_ROOM_PX = 210;
+
+/** How long a date asked for with Go to date stays marked. */
+const MARKED_DATE_MS = 6000;
 
 /**
  * Where a row's menu opens when the keyboard asks for it: the row's left edge (clamped on screen),
@@ -198,6 +225,15 @@ const DEFAULT_HIDDEN_SET: ReadonlySet<GanttColumnKey> = new Set(DEFAULT_HIDDEN_C
  */
 const OFF_FLOAT_PATH_ROW_CLASS = 'text-muted-foreground';
 
+/** The warning beside the name of a bar that breaks a rule. The row's own description says which. */
+const CONFLICT_MARK = (
+  <TriangleAlert
+    aria-hidden="true"
+    data-gantt-conflict
+    className="text-warning-text mr-1 inline size-3 align-[-1px]"
+  />
+);
+
 /**
  * **The disclosure slot: a 24 × 24 box, drawn on every row of the Activity column** (ADR-0177
  * D4). `size-6` is WCAG 2.2 §2.5.8's 24 px floor, not a rhythm choice: the arrow was a bare 12 px
@@ -210,7 +246,7 @@ const HEADING_CLASS = 'text-foreground text-xs font-semibold';
 
 /** A bar's or milestone's name beside it. */
 const BAR_LABEL_CLASS =
-  'text-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 text-xs whitespace-nowrap';
+  'text-foreground pointer-events-none absolute top-1/2 -translate-y-1/2 px-0.5 text-xs leading-tight whitespace-nowrap';
 
 const DISCLOSURE_SLOT_CLASS =
   'inline-flex size-6 in-data-[workspace-scaled]:size-8 shrink-0 items-center justify-center align-middle';
@@ -326,7 +362,7 @@ export interface GanttPanelProps {
          * supply it gets no "Insert activity below" item at all, rather than a shaded one whose
          * reason is that nobody wired it.
          */
-        onInsert?: ((parentId: string | null) => void) | undefined;
+        onInsert?: ((activity: ActivitySummary) => void) | undefined;
       }
     | undefined;
   /**
@@ -398,6 +434,29 @@ export interface GanttPanelProps {
    * an ancestor the planner just collapsed.
    */
   onBroughtIntoView?: (() => void) | undefined;
+  /** What the rows left out of `emphasisIds` are, in words: off a float path, or not what was searched for. */
+  dimmedLabel?: string | undefined;
+  /** The search match the reader is on, which its row says. */
+  currentMatchId?: string | undefined;
+  /** Today, when its line is on. */
+  todayIso?: string | null | undefined;
+  /** Whether the data date's line, and the shading of days nobody works, are on. Both are by default. */
+  showDataDate?: boolean;
+  showDaysOff?: boolean;
+  /** Go to a date from the toolbar. */
+  controlRef?: React.Ref<GanttPanelHandle> | undefined;
+  /** The Link tool, armed: a row pressed is an end of the link and not the selection. */
+  linking?: { pickedId: string | null; onPick: (activity: ActivitySummary) => void } | undefined;
+  /** Rows just added, each under the row it was added from. */
+  addedBelow?: ReadonlyMap<string, string> | undefined;
+  /** The empty plan's first step, where the reader may add one; otherwise why they may not. */
+  addFirst?: { run: () => void } | { refusal: string } | undefined;
+}
+
+/** What the toolbar may ask of the chart. */
+export interface GanttPanelHandle {
+  /** Bring a date into view and mark it. False when it is outside the dates the chart covers. */
+  goToDate: (iso: string) => boolean;
 }
 
 /**
@@ -480,6 +539,15 @@ function GanttPanelBody({
   columnWidths,
   gridPrefs,
   codeColumns = NO_CODE_COLUMNS,
+  dimmedLabel = OFF_FLOAT_PATH_LABEL,
+  currentMatchId,
+  todayIso = null,
+  showDataDate = true,
+  showDaysOff = true,
+  controlRef,
+  linking,
+  addedBelow,
+  addFirst,
 }: GanttPanelProps & { gridPrefs: GanttGridPrefs }): React.ReactElement {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLDivElement>());
@@ -606,16 +674,25 @@ function GanttPanelBody({
   //
   // Only the scroller's width is state: the subtraction happens in render, so the framing never
   // lags the pane by a frame. It is live during a drag (PanelResizer exposes no drag-end signal).
+  //
+  // **The scroller is state as well as a ref**, because it is not there on the first render: a plan opened
+  // straight into the Gantt is still loading, and an effect that ran once measured nothing. The chart then
+  // stayed at the fallback scale, and every zoom button did nothing until the window was resized.
   const [scrollerWidth, setScrollerWidth] = useState(0);
+  const [scrollerElement, setScrollerElement] = useState<HTMLDivElement | null>(null);
+  const attachScroller = useCallback((element: HTMLDivElement | null): void => {
+    scrollRef.current = element;
+    setScrollerElement(element);
+  }, []);
   useEffect(() => {
-    const element = scrollRef.current;
+    const element = scrollerElement;
     if (!element || typeof ResizeObserver === 'undefined') return;
     const measure = (): void => setScrollerWidth(element.clientWidth);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [scrollerElement]);
   const barRegionWidth = Math.max(0, scrollerWidth - gridWidth);
 
   /**
@@ -700,8 +777,9 @@ function GanttPanelBody({
         // unfiled work was framed on the early dates in a VISUAL plan while its members' bars sat
         // elsewhere — plumbing that existed and was not connected.
         barDateSource,
+        addedBelow,
       }),
-    [activities, sort, collapsed, barDateSource],
+    [activities, sort, collapsed, barDateSource, addedBelow],
   );
   const span = useMemo(() => rowsDateSpan(rows, barDateSource), [rows, barDateSource]);
   // One scale for bars, ruler and lines. The fallback stands until the region has been measured.
@@ -740,6 +818,32 @@ function GanttPanelBody({
     [dependencies, rowIndexById, showAllLinks, selectedActivityId],
   );
   const anchor = span === null ? null : chartAnchor(span);
+  /** The middle of the selected bar, in days from the chart's left: what a change of zoom keeps in view. */
+  const selectedMiddle = useMemo(() => {
+    const row = rows.find((r) => r.kind === 'activity' && r.activity.id === selectedActivityId);
+    if (anchor === null || row === undefined || row.kind !== 'activity') return null;
+    const bar = barGeometry(row.activity, anchor, 1, barDateSource);
+    return bar === null ? null : bar.x + bar.width / 2;
+  }, [rows, selectedActivityId, anchor, barDateSource]);
+  // **Zoom about the selected bar, or about the middle of what shows.** Keeping the left edge took the
+  // work being looked at off the screen with every press (app review area 5, finding 11).
+  const scaledAt = useRef(pxPerDay);
+  useLayoutEffect(() => {
+    const was = scaledAt.current;
+    scaledAt.current = pxPerDay;
+    const scroller = scrollRef.current;
+    if (scroller === null || was === pxPerDay || was <= 0) return;
+    const middle = selectedMiddle ?? (scroller.scrollLeft + barRegionWidth / 2) / was;
+    scroller.scrollLeft = Math.max(0, middle * pxPerDay - barRegionWidth / 2);
+  }, [pxPerDay, selectedMiddle, barRegionWidth]);
+
+  /** The date Go to date was last asked for. A fitted chart has nowhere to scroll, so it is marked too. */
+  const [markedIso, setMarkedIso] = useState<string | null>(null);
+  useEffect(() => {
+    if (markedIso === null) return undefined;
+    const timer = setTimeout(() => setMarkedIso(null), MARKED_DATE_MS);
+    return () => clearTimeout(timer);
+  }, [markedIso]);
   const chartPx =
     span === null
       ? 0
@@ -747,6 +851,39 @@ function GanttPanelBody({
         ? // Fitted, the chart fills its region: the room past the last bar is for that bar's name.
           Math.max(chartWidth(span, pxPerDay), barRegionWidth)
         : chartWidth(span, pxPerDay);
+
+  const calendarStart = drag?.plannedStartIso ?? null;
+  const calendarDays = drag?.isWorkingDay ?? null;
+  const daysOff = useMemo(
+    () =>
+      showDaysOff && anchor !== null
+        ? daysOffRuns({
+            anchorIso: anchor,
+            plannedStartIso: calendarStart,
+            widthPx: chartPx,
+            pxPerDay,
+            isWorkingDay: calendarDays,
+          })
+        : [],
+    [showDaysOff, anchor, calendarStart, chartPx, pxPerDay, calendarDays],
+  );
+
+  /** A date's place on the chart, or null where the chart does not reach it. */
+  const chartXOf = (iso: string | null | undefined): number | null => {
+    if (iso === null || iso === undefined || anchor === null) return null;
+    const x = daysBetween(anchor, iso) * pxPerDay;
+    return x >= 0 && x <= chartPx ? x : null;
+  };
+  useImperativeHandle(controlRef, () => ({
+    goToDate: (iso) => {
+      const x = chartXOf(iso);
+      const scroller = scrollRef.current;
+      if (x === null || scroller === null) return false;
+      scroller.scrollLeft = Math.max(0, x - barRegionWidth / 2);
+      setMarkedIso(iso);
+      return true;
+    },
+  }));
 
   // `useVirtualizer` returns functions the compiler's analysis cannot prove are safe to memoize, so
   // it skips this WHOLE component's analysis (the `react-hooks/refs`/`set-state-*` diagnostics
@@ -857,6 +994,9 @@ function GanttPanelBody({
     setCollapsed(expanded);
   }, [bringIntoViewActivityId, emphasisRowIndex, virtualizer, collapsed, setCollapsed]);
 
+  /** Every row that can be closed, and whether they all are. */
+  const stageIds = useMemo(() => collapsibleIds(activities), [activities]);
+  const allClosed = stageIds.length > 0 && stageIds.every((id) => collapsed.has(id));
   const toggleCollapsed = useCallback(
     (id: string, collapse: boolean): void => {
       const next = new Set(collapsed);
@@ -901,7 +1041,7 @@ function GanttPanelBody({
           : {
               insert: {
                 refusal: null,
-                run: () => rowStructure.onInsert?.(activity.parentId ?? null),
+                run: () => rowStructure.onInsert?.(activity),
               },
             }),
         canEditSchedule: rowStructure.canEditSchedule,
@@ -962,7 +1102,15 @@ function GanttPanelBody({
     void drag.moveTo(
       activity.id,
       startDay,
-      moveAnnouncement(activity.name, addCalendarDays(start, deltaDays)),
+      moveAnnouncement(
+        activity.name,
+        landedSpan({
+          plannedStartIso,
+          startIso: addCalendarDays(start, deltaDays),
+          durationDays: activity.durationDays,
+          isWorkingDay: drag.isWorkingDay,
+        }).startIso,
+      ),
     );
     return true;
   };
@@ -1173,10 +1321,19 @@ function GanttPanelBody({
 
   if (rows.length === 0) {
     return (
-      <GanttMessage title="No activities yet">
-        <p className="text-muted-foreground text-sm">
-          Add activities in the diagram and they will appear here as bars.
-        </p>
+      <GanttMessage title="This plan has no activities yet">
+        {addFirst === undefined ? null : 'refusal' in addFirst ? (
+          <p className="text-muted-foreground text-sm">{addFirst.refusal}</p>
+        ) : (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Add the first one here, or draw it in the diagram.
+            </p>
+            <Button size="sm" onClick={addFirst.run} className="mt-3">
+              Add the first activity
+            </Button>
+          </>
+        )}
       </GanttMessage>
     );
   }
@@ -1201,15 +1358,9 @@ function GanttPanelBody({
 
   const contentWidth = gridWidth + chartPx;
 
-  // Only where the chart reaches: a data date outside the plan's own dates has nowhere to be drawn.
-  const dataDateOffset =
-    notCalculated || dataDateIso === null || dataDateIso === undefined
-      ? null
-      : daysBetween(safeAnchor, dataDateIso) * pxPerDay;
-  const dataDateX =
-    dataDateOffset !== null && dataDateOffset >= 0 && dataDateOffset <= chartPx
-      ? dataDateOffset
-      : null;
+  // Only where the chart reaches: a date outside the plan's own has nowhere to be drawn.
+  const dataDateX = showDataDate ? chartXOf(dataDateIso) : null;
+  const todayX = chartXOf(todayIso);
 
   const gridRules = columnRules([
     ...COLUMNS.map(resolveColumnWidth),
@@ -1250,7 +1401,7 @@ function GanttPanelBody({
     <div className="relative flex min-h-0 flex-1 flex-col">
       <Surface
         tone="canvas"
-        ref={scrollRef}
+        ref={attachScroller}
         className="group/grid relative min-h-0 flex-1 overflow-auto"
         data-testid="gantt-scroll"
         // Capture, so it lands before any bar that stops propagation, and before the `mousedown`
@@ -1333,7 +1484,7 @@ function GanttPanelBody({
           <div
             role="row"
             aria-rowindex={1}
-            className="bg-background sticky top-0 z-20 flex"
+            className="bg-background sticky top-0 z-30 flex"
             style={{ height: RULER_HEIGHT }}
           >
             <div
@@ -1360,7 +1511,10 @@ function GanttPanelBody({
                             : ('none' as const),
                         }
                       : {})}
-                    className="relative shrink-0 px-2 pb-1"
+                    className={cn(
+                      'relative shrink-0 px-2 pb-1',
+                      column.key === 'name' && stageIds.length > 0 && 'flex items-end pr-1',
+                    )}
                     style={{ width: resolveColumnWidth(column) }}
                   >
                     {sortable ? (
@@ -1406,6 +1560,12 @@ function GanttPanelBody({
                         {column.label}
                       </span>
                     )}
+                    {column.key === 'name' && stageIds.length > 0 ? (
+                      <StagesButton
+                        allClosed={allClosed}
+                        onPress={() => setCollapsed(allClosed ? new Set() : new Set(stageIds))}
+                      />
+                    ) : null}
                     {columnWidths === undefined ||
                     !(isResizableKey(column.key) || column.key === 'name') ? null : (
                       <GanttColumnEdge
@@ -1485,6 +1645,8 @@ function GanttPanelBody({
                   widthPx={chartPx}
                   pxPerDay={pxPerDay}
                   dataDateX={dataDateX}
+                  todayX={todayX}
+                  stickyLeft={gridWidth}
                 />
               )}
             </div>
@@ -1498,6 +1660,9 @@ function GanttPanelBody({
                 pxPerDay={pxPerDay}
                 left={gridWidth}
                 dataDateX={dataDateX}
+                todayX={todayX}
+                markedX={chartXOf(markedIso)}
+                daysOff={daysOff}
               />
             )}
             {/* The logic overlay sits ABOVE the rows and takes no pointer events, so an arrow is
@@ -1514,7 +1679,11 @@ function GanttPanelBody({
                 const target = rows[index];
                 if (target === undefined || target.kind !== 'activity') return null;
                 const g = barGeometry(target.activity, safeAnchor, pxPerDay, barDateSource);
-                return g === null ? null : { x: g.x, width: g.width };
+                if (g === null) return null;
+                // A milestone has no width of its own; its mark does.
+                return g.milestone
+                  ? { x: g.x - MILESTONE_HALF_PX, width: MILESTONE_HALF_PX * 2 }
+                  : { x: g.x, width: g.width };
               }}
             />
             {virtualizer.getVirtualItems().map((item) => {
@@ -1531,7 +1700,8 @@ function GanttPanelBody({
                 hoursPerDayFor,
                 editing,
                 swimlanes,
-                drag,
+                // A press picks an end of the link while linking, so it must not begin a move.
+                drag: linking === undefined ? drag : undefined,
                 dependencies,
                 predecessorsById,
                 rowMenuContextFor,
@@ -1564,8 +1734,10 @@ function GanttPanelBody({
                   key={id}
                   row={row}
                   variance={varianceByActivityId?.get(id)}
-                  isSelected={id === selectedActivityId}
-                  onSelect={onSelectActivity}
+                  isSelected={id === (linking?.pickedId ?? selectedActivityId)}
+                  onSelect={linking?.onPick ?? onSelectActivity}
+                  dimmedLabel={dimmedLabel}
+                  isMatch={id === currentMatchId}
                   onTouchSelect={onTouchSelect}
                   onTouchEngaged={dismissTouchHint}
                   registerCellShow={registerCellShow}
@@ -1810,6 +1982,45 @@ function GridSide({
   return navy ? <Surface tone="chrome" {...props} /> : <div {...props} />;
 }
 
+/** Every row that can be closed: the stages that hold something, and the Unassigned heading. */
+function collapsibleIds(activities: readonly ActivitySummary[]): string[] {
+  const held = new Set(activities.flatMap((a) => (a.parentId === null ? [] : [a.parentId])));
+  const stages = activities.filter((a) => held.has(a.id)).map((a) => a.id);
+  return stages.length === 0 ? [] : [...stages, UNASSIGNED_ROW_ID];
+}
+
+/** Close or open every stage at once: on a plan of two thousand rows, one at a time is not a way to. */
+function StagesButton({
+  allClosed,
+  onPress,
+}: {
+  allClosed: boolean;
+  onPress: () => void;
+}): React.ReactElement {
+  const label = allClosed ? 'Open all stages' : 'Close all stages';
+  const { triggerProps, tooltip } = useTooltip({ content: label, purpose: 'name-echo' });
+  return (
+    <>
+      <Button
+        {...triggerProps}
+        type="button"
+        variant="ghost"
+        size="icon-row"
+        aria-label={label}
+        onClick={onPress}
+        className="-mb-1 shrink-0"
+      >
+        {allClosed ? (
+          <ListChevronsUpDown aria-hidden="true" className="size-4" />
+        ) : (
+          <ListChevronsDownUp aria-hidden="true" className="size-4" />
+        )}
+      </Button>
+      {tooltip}
+    </>
+  );
+}
+
 function GanttMessage({
   title,
   children,
@@ -1878,6 +2089,10 @@ interface GanttRowViewProps {
   onToggle: (id: string, collapse: boolean) => void;
   /** True when a float path is selected and this row is not on it (audit F4). */
   offFloatPath?: boolean;
+  /** What the rows left out are, in words (`GanttPanelProps.dimmedLabel`). */
+  dimmedLabel: string;
+  /** The search match the reader is on. */
+  isMatch: boolean;
 }
 
 /**
@@ -1942,6 +2157,8 @@ function GanttRowView({
   registerCellOpen,
   onToggle,
   offFloatPath = false,
+  dimmedLabel,
+  isMatch,
 }: GanttRowViewProps): React.ReactElement {
   const { activity, depth, hasChildren, expanded } = row;
   const geometry = barGeometry(activity, anchorIso, pxPerDay, barDateSource);
@@ -1996,10 +2213,27 @@ function GanttRowView({
       void drag.moveTo(
         activity.id,
         startDay,
-        moveAnnouncement(activity.name, dateAtChartX(anchorIso, pxPerDay, geometry.x + deltaX)),
+        moveAnnouncement(
+          activity.name,
+          landedSpan({
+            plannedStartIso,
+            startIso: dateAtChartX(anchorIso, pxPerDay, geometry.x + deltaX),
+            durationDays: activity.durationDays,
+            isWorkingDay: drag.isWorkingDay,
+          }).startIso,
+        ),
       );
     },
-    [drag, barStartIso, geometry, anchorIso, pxPerDay, activity.id, activity.name],
+    [
+      drag,
+      barStartIso,
+      geometry,
+      anchorIso,
+      pxPerDay,
+      activity.id,
+      activity.name,
+      activity.durationDays,
+    ],
   );
   // A finger or stylus drags only what it has selected (ADR-0177 D2) — one input for all three
   // hooks, so the body and both edges arm together.
@@ -2159,6 +2393,48 @@ function GanttRowView({
           finishDeltaX: barResize.deltaX,
           startDeltaX: barResizeStart.deltaX,
         });
+  /** What the bar would be if it were let go now, in place of its name while it is dragged. */
+  const dragNote = ((): string | null => {
+    const plannedStartIso = drag?.plannedStartIso ?? null;
+    if (drag === undefined || plannedStartIso === null || geometry === null) return null;
+    if (barStartIso === null || barFinishIso === null) return null;
+    const isWorkingDay = drag.isWorkingDay;
+    const note = (startIso: string, durationDays: number): string => {
+      const landed = landedSpan({ plannedStartIso, startIso, durationDays, isWorkingDay });
+      const from = formatCalendarDate(landed.startIso);
+      return activity.durationDays === 0
+        ? from
+        : `${from} to ${formatCalendarDate(landed.finishIso)}, ${String(durationDays)}d`;
+    };
+    if (barDrag.deltaX !== null) {
+      const columns = columnsMoved(barDrag.deltaX, pxPerDay);
+      if (columns === 0) return null;
+      return note(
+        dateAtChartX(anchorIso, pxPerDay, geometry.x + barDrag.deltaX),
+        activity.durationDays,
+      );
+    }
+    const edge = barResize.deltaX ?? barResizeStart.deltaX;
+    if (edge === null) return null;
+    const columns = columnsMoved(edge, pxPerDay);
+    if (columns === 0) return null;
+    const placed = (barResize.deltaX === null ? startEdgePlacement : finishEdgePlacement)({
+      plannedStartIso,
+      startIso: barStartIso,
+      finishIso: barFinishIso,
+      columns,
+      isWorkingDay,
+    });
+    return note(addCalendarDays(plannedStartIso, placed.startDay), placed.durationDays);
+  })();
+  /** Where the bar's right-hand end is now, which is where its words start. */
+  const labelLeft =
+    geometry === null
+      ? 0
+      : (shown?.x ?? geometry.x) + (shown?.width ?? geometry.width) + (barDrag.deltaX ?? 0);
+  /** Near the chart's end the dates go on the bar's other side, where they can be read. */
+  const dragNoteBefore = labelLeft + DRAG_NOTE_ROOM_PX > chartPx;
+  const labelGround = isSelected ? 'bg-accent' : isStage ? 'bg-canvas-stage-row' : 'bg-background';
   /**
    * **A hold, the stylus button, a right-click or the Menu key open this row's menu** (ADR-0177 D3).
    *
@@ -2167,6 +2443,23 @@ function GanttRowView({
    * really begun; cancel the three hooks so no ghost or Escape listener outlives the hold; then
    * open. The selection is untouched, as it is for the `⋯`.
    */
+  /** Save this cell and open the next one along that can be typed in. False when there is none that way. */
+  const openBeside = (from: GanttCellKey, backwards: boolean): boolean => {
+    if (editing === undefined) return false;
+    const open = COLUMNS.flatMap((column) => {
+      const key = GANTT_EDITABLE_COLUMNS[column.key];
+      return key !== undefined && (key === from || editing.gateFor(key, activity.id).writable)
+        ? [{ key, column }]
+        : [];
+    });
+    const next = open[open.findIndex((c) => c.key === from) + (backwards ? -1 : 1)];
+    if (next === undefined) return false;
+    editing.commitAndOpen({
+      target: { activityId: activity.id, key: next.key },
+      seed: next.column.value(activity, barDateSource, hoursPerDayFor?.(activity)),
+    });
+    return true;
+  };
   const menuRef = useRef<GanttRowMenuHandle | null>(null);
   const lastPointerType = useRef('');
   const swallowClick = useRef(false);
@@ -2234,6 +2527,7 @@ function GanttRowView({
       aria-level={depth + 1}
       {...(hasChildren ? { 'aria-expanded': expanded === true } : {})}
       {...(isSelected ? { 'aria-selected': true } : {})}
+      {...(isMatch ? { 'aria-current': 'true' as const } : {})}
       // The row's conflict reason, in the caption's own words (conflict-reason-on-object, ADR-0186
       // D2): the docked bar states it for sighted readers and the listbox option speaks it on the
       // canvas, so a screen-reader user on a flagged row hears it here too. A description, not part
@@ -2293,10 +2587,22 @@ function GanttRowView({
       )}
       style={{ top, height: GANTT_ROW_HEIGHT, width: gridWidth + chartPx }}
     >
+      {/* The row search is on: a line above and below, over the table and the chart alike, so it is told from
+          the selection by shape as well as by colour. */}
+      {isMatch ? (
+        <span
+          aria-hidden="true"
+          data-gantt-match
+          className="border-ring pointer-events-none absolute inset-0 z-20 border-y-2"
+        />
+      ) : null}
       <GridSide
         navy={isStage && depth === 0}
         className={cn(
-          'border-border sticky left-0 z-10 flex h-full shrink-0 items-center border-r',
+          'border-border sticky left-0 flex h-full shrink-0 items-center border-r',
+          // An open cell's refusal is drawn below its row, over the rows after it: they are later in the
+          // document, so at the same level they covered it and the planner saw a line and no reason.
+          rowHasOpenCell ? 'z-20' : 'z-10',
           isSelected
             ? ['bg-accent', FORCED_SELECTED_EDGE]
             : isStage && depth > 0
@@ -2419,14 +2725,17 @@ function GanttRowView({
                 onBegin={() => editing.begin(target, text)}
                 onChange={editing.change}
                 onCommit={editing.commit}
+                onLeave={editing.commitAway}
+                onTab={(backwards) => openBeside(cellKey, backwards)}
                 onCancel={editing.cancel}
                 registerShow={(show) => registerCellShow?.(`${activity.id}:${cellKey}`, show)}
                 className={column.align === 'right' ? 'text-right' : 'text-left'}
                 {...(lead === null ? {} : { lead })}
               >
+                {isNameCell && conflictReasons.length > 0 ? CONFLICT_MARK : null}
                 <span>{text}</span>
                 {offFloatPath && isNameCell ? (
-                  <span className="sr-only"> ({OFF_FLOAT_PATH_LABEL})</span>
+                  <span className="sr-only"> ({dimmedLabel})</span>
                 ) : null}
               </GanttCell>
             );
@@ -2445,13 +2754,14 @@ function GanttRowView({
               style={{ width: resolveColumnWidth(column) }}
             >
               {lead}
+              {isNameCell && conflictReasons.length > 0 ? CONFLICT_MARK : null}
               <span>{text}</span>
               {/* The de-emphasis in WORDS, in the name cell — the fade above is emphasis alone, and
                 emphasis alone is precisely the WCAG 1.4.1 defect ADR-0055 exists about. Rendered
                 `sr-only` because the sighted cue is the fade and a visible tag on every off-path
                 row would drown the on-path ones it exists to pick out. */}
               {offFloatPath && isNameCell ? (
-                <span className="sr-only"> ({OFF_FLOAT_PATH_LABEL})</span>
+                <span className="sr-only"> ({dimmedLabel})</span>
               ) : null}
             </div>
           );
@@ -2529,7 +2839,8 @@ function GanttRowView({
       <div
         role="gridcell"
         aria-colindex={COLUMNS.length + codeColumns.length + actionColumns + (showVariance ? 2 : 1)}
-        className="relative h-full shrink-0"
+        // Faded whole, bar and name and float: a paler word in the table was all that told a match apart.
+        className={cn('relative h-full shrink-0', offFloatPath && 'opacity-25')}
         style={{ width: chartPx }}
       >
         {ghost === null ? null : (
@@ -2556,7 +2867,7 @@ function GanttRowView({
               <span
                 aria-hidden="true"
                 data-milestone-label
-                className={BAR_LABEL_CLASS}
+                className={cn(BAR_LABEL_CLASS, labelGround)}
                 style={{ left: geometry.x + 12 }}
               >
                 {activity.name}
@@ -2652,11 +2963,26 @@ function GanttRowView({
                 these are reinforcement rather than a second carrier — and duplicating the name into
                 the accessibility tree would make every row announce it twice. Withheld when there
                 is no room rather than allowed to overlap (ADR-0054's Dates rule applied to text). */}
-            {labelMode === 'name' ? (
+            {dragNote !== null ? (
               <span
                 aria-hidden="true"
-                className={BAR_LABEL_CLASS}
-                style={{ left: geometry.x + geometry.width + 6 }}
+                data-drag-dates
+                className={cn(
+                  BAR_LABEL_CLASS,
+                  'bg-background z-10 rounded-sm tabular-nums',
+                  dragNoteBefore && '-translate-x-full',
+                )}
+                style={{
+                  left: dragNoteBefore ? labelLeft - (shown?.width ?? 0) - 6 : labelLeft + 6,
+                }}
+              >
+                {dragNote}
+              </span>
+            ) : labelMode === 'name' ? (
+              <span
+                aria-hidden="true"
+                className={cn(BAR_LABEL_CLASS, labelGround)}
+                style={{ left: labelLeft + 6 }}
               >
                 {badge === null ? null : (
                   <span className="text-warning-text mr-1" title={badge.label}>

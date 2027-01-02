@@ -65,7 +65,7 @@ describe('GanttPanel — states', () => {
 
   it('says the plan is empty rather than rendering a bare grid', () => {
     render(<GanttPanel activities={[]} />);
-    expect(screen.getByText('No activities yet')).toBeInTheDocument();
+    expect(screen.getByText('This plan has no activities yet')).toBeInTheDocument();
   });
 
   // Drawing a chart here would mean inventing an anchor date and presenting it as fact.
@@ -415,7 +415,7 @@ describe('GanttPanel — baseline variance (ADR-0025)', () => {
   // survive a black-and-white print, which is the whole point of this view.
   it.each([
     [2, '+2d late'],
-    [-3, '-3d early'],
+    [-3, '3d early'],
     [0, '0d'],
   ])('states a %d-day variance in words', (days, expected) => {
     withVariance([varianceRow({ startVarianceDays: days })]);

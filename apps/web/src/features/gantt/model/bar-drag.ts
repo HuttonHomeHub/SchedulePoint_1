@@ -5,6 +5,7 @@ import {
   isStartEdgeFrozen,
   START_EDGE_FROZEN_REASON,
 } from '@/features/tsld/render/hit-test';
+import { formatCalendarDate } from '@/lib/format-date';
 
 /**
  * **Moving a bar: what the Gantt needs from its host, and what it may never decide itself.**
@@ -188,7 +189,7 @@ export async function settleBarWrite(
  * and on a chart the visual change may be off-screen.
  */
 export function moveAnnouncement(name: string, startIso: string): string {
-  return `${name} moved to ${startIso}.`;
+  return `${name} moved to ${formatCalendarDate(startIso)}.`;
 }
 
 /** The diagram's sentence verbatim (`TsldPanel.tsx`), so one operation reads one way in both views. */

@@ -185,3 +185,39 @@ export function startEdgePlacement({
   const startDay = Math.min(daysBetween(plannedStartIso, startIso) + columns, endDay);
   return spanToPlacement({ startDay, endDay, isWorkingDay });
 }
+
+/**
+ * Where a bar lands if it is let go now: the first working day from `startIso`, and the finish that gives
+ * it `durationDays` working days. What the bar says while it is dragged, and what is said once it is down
+ * (app review area 5, finding 17). With no calendar loaded every day counts.
+ */
+export function landedSpan({
+  plannedStartIso,
+  startIso,
+  durationDays,
+  isWorkingDay,
+}: {
+  plannedStartIso: string;
+  startIso: string;
+  durationDays: number;
+  isWorkingDay: ((dayOffset: number) => boolean) | null;
+}): { startIso: string; finishIso: string } {
+  const works = isWorkingDay ?? ((): boolean => true);
+  const from = daysBetween(plannedStartIso, startIso);
+  // A calendar that works no day at all in two years is no calendar to count with.
+  const end = from + Math.max(durationDays, 1) * 7 + 732;
+  let first: number | null = null;
+  let counted = 0;
+  for (let day = from; day < end; day += 1) {
+    if (!works(day)) continue;
+    first ??= day;
+    counted += 1;
+    if (counted >= durationDays) {
+      return {
+        startIso: addCalendarDays(plannedStartIso, first),
+        finishIso: addCalendarDays(plannedStartIso, day),
+      };
+    }
+  }
+  return { startIso, finishIso: addCalendarDays(startIso, Math.max(durationDays - 1, 0)) };
+}

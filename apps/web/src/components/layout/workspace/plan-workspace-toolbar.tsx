@@ -1,4 +1,4 @@
-import type { ActivitySummary, DependencySummary } from '@repo/types';
+import type { ActivitySummary, ActivityType, DependencySummary } from '@repo/types';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -92,19 +92,21 @@ import {
   FLOAT_PATHS_PANEL_MIN_WIDTH,
 } from '@/features/float-paths';
 import { GanttPanel, usePlanViewMode } from '@/features/gantt';
+import { GanttLegend } from '@/features/gantt/components/GanttLegend';
 import { GanttLogicPane } from '@/features/gantt/components/GanttLogicPane';
 import {
   isDefaultWidths,
-  NAME_COLUMN_MIN_WIDTH,
-  WIDE_NAME_WIDTH,
   resolveColumnWidths,
   shownColumns,
   pinnedExtraWidth,
+  openingNameWidth,
 } from '@/features/gantt/layout/column-widths';
 import { narrowThreshold } from '@/features/gantt/layout/narrow-default';
+import { UNASSIGNED_ROW_ID } from '@/features/gantt/layout/row-model';
 import { settleBarWrite, type GanttBarDrag } from '@/features/gantt/model/bar-drag';
 import { commitCell } from '@/features/gantt/model/cell-commit';
 import type { ParsedHiddenColumns } from '@/features/gantt/model/gantt-view-state';
+import { useGanttAuthoring } from '@/features/gantt/model/use-gantt-authoring';
 import { useGanttColumnWidths } from '@/features/gantt/model/use-gantt-column-widths';
 import { useGanttGridEditing } from '@/features/gantt/model/use-gantt-grid-editing';
 import { useGanttGridPrefs } from '@/features/gantt/model/use-gantt-grid-prefs';
@@ -832,7 +834,17 @@ export function ToolbarPlanWorkspace({
   // Held HERE rather than in the panel because two surfaces read it — the grid itself and the
   // `View ▾` Columns chooser — and a second copy is the drift `barDateSource` and the float-path
   // set were both lifted to this file to end.
-  const ganttViewState = useGanttViewState();
+  // Every row that can be closed, for an address that says "all but these". Keyed on the ids, so it is the
+  // same array until a stage is added or removed.
+  const stageIdList = (model.activities.data ?? [])
+    .filter((a) => a.type === 'WBS_SUMMARY')
+    .map((a) => a.id)
+    .join(',');
+  const stageIds = useMemo(
+    () => (stageIdList === '' ? [] : [...stageIdList.split(','), UNASSIGNED_ROW_ID]),
+    [stageIdList],
+  );
+  const ganttViewState = useGanttViewState(stageIds);
   // The code columns each grid shows (P6 activity codes, M3-T2): the table keeps `acodes` and the Gantt
   // `gcodes`, because each has its own chooser and both can be on screen at once. Held HERE for the
   // reason the view state is: the grid, the chooser and the print read one answer, and the columns array
@@ -849,8 +861,13 @@ export function ToolbarPlanWorkspace({
   // storage key do not sync. The pane's bounds derive from the same pure arithmetic the panel lays
   // out with, from the visible columns and whether a baseline column is showing.
   const ganttColumnWidths = useGanttColumnWidths();
+  // The Baseline button is the one switch for it, here as in the diagram. The bars and their column were
+  // drawn whenever the plan had a baseline, and the button did nothing.
+  const ganttVarianceRows = canvasUi.lensState.baselineOverlay
+    ? model.varianceByActivityId
+    : undefined;
   const ganttExtraPinned = pinnedExtraWidth(
-    model.varianceByActivityId !== undefined && model.varianceByActivityId.size > 0,
+    ganttVarianceRows !== undefined && ganttVarianceRows.size > 0,
     GANTT_HAS_ROW_MENUS,
   );
   // **A view with no column choice opens with the columns its frame has room for**
@@ -901,11 +918,12 @@ export function ToolbarPlanWorkspace({
   const ganttGridPrefs = useGanttGridPrefs({
     columns: ganttVisibleColumns,
     seedColumns: ganttOpeningColumns,
-    ...(ganttOpening.openingNarrow
-      ? { seedNameWidth: NAME_COLUMN_MIN_WIDTH }
-      : ganttOpening.openingWide
-        ? { seedNameWidth: WIDE_NAME_WIDTH }
-        : {}),
+    seedNameWidth: openingNameWidth(
+      ganttOpening.openingFrameWidth,
+      ganttOpeningColumns,
+      ganttExtraPinned,
+      ganttCodes.columns.length,
+    ),
     widths: ganttColumnWidths.widths,
     extraPinnedWidth: ganttExtraPinned,
     codeColumnCount: ganttCodes.columns.length,
@@ -1120,7 +1138,11 @@ export function ToolbarPlanWorkspace({
     [withDiagram, toggleFloatPathsInto],
   );
 
+  // The Gantt's Add is built further down, from what the toolbar's own context feeds.
+  const ganttAddRef = useRef<(type: ActivityType) => void>(() => undefined);
+  const onGanttAdd = useCallback((type: ActivityType): void => ganttAddRef.current(type), []);
   const ctx = useTsldToolbarContext({
+    onGanttAdd,
     model,
     penLock,
     plan,
@@ -2243,6 +2265,31 @@ export function ToolbarPlanWorkspace({
    * rejects the whole write with a 409 rather than half-moving a tree, and it invalidates the
    * baseline variance because `parentId` feeds the engine's WBS rollup.
    */
+  const ganttLinkArmed =
+    ctx.planView === 'gantt' && canvasUi.mode === 'link' && model.canEditSchedule;
+  const { setMode } = canvasUi;
+  const stopLinking = useCallback(() => setMode('select'), [setMode]);
+  const ganttAuthoring = useGanttAuthoring({
+    activities: model.activities.data ?? [],
+    sortKey: `${ganttViewState.sort.key}:${ganttViewState.sort.direction}`,
+    addRow: model.addGanttRow,
+    beginName: ganttEditing.begin,
+    onAdded: (created) => {
+      onSelectionChange(created.id);
+      setLogicActivity(created);
+      setLogicRevealId(created.id);
+    },
+    link: model.onTsldLink,
+    linkArmed: ganttLinkArmed,
+    linkType: canvasUi.linkType,
+    stopLinking,
+    announce: ganttAnnounce,
+  });
+  const ganttSelected = model.activities.data?.find((a) => a.id === ganttSelectedId);
+  useEffect(() => {
+    ganttAddRef.current = (type) => ganttAuthoring.add(type, ganttSelected);
+  });
+
   const rowStructure = {
     canEditSchedule: model.canEditSchedule,
     penRefusal: model.scheduleRefusal?.('change the structure') ?? null,
@@ -2276,7 +2323,7 @@ export function ToolbarPlanWorkspace({
     },
     // M5-T5. The dialog itself is mounted once by `ActivityCrudDialogs`, which already owns the
     // workspace's activity dialogs so their behaviour cannot drift; this only opens it.
-    onInsert: model.openInsertActivity,
+    onInsert: (activity: ActivitySummary) => ganttAuthoring.add('TASK', activity),
   };
 
   const surface =
@@ -2331,11 +2378,25 @@ export function ToolbarPlanWorkspace({
           codeColumns={ganttCodes.columns}
           // Indent / Outdent (M5-T4). The panel resolves WHERE from its own row order; this is the
           // write.
-          rowStructure={rowStructure}
+          // Someone whose role can never change the plan is not shown three things they can never do.
+          {...(model.canWrite ? { rowStructure } : {})}
+          controlRef={canvasUi.ganttControlRef}
+          linking={ganttAuthoring.linking}
+          addedBelow={ganttAuthoring.addedBelow}
+          addFirst={
+            model.canEditSchedule
+              ? { run: () => ganttAuthoring.add('TASK', undefined) }
+              : { refusal: model.scheduleRefusal('add activities', 'ask') ?? '' }
+          }
+          todayIso={canvasUi.viewToggles.today ? model.todayIso : null}
+          showDataDate={canvasUi.viewToggles.dataDate ?? true}
+          showDaysOff={canvasUi.viewToggles.nonWorking}
+          currentMatchId={searchNavActive ? (ctx.currentMatchId ?? undefined) : undefined}
+          dimmedLabel={searchNavActive ? 'does not match' : undefined}
           // The baseline ghost + variance column (ADR-0025's deferred comparison), reusing the
           // variance rows the activities table already fetches — no extra query. Undefined when no
           // baseline is active, and the chart is then byte-for-byte what it was.
-          varianceByActivityId={model.varianceByActivityId}
+          varianceByActivityId={ganttVarianceRows}
           loading={model.activities.isPending}
           // Selection is workspace state, not view state — which this file already claimed above and
           // did not do. The Gantt fed only `logicActivity`, so the toolbar's selection-aware items
@@ -2417,6 +2478,18 @@ export function ToolbarPlanWorkspace({
         */}
         <CanvasDock>
           <SelectionActionsBar context={ganttSelectionCtx} restoreFocus={focusGanttGrid} />
+          {ganttAuthoring.linkNote === null ? null : (
+            <NoticeStrip
+              data-testid="gantt-link-note"
+              emphasis="dashed"
+              tone={ganttAuthoring.linkNote.refused ? 'destructive' : 'neutral'}
+              message={ganttAuthoring.linkNote.text}
+            >
+              <Button type="button" variant="secondary" size="sm" onClick={stopLinking}>
+                Stop linking
+              </Button>
+            </NoticeStrip>
+          )}
           {/* **One transient strip at a time, in the canvas's order** (`resolveDockStrip`): an
               overlap resolved by the planner's last edit outranks the touch tip, which waits. The
               undo/redo result is the newest of the candidates — it describes the step just
@@ -2500,7 +2573,18 @@ export function ToolbarPlanWorkspace({
       swimlaneBoundary={swimlaneScene.input !== null}
       lens={lensLegend}
       drawn={legendDrawn}
-    />
+    >
+      {ctx.planView === 'gantt' ? (
+        <GanttLegend
+          activities={model.activities.data ?? []}
+          baseline={ganttVarianceRows !== undefined && ganttVarianceRows.size > 0}
+          today={canvasUi.viewToggles.today ? model.todayIso : null}
+          dataDate={canvasUi.viewToggles.dataDate ?? true}
+          daysOff={canvasUi.viewToggles.nonWorking}
+          links={(model.dependencies.data ?? []).length > 0}
+        />
+      ) : undefined}
+    </TsldLegendPanel>
   );
 
   // The docked-notes panel content (entry-route win 1) — the shared `SheetHeader` (title + Close, which

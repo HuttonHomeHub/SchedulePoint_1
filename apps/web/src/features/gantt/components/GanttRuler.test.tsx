@@ -12,7 +12,10 @@ const majorTicks = (container: HTMLElement): Element[] =>
   ticks(container).filter((t) => t.hasAttribute('data-gantt-month'));
 const dayTicks = (container: HTMLElement): Element[] =>
   ticks(container).filter(
-    (t) => !t.hasAttribute('data-gantt-month') && !t.hasAttribute('data-gantt-week'),
+    (t) =>
+      !t.hasAttribute('data-gantt-month') &&
+      !t.hasAttribute('data-gantt-month-name') &&
+      !t.hasAttribute('data-gantt-week'),
   );
 
 describe('GanttRuler', () => {
@@ -35,9 +38,10 @@ describe('GanttRuler', () => {
     );
     const lines = majorTicks(container);
     expect(lines).toHaveLength(19);
-    const bare = lines.filter((t) => t.textContent === '');
-    expect(bare.length).toBeGreaterThan(0);
-    for (const t of bare) expect(t.querySelector('span')).toBeNull();
+    const named = container.querySelectorAll('[data-gantt-month-label]');
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.length).toBeLessThan(lines.length);
+    for (const label of named) expect(label.textContent).not.toBe('');
   });
 
   // A tick per day below ~14px is illegible hatching, not information.
@@ -77,6 +81,23 @@ describe('GanttRuler', () => {
     );
     expect(names).toEqual(['Jan 2026', 'Feb 2026', 'Mar 2026']);
     expect(container.querySelectorAll('[data-gantt-month]')).toHaveLength(4);
+  });
+
+  it('names the month a plan starts part-way through, and keeps each name beside the table', () => {
+    const { container } = render(
+      <GanttRuler anchorIso="2027-01-03" widthPx={600} pxPerDay={10} stickyLeft={400} />,
+    );
+    const names = [...container.querySelectorAll<HTMLElement>('[data-gantt-month-label]')];
+    expect(names.map((n) => n.textContent)).toEqual(
+      ['Jan 2027', 'Feb 2027', 'Mar 2027'].slice(0, names.length),
+    );
+    expect(names[0]!.textContent).toBe('Jan 2027');
+    expect(names[0]!.style.left).toBe('400px');
+  });
+
+  it('does not squeeze a name in before a month that starts at once', () => {
+    const { container } = render(<GanttRuler anchorIso="2026-12-31" widthPx={600} pxPerDay={10} />);
+    expect(container.querySelector('[data-gantt-month-label]')).toHaveTextContent('Jan 2027');
   });
 
   it('keeps the only month name there is', () => {

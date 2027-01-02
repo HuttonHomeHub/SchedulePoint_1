@@ -200,7 +200,7 @@ test('Outdent refuses at the top level, with a reason rather than silence', asyn
   await expect(outdent).toHaveAttribute('aria-describedby', /.+/);
 });
 
-test('Insert activity below opens the create dialog', async ({ page }) => {
+test('Insert activity below puts in a row with its name ready to type', async ({ page }) => {
   test.setTimeout(180_000);
   await ganttPlan(page);
 
@@ -208,9 +208,16 @@ test('Insert activity below opens the create dialog', async ({ page }) => {
   await row.getByRole('button', { name: /^Actions for/ }).click();
   await page.getByRole('menuitem', { name: 'Insert activity below' }).click();
 
-  // The entry point M5-T5 claims (ADR-0081): the dialog opens from the row menu, in this view.
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await expect(page.getByRole('dialog').getByLabel(/^Name/)).toBeVisible();
+  // No form over the plan: the row is there, under the one it was added from, and typing names it.
+  await expect(page.getByRole('textbox', { name: 'Activity, New activity' })).toBeFocused();
+  await page.keyboard.type('Trial holes');
+  await page.keyboard.press('Enter');
+  await expect(ganttRow(page, 'Trial holes')).toBeVisible();
+  const above = async (): Promise<string> => {
+    const rows = await page.locator('[role="treegrid"] [data-activity-id]').allInnerTexts();
+    return rows[rows.findIndex((text) => text.includes('Trial holes')) - 1] ?? '';
+  };
+  await expect.poll(above).toContain('Seeded 0');
 });
 
 test('the row menu opens from the KEYBOARD, and Indent driven that way reaches the API', async ({

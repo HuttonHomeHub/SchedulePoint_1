@@ -239,6 +239,8 @@ export function GanttSwimlaneCell({
       onBegin={begin}
       onChange={() => undefined}
       onCommit={() => undefined}
+      onLeave={() => undefined}
+      onTab={() => false}
       onCancel={() => close(true)}
       registerShow={registerShow}
       className="text-left"

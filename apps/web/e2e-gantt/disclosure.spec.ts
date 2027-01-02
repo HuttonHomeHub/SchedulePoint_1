@@ -139,8 +139,8 @@ for (const pointer of ['fine', 'coarse'] as const) {
     }) => {
       test.setTimeout(240_000);
       await nestedPlan(page);
-      // 160 px of Code leaves Activity at its 120 px floor (ADR-0173; column-widths.spec.ts).
-      await setCodeWidth(page, 160);
+      // 250 px of Code leaves Activity at its 120 px floor (ADR-0173; column-widths.spec.ts).
+      await setCodeWidth(page, 250);
       const cellOf = (name: string) =>
         ganttRow(page, name)
           .getByRole('gridcell', { name: new RegExp(`^${name}`) })

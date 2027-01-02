@@ -211,6 +211,8 @@ describe('the summary row arrow', () => {
           begin,
           change: vi.fn(),
           commit: vi.fn(),
+          commitAway: vi.fn(),
+          commitAndOpen: vi.fn(),
           cancel: vi.fn(),
           onCellClosed: vi.fn(),
         }}

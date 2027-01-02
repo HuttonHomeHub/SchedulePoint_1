@@ -272,10 +272,8 @@ test('a contrast theme keeps the Gantt readable and a shaded control shaded', as
   // ---------------------------------------------------------- a shaded Button (pending save)
   await test.step('a shaded Button: the create dialog while its save is in flight', async () => {
     const release = await holdCreateRequest(page);
-    await ganttRow(page, PLAN.critical)
-      .getByRole('button', { name: /^Actions for/ })
-      .click();
-    await page.getByRole('menuitem', { name: 'Insert activity below' }).click();
+    await page.getByRole('button', { name: 'Expand activities panel' }).click();
+    await page.getByRole('button', { name: 'New activity' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/^Name/).fill('Pending forced colours');
     await dialog.getByRole('button', { name: 'Create activity' }).click();

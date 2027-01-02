@@ -36,6 +36,8 @@ export interface TsldLegendPanelProps {
    * whatever was on screen, over a good part of a laptop's diagram (app review area 4, finding 14).
    */
   drawn?: LegendDrawn | undefined;
+  /** Another view's own key, in place of the diagram's. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -60,6 +62,7 @@ export function TsldLegendPanel({
   leftInsetPx = 0,
   swimlaneBoundary = false,
   drawn,
+  children,
 }: TsldLegendPanelProps): React.ReactElement | null {
   const panelRef = useRef<HTMLDivElement>(null);
   const [showAll, setShowAll] = useState(false);
@@ -218,14 +221,16 @@ export function TsldLegendPanel({
             `className="contents"` generates no box: colour correction only, and the card's own
             chrome (popover ground, heading, close) deliberately stays page-scoped. */}
         <Surface tone="canvas" className="contents">
-          <TsldLegend
-            orientation="vertical"
-            swimlaneBoundary={swimlaneBoundary}
-            {...(lens ? { lens } : {})}
-            drawn={showAll ? undefined : drawn}
-          />
+          {children ?? (
+            <TsldLegend
+              orientation="vertical"
+              swimlaneBoundary={swimlaneBoundary}
+              {...(lens ? { lens } : {})}
+              drawn={showAll ? undefined : drawn}
+            />
+          )}
         </Surface>
-        {drawn ? (
+        {drawn && children === undefined ? (
           <Button
             variant="ghost"
             size="sm"

@@ -1966,6 +1966,8 @@ test.describe('The plan command surface', () => {
     await page.setViewportSize({ width: 1912, height: 1080 });
     await page.waitForTimeout(450);
     await holdThePen(page);
+    // The cases share one page, and the one before may leave the Gantt up, where the colours are shaded.
+    await page.getByRole('button', { name: 'Diagram', exact: true }).click();
     const deck = page.getByRole('toolbar', { name: 'Plan commands' });
     await expect(deck.locator('[data-toolbar-item="colour-by-criticality"]')).toBeVisible();
 

@@ -61,6 +61,10 @@ export interface GanttCellProps {
   onBegin: () => void;
   onChange: (text: string) => void;
   onCommit: () => void;
+  /** The field lost focus: save it, leaving focus alone. */
+  onLeave: () => void;
+  /** Tab, or Shift+Tab. Returns false when there is no cell that way, and the field saves and closes. */
+  onTab: (backwards: boolean) => boolean;
   onCancel: () => void;
   /**
    * Hands the panel this cell's "show your reason" function, and withdraws it (`null`) on unmount.
@@ -88,6 +92,10 @@ export interface GanttCellProps {
   children?: React.ReactNode;
 }
 
+/** Not in jsdom, hence the `?.`. Module-level, so React calls it on mount and not on every render. */
+const bringIntoView = (node: HTMLElement | null): void =>
+  node?.scrollIntoView?.({ block: 'nearest' });
+
 export function GanttCell({
   value,
   label,
@@ -102,6 +110,8 @@ export function GanttCell({
   onBegin,
   onChange,
   onCommit,
+  onLeave,
+  onTab,
   onCancel,
   registerShow,
   className,
@@ -181,8 +191,11 @@ export function GanttCell({
           return;
         }
         if (event.key === 'Tab') {
-          // Commit and let focus move — a spreadsheet's Tab saves, it does not discard.
-          onCommit();
+          // A spreadsheet's Tab saves and goes to the next cell. At the end of the row it saves and
+          // closes, so the next Tab leaves the table and nobody is held in it (WCAG 2.1.2).
+          event.preventDefault();
+          event.stopPropagation();
+          if (!onTab(event.shiftKey)) onCommit();
           return;
         }
         // **Every other navigation key belongs to the field while the field is open.**
@@ -208,7 +221,9 @@ export function GanttCell({
           event.stopPropagation();
         }
       }}
-      onBlur={onCancel}
+      // Clicking away saves, as every other table the planner uses does. It used to throw the text away
+      // (app review area 5, finding 6). Escape is how to leave without saving.
+      onBlur={onLeave}
     />
   );
 
@@ -276,6 +291,8 @@ export function GanttCell({
         // (WCAG 3.3.1). Drawn under the field so it covers neither the value nor its neighbours.
         <span
           id={errorId}
+          // On the last rows the refusal would open below the table's edge.
+          ref={bringIntoView}
           className="border-destructive-text bg-background text-destructive-text absolute top-full left-0 z-20 mt-1 w-max max-w-72 rounded border px-2 py-1 text-xs whitespace-normal"
         >
           {errorMessage}

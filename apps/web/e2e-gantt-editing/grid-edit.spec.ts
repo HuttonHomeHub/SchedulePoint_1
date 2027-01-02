@@ -464,14 +464,7 @@ test('a start date typed places the bar and writes NO constraint', async ({ page
     'the fixture must start unconstrained, or this proves nothing',
   ).toBeNull();
 
-  /**
-   * **The date is derived from the fixture's own span, not hardcoded — and the first version of
-   * this test was hardcoded and failed for a reason that turned out to be the product being
-   * right.** It typed `20 Apr 2026`, well past the seeded activity's finish. Under ADR-0134 D2 a
-   * typed start KEEPS the finish and adjusts the duration, exactly as dragging the start edge
-   * does, so a start after the finish is a negative duration and is correctly refused. A date one
-   * day into the span is the shape the decision is about.
-   */
+  // Derived from the fixture's own span, so it does not depend on when the plan starts.
   const target = plusDays(before.earlyStart!, 1);
 
   await startCell(page).dblclick();
@@ -539,16 +532,13 @@ test('a finish date typed writes a duration and pins nothing', async ({ page }) 
 });
 
 /**
- * **A typed start across a weekend holds the finish** (ADR-0170 D2).
- *
- * The bar is first stretched to a second week by typing its finish, so the typed start can sit a
- * weekend before it without leaving the plan. Counted in calendar days the typed start wrote a
- * duration two days too long, and the engine — laying out that many WORKING days from the start —
- * pushed the finish out. The assertion is on the finish, which is what a planner holding it
- * cares about, and it is read AFTER the recalculation has moved the start: a finish that has simply
- * not been recalculated yet is unchanged for the wrong reason.
+ * **A typed start moves the activity and keeps its length** (owner, 2027-01-02, app review area 5), with the
+ * everyday way of writing a date. It used to hold the finish, so an early date stretched the work. Typed on a
+ * Saturday the activity starts on the Monday; the length is read after the recalculation, in working days.
  */
-test('a start date typed across a weekend leaves the finish where it was', async ({ page }) => {
+test('a start date typed on a weekend moves the activity to the Monday, the same length', async ({
+  page,
+}) => {
   test.setTimeout(240_000);
   const orgSlug = await onboard(page, Date.now());
   await createClient(page, 'Northgate');
@@ -561,44 +551,27 @@ test('a start date typed across a weekend leaves the finish where it was', async
   await showGantt(page);
 
   const seeded = await readSchedulingFields(page, orgSlug, 'Seeded 0');
-  const stretchedFinish = plusDays(seeded.earlyFinish!, 7);
-  expectWeekday(stretchedFinish, 'the stretched finish');
-
-  await finishCell(page).dblclick();
-  let field = page.getByRole('textbox', { name: /Finish, Seeded 0/ });
-  await expect(field).toBeVisible();
-  await field.fill(asDisplayed(stretchedFinish));
-  await field.press('Enter');
-  await expect
-    .poll(async () => (await readSchedulingFields(page, orgSlug, 'Seeded 0')).earlyFinish, {
-      timeout: 20_000,
-    })
-    .toBe(stretchedFinish);
-
-  // The Friday of the first week: the span from there to the finish crosses one weekend.
-  const target = seeded.earlyFinish!;
-  expect(weekdayOf(target), 'the typed start is a Friday').toBe(5);
+  const saturday = plusDays(seeded.earlyFinish!, 8);
+  expect(weekdayOf(saturday), 'the date typed is a Saturday').toBe(6);
+  const monday = plusDays(saturday, 2);
+  const [year, month, day] = saturday.split('-');
 
   await startCell(page).dblclick();
-  field = page.getByRole('textbox', { name: /Start, Seeded 0/ });
+  const field = page.getByRole('textbox', { name: /Start, Seeded 0/ });
   await expect(field).toBeVisible();
-  await field.fill(asDisplayed(target));
-  await field.press('Enter');
+  await field.fill(`${day!}/${month!}/${year!}`);
+  // Clicking away saves, as Enter does.
+  await ganttRow(page, 'Seeded 1').click({ position: { x: 40, y: 12 } });
 
-  await expect
-    .poll(async () => (await readSchedulingFields(page, orgSlug, 'Seeded 0')).visualStart, {
-      timeout: 20_000,
-    })
-    .toContain(target);
   await expect
     .poll(
       async () => (await readSchedulingFields(page, orgSlug, 'Seeded 0')).visualEffectiveStart,
       { timeout: 20_000 },
     )
-    .toBe(target);
+    .toBe(monday);
   const after = await readSchedulingFields(page, orgSlug, 'Seeded 0');
-  expect(after.durationDays).toBe(workingDaysInclusive(target, stretchedFinish));
-  expect(after.visualEffectiveFinish).toBe(stretchedFinish);
+  expect(after.durationDays).toBe(seeded.durationDays);
+  expect(workingDaysInclusive(monday, after.visualEffectiveFinish!)).toBe(seeded.durationDays);
   expect(after.constraintType).toBeNull();
 });
 

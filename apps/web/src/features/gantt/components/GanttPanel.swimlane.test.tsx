@@ -66,6 +66,8 @@ function editingBundle(gate: GanttCellGate = OPEN): GanttGridEditing {
     begin: vi.fn(),
     change: vi.fn(),
     commit: vi.fn(),
+    commitAway: vi.fn(),
+    commitAndOpen: vi.fn(),
     cancel: vi.fn(),
     errorMessage: null,
     onCellClosed: vi.fn(),

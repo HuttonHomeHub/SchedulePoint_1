@@ -62,18 +62,19 @@ export const SAMPLE_INSTANT = '2026-09-28T09:41:00Z';
  * abbreviation — the failure would be a planner's own re-typed date being refused, with nothing
  * red anywhere.
  *
- * Two forms are accepted and everything else is refused:
+ * These forms are accepted and everything else is refused:
  *
  * - `dd MMM yyyy` — exactly what the cell shows, so re-typing what is on screen always works. The
  *   day may be written with or without its leading zero and the month in any case.
  * - `YYYY-MM-DD` — unambiguous, and what somebody who knows the wire format will type.
  *
- * **All-numeric forms like `05/03/2026` are refused on purpose.** They mean 5 March to this
- * product's audience and 3 May to a different one, and a date that silently means two things is
- * worse in a scheduling tool than a refusal a planner can act on.
+ * - `dd/MM/yyyy`, with dots or a two-figure year too. **Day first**, as this product's audience writes it
+ *   and as every date in the app reads; the cell then shows the month as a word, so a mistake is seen.
+ *   They were refused until the owner asked for them (2027-01-02, app review area 5, finding 4).
+ * - any of them without its year, where `near` says which year is meant.
  *
- * Returns `YYYY-MM-DD`, or `null` when the text is not one of the two forms or names a day that
- * does not exist (`31 Feb 2026`).
+ * Returns `YYYY-MM-DD`, or `null` when the text is not one of these or names a day that does not exist
+ * (`31 Feb 2026`).
  */
 const SHORT_MONTHS: readonly string[] = Array.from({ length: 12 }, (_, month) =>
   CALENDAR_DATE_FORMAT.format(new Date(Date.UTC(2026, month, 1)))
@@ -83,16 +84,32 @@ const SHORT_MONTHS: readonly string[] = Array.from({ length: 12 }, (_, month) =>
 );
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const SLASHED_DAY = /^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}|\d{2}))?$/;
 const SPOKEN_DAY = /^(\d{1,2})\s+([\p{L}.]+)\s+(\d{4})$/u;
 
-export function parseCalendarDate(text: string): string | null {
+export function parseCalendarDate(text: string, near?: string): string | null {
   const trimmed = text.trim();
   if (trimmed === '') return null;
+  const nearYear = near === undefined ? undefined : near.slice(0, 4);
 
   const iso = ISO_DAY.exec(trimmed);
   if (iso) return isRealDay(Number(iso[1]), Number(iso[2]), Number(iso[3]));
 
-  const spoken = SPOKEN_DAY.exec(trimmed);
+  // Day first, as every date in the app is written: 03/04 is 3 April.
+  const slashed = SLASHED_DAY.exec(trimmed);
+  if (slashed) {
+    const year = slashed[3] ?? nearYear;
+    if (year === undefined) return null;
+    return isRealDay(
+      Number(year.length === 2 ? `20${year}` : year),
+      Number(slashed[2]),
+      Number(slashed[1]),
+    );
+  }
+
+  const spoken = SPOKEN_DAY.exec(
+    nearYear !== undefined && /[a-z.]$/i.test(trimmed) ? `${trimmed} ${nearYear}` : trimmed,
+  );
   if (!spoken) return null;
   const month = SHORT_MONTHS.indexOf(spoken[2]!.replace(/\./g, '').toLowerCase());
   if (month < 0) return null;

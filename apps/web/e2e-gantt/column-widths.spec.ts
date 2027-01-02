@@ -14,6 +14,7 @@ import {
   onboard,
   openPlanId,
   seedActivities,
+  showBaseline,
   showGantt,
   syncClient,
 } from './support';
@@ -90,7 +91,7 @@ test('a typed column width applies, survives a reload, and resets', async ({ pag
   const tableWidth = await separator.getAttribute('aria-valuenow');
   await expect(field(page, 'Table width')).toHaveValue(tableWidth ?? '');
 
-  // +60 px: Activity (180, floor 120) can give all of it, so the pane — and the chart's left edge —
+  // +60 px: Activity (270, floor 120) can give all of it, so the pane — and the chart's left edge —
   // stays where the planner put it.
   await field(page, 'Code width').fill('140');
   await page.keyboard.press('Enter');
@@ -109,12 +110,12 @@ test('a typed column width applies, survives a reload, and resets', async ({ pag
   await expect(field(page, 'Code width')).toHaveValue('48');
   await expect.poll(() => headerWidth(page, 'Code')).toBe(48);
 
-  // +80 px: Activity can give only 60 before its 120 px floor, so the table pushes the other 20 into
+  // +170 px: Activity can give only 150 before its 120 px floor, so the table pushes the other 20 into
   // the chart — the floor wins (spec §2.4). The pane grows by exactly the overflow, the divider's
   // minimum rises to match, and the pinned columns still end where the chart begins.
-  await field(page, 'Code width').fill('160');
+  await field(page, 'Code width').fill('250');
   await page.keyboard.press('Enter');
-  await expect.poll(() => headerWidth(page, 'Code')).toBe(160);
+  await expect.poll(() => headerWidth(page, 'Code')).toBe(250);
   const pushed = Number(tableWidth) + 20;
   await expect(separator).toHaveAttribute('aria-valuenow', String(pushed));
   await expect(separator).toHaveAttribute('aria-valuemin', String(pushed));
@@ -131,11 +132,11 @@ test('a typed column width applies, survives a reload, and resets', async ({ pag
   // Remembered on this device: a real reload, not a re-render.
   await page.reload();
   await expect(ganttGrid(page)).toBeVisible();
-  await expect.poll(() => headerWidth(page, 'Code')).toBe(160);
+  await expect.poll(() => headerWidth(page, 'Code')).toBe(250);
   await chartMeetsGrid(page, 'after a reload');
 
   await openView(page);
-  await expect(field(page, 'Code width')).toHaveValue('160');
+  await expect(field(page, 'Code width')).toHaveValue('250');
   await page.getByRole('button', { name: 'Reset widths' }).click();
   await expect.poll(() => headerWidth(page, 'Code')).toBe(80);
   await expect(field(page, 'Code width')).toHaveValue('80');
@@ -257,6 +258,7 @@ test('the pinned columns still end where the chart begins at every width, with a
   );
   await syncClient(page);
   await showGantt(page);
+  await showBaseline(page);
   await expect(
     ganttGrid(page).getByRole('columnheader', { name: 'Start vs baseline' }),
     'no variance column — the baseline did not reach the grid, so nothing below is being tested',
@@ -473,7 +475,8 @@ test('a zoom preset frames the chart that remains after the Grid width divider i
   const y = line.y + line.height / 2;
   await page.mouse.move(line.x + line.width / 2, y);
   await page.mouse.down();
-  await page.mouse.move(line.x + line.width / 2 + 80, y, { steps: 8 });
+  // Narrower: on a wide screen the table opens near its widest, with room for the names.
+  await page.mouse.move(line.x + line.width / 2 - 80, y, { steps: 8 });
   // Re-framing is live (ADR-0173 D5): the bars fit the room that remains while the pointer is still
   // down, not only after release.
   await expect
@@ -482,7 +485,7 @@ test('a zoom preset frames the chart that remains after the Grid width divider i
     })
     .toBeLessThan(0.02);
   await page.mouse.up();
-  await expect.poll(async () => (await framing()).pane - before.pane).toBeGreaterThanOrEqual(76);
+  await expect.poll(async () => before.pane - (await framing()).pane).toBeGreaterThanOrEqual(76);
   expect(Math.abs((await framing()).ratio / before.ratio - 1)).toBeLessThan(0.02);
   await chartMeetsGrid(page, 'after a preset re-framed for the dragged divider');
 });
@@ -561,7 +564,7 @@ test('a finger drag of the Grid width divider follows the finger to the end', as
     // 24 moves of 4 px: far past the three the browser allowed before it took the gesture over.
     await send('touchStart', from.x);
     for (let step = 1; step <= 24; step += 1) {
-      await send('touchMove', from.x + step * 4);
+      await send('touchMove', from.x - step * 4);
       await page.waitForTimeout(16);
     }
     await send('touchEnd');
@@ -571,10 +574,10 @@ test('a finger drag of the Grid width divider follows the finger to the end', as
     );
     expect(seen.cancel, 'the browser took the gesture over').toBe(0);
     expect(seen.move).toBeGreaterThanOrEqual(20);
-    // The width kept following the finger: 96 px travelled, minus the chart guard's room, so assert
+    // The width kept following the finger: 96 px travelled, so assert
     // well past the 16 px a cancelled drag managed (m0-measurement: 584 to 598).
     await expect
-      .poll(async () => Number(await separator.getAttribute('aria-valuenow')) - start)
+      .poll(async () => start - Number(await separator.getAttribute('aria-valuenow')))
       .toBeGreaterThanOrEqual(80);
     await chartMeetsGrid(page, 'after a finger drag of the Grid width divider');
   } finally {

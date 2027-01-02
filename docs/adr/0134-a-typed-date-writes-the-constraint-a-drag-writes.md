@@ -13,6 +13,8 @@
   reconciliation pass; ADR-0148 recorded the amendment and this file did not.)
 - **Amended by:** ADR-0170 (2026-10-02) — a typed `Start` and `Finish` count working days through the
   diagram's `drawnSpanPlacement`, not calendar days; a typed `Start` on an activity with actuals is refused.
+- **Amended by:** the owner, 2027-01-02 (app review area 5, finding 4) — a typed `Start` **moves the activity and
+  keeps its length**; it no longer holds the finish as the start edge does. All-numeric dates are read day first.
 - **Spec:** [`docs/specs/gantt-editing-gaps/`](../specs/gantt-editing-gaps/) — Milestone 3
 
 ## Context
