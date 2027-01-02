@@ -34,6 +34,10 @@ export type Ctx2D = Pick<
    * corners with it when present and falls back to square rects when not — guarded like the
    * text APIs (`paintResourceStrip`'s label), so a minimal test context never throws. */
   roundRect?: (x: number, y: number, w: number, h: number, radii: number) => void;
+  /** Optional like `roundRect`: a name or date a link passes behind is edged in the ground with it, so the
+   * line stops either side of the words. Absent, the words are drawn over the line. */
+  strokeText?: (text: string, x: number, y: number) => void;
+  lineJoin?: CanvasLineJoin;
   /** Optional like `roundRect`: the refreshed link routing rounds its elbows with it when present
    * (ADR-0052 M5) and falls back to hard `lineTo` corners when not — an arc, not a shadow/blur,
    * so the draw budget holds; a minimal test context never throws. */

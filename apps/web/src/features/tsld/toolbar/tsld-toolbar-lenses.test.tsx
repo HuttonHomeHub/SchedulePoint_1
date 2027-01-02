@@ -105,7 +105,7 @@ describe('TSLD toolbar — insight lenses (flag on)', () => {
   it('switches colour mode from the View popover', () => {
     renderRows(ctx());
     fireEvent.click(screen.getByRole('button', { name: 'View' }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Colour · Total float' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Colour · ?Total float/ }));
     expect(spies.setColourMode).toHaveBeenCalledWith('totalFloat');
   });
 
@@ -123,7 +123,7 @@ describe('TSLD toolbar — insight lenses (flag on)', () => {
   it('marks the active mode as the checked radio', () => {
     renderRows(ctx({ colourMode: 'wbs' }));
     fireEvent.click(screen.getByRole('button', { name: 'View · WBS group' }));
-    expect(screen.getByRole('radio', { name: 'Colour · WBS group' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /Colour · ?WBS group/ })).toBeChecked();
   });
 
   /**

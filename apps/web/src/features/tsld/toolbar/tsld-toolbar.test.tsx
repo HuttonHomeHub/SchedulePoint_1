@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 import { makeTsldToolbarContext } from './test-helpers';
@@ -157,61 +157,49 @@ describe('TSLD toolbar registry (two-row)', () => {
     renderRows(ctx());
     fireEvent.click(screen.getByRole('button', { name: /View/ }));
     const panel = screen.getByRole('dialog', { name: 'View' });
-    // Markers starts folded (toolbar-redesign M2-T3): open it, then toggle.
-    fireEvent.click(within(panel).getByRole('button', { name: /^Markers/ }));
     fireEvent.click(within(panel).getByLabelText('Non-working'));
     expect(spies.toggleView).toHaveBeenCalledWith('nonWorking');
   });
 
-  it('starts Structure and Markers folded, and keeps Zoom and Insight overlays open', () => {
-    renderRows(ctx());
+  it('shows every switch that can be used, and folds away only what this plan has nothing for', () => {
+    renderRows(ctx({ hasOverAllocation: false }));
     fireEvent.click(screen.getByRole('button', { name: /View/ }));
     const panel = screen.getByRole('dialog', { name: 'View' });
-    for (const name of ['Structure', 'Markers']) {
-      const fold = within(panel).getByRole('button', { name: new RegExp(`^${name}`) });
-      expect(fold).toHaveAttribute('aria-expanded', 'false');
-      // A folded section is unmounted, not clipped: a hidden toggle must not be a tab stop.
-      expect(within(panel).queryByRole('group', { name })).toBeNull();
-    }
-    expect(within(panel).queryByLabelText('Non-working')).toBeNull();
-    expect(within(panel).getByRole('radiogroup', { name: 'Zoom level' })).toBeInTheDocument();
-    // Opening one reveals its rows inside a named group, and closing it takes them away again.
-    const markers = within(panel).getByRole('button', { name: /^Markers/ });
-    fireEvent.click(markers);
-    expect(markers).toHaveAttribute('aria-expanded', 'true');
-    expect(
-      within(within(panel).getByRole('group', { name: 'Markers' })).getAllByRole('checkbox'),
-    ).not.toHaveLength(0);
-    fireEvent.click(markers);
-    expect(within(panel).queryByLabelText('Non-working')).toBeNull();
-  });
-
-  it('says in a folded section\u2019s name how many of its toggles are on', () => {
-    const base = ctx().viewToggles;
-    renderRows(ctx({ viewToggles: { ...base, nonWorking: true, today: true, labels: true } }));
-    fireEvent.click(screen.getByRole('button', { name: /View/ }));
-    const panel = screen.getByRole('dialog', { name: 'View' });
-    const markers = within(panel).getByRole('button', { name: /^Markers/ });
-    const count = Number(/\((\d+) on\)$/.exec(markers.textContent ?? '')?.[1]);
-    expect(count).toBeGreaterThanOrEqual(3);
-  });
-
-  it('opens folded again on the next opening — the open state lives for one opening (ADR-0169)', () => {
-    renderRows(ctx());
-    const trigger = screen.getByRole('button', { name: /View/ });
-    fireEvent.click(trigger);
-    fireEvent.click(
-      within(screen.getByRole('dialog', { name: 'View' })).getByRole('button', {
-        name: /^Markers/,
-      }),
+    for (const name of ['Labels', 'Dates', 'WBS band', 'Day grid', 'Today line', 'Non-working'])
+      expect(within(panel).getByLabelText(name)).toBeInTheDocument();
+    const fold = within(panel).getByRole('button', { name: /^Not available now \(\d+\)$/ });
+    expect(fold).toHaveAttribute('aria-expanded', 'false');
+    // Unmounted, not clipped: a switch nobody can see must not be a tab stop.
+    expect(within(panel).queryByLabelText('Flag over-allocated')).toBeNull();
+    fireEvent.click(fold);
+    expect(within(panel).getByLabelText('Flag over-allocated')).toHaveAttribute(
+      'aria-disabled',
+      'true',
     );
-    fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.click(trigger);
-    expect(
-      within(screen.getByRole('dialog', { name: 'View' })).getByRole('button', {
-        name: /^Markers/,
-      }),
-    ).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  describe('in a window too short for one column', () => {
+    const tall = window.innerHeight;
+    afterEach(() => {
+      Object.defineProperty(window, 'innerHeight', { value: tall, configurable: true });
+    });
+
+    it('folds the grid, says how many of it are on, and folds again on the next opening', () => {
+      Object.defineProperty(window, 'innerHeight', { value: 600, configurable: true });
+      renderRows(ctx());
+      const trigger = screen.getByRole('button', { name: /View/ });
+      fireEvent.click(trigger);
+      const grid = screen.getByRole('button', { name: /^Grid and lines \(\d+ on\)$/ });
+      expect(grid).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.click(grid);
+      expect(screen.getByLabelText('Non-working')).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.click(trigger);
+      expect(screen.getByRole('button', { name: /^Grid and lines/ })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
   });
 
   it('keeps the two rows on distinct toolbars (Look / Do)', () => {

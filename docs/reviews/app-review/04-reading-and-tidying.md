@@ -76,6 +76,29 @@ Help: how much fixing it would help. Size: S under half a day, M about a day, L 
 Also seen, too small to list: deleting a swimlane is read out as a run-together sentence ("…is no longer available. the
 swimlane was deleted Focus moved to Swimlanes."), and turning on the late-start overlay pushes the diagram down 42 px.
 
+## What was changed
+
+| #   | Now                                                                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Everything that does not match fades, links, names and nodes included.                                                                                               |
+| 2   | Each plan comes back with its zoom, place, colours and switches, after the Gantt, a reload or another page. On that device only.                                     |
+| 3   | Fit shows all 127 rows as thin bars; click one to open it, or press Fit again for the dates. With something isolated or filtered, it frames that.                    |
+| 4   | Pointing at a bar for a third of a second shows its name, code, duration, dates, float and progress.                                                                 |
+| 5   | Arrange has Fix overlaps: 4 activities moved on the large plan, not 1,961. It adds a row there, and 143 link crossings.                                              |
+| 6   | A link breaks either side of a name or date. Where a link ends at a node under a name its arrowhead can be hidden; a link too short to carry another arrow keeps it. |
+| 7   | Finished work and summaries are grey, and the legend says why.                                                                                                       |
+| 8   | Groups that overlap have a row each, up to six rows. On the large plan that is the plan's own line only, and the blocks stay in the diagram.                         |
+| 9   | The triangle is 14 px and not 6, with a "!".                                                                                                                         |
+| 10  | A preset keeps the selected bar in view, or today when the whole plan was in sight.                                                                                  |
+| 11  | One column, 322 px wide and not 703. Two columns on a short window.                                                                                                  |
+| 12  | "Back to the plan" appears when none of it is in sight.                                                                                                              |
+| 13  | "No matches", where the count would be.                                                                                                                              |
+| 14  | Only the marks this plan draws, with Show all. A large plan draws most of them.                                                                                      |
+| 15  | Tidy says it adds a lane only where an overlap needs one.                                                                                                            |
+
+Found on the way and fixed: Enter in the search box centred on an activity's calculated dates, so a placed bar could be off
+screen.
+
 ## Not tested
 
 - Touch, a screen reader, Firefox and Safari.

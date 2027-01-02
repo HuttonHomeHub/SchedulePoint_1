@@ -413,9 +413,18 @@ function barColour(
   return palette.bar;
 }
 
-/** The reduced alpha a filter-dimmed bar paints at — enough to recede without vanishing (the
- * criticality outline is still drawn at full strength, so the shape cue survives the dim). */
+/**
+ * How far what does not match recedes, while a filter, a search, critical only, isolate or a float path
+ * is on. Everything of an activity's goes back together: its bar, its nodes and marks, its words, and
+ * every link that does not join two matches. Only the bar used to, and on a plan of 2,175 an isolated
+ * path of 19 could not be picked out (app review area 4, finding 1). Each shape is still drawn, so what
+ * recedes can be found, and the list says which activities match.
+ */
 const DIMMED_ALPHA = 0.3;
+const DIMMED_TEXT_ALPHA = 0.35;
+const DIMMED_LINK_ALPHA = 0.15;
+/** The edge, in the ground, that keeps a link off the words it passes behind. */
+const TEXT_EDGE_PX = 4;
 
 /**
  * Alpha of the bar a gesture is currently dragging (ADR-0054 §1) — below {@link DIMMED_ALPHA},
@@ -717,8 +726,8 @@ function drawMilestoneConstraintMark(
 }
 
 /** Half-width (px) of the upward warning triangle marking a Visual-Planning conflict. */
-const CONFLICT_BADGE_W = 6;
-const CONFLICT_BADGE_H = 7;
+const CONFLICT_BADGE_W = 14;
+const CONFLICT_BADGE_H = 12;
 
 /**
  * An upward warning triangle at the **breached edge** of a conflicting bar (ADR-0033). A **shape**
@@ -752,16 +761,21 @@ function drawConflictBadge(ctx: Ctx2D, leftX: number, apexY: number, palette: Ts
   ctx.lineTo(bx, ay);
   ctx.lineTo(cx, cy);
   ctx.fill();
-  // A foreground outline traced over the same triangle (closed manually — the Ctx2D surface has no
-  // closePath) so the shape stays perceivable on any bar fill, including a same-hue near-critical one.
-  ctx.strokeStyle = palette.outline;
-  ctx.lineWidth = 1;
+  // Edged in the ground over the same triangle (closed manually — the Ctx2D surface has no closePath), so
+  // the shape stands clear of any bar fill, including a same-hue near-critical one.
+  ctx.strokeStyle = palette.canvasGround;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(ax, ay);
   ctx.lineTo(bx, ay);
   ctx.lineTo(cx, cy);
   ctx.lineTo(ax, ay);
   ctx.stroke();
+  // The "!" of every warning triangle, cut out in the ground as the constrained milestone's is.
+  ctx.lineWidth = 1;
+  ctx.fillStyle = palette.canvasGround;
+  ctx.fillRect(cx - 0.75, cy + 4, 1.5, 4);
+  ctx.fillRect(cx - 0.75, cy + 9, 1.5, 1.5);
 }
 
 /**
@@ -925,7 +939,8 @@ function edgeCuePlacement(
       : rect.x + inset;
   return {
     pinTipY: cy - inset,
-    conflict: { leftX, apexY: cy - CONFLICT_BADGE_H / 2 },
+    // Standing on the bar rather than centred on it, so its foot is clear of the dates beneath.
+    conflict: { leftX, apexY: cy - CONFLICT_BADGE_H * 0.7 },
     overAllocRightX: rect.x + rect.w - inset,
   };
 }
@@ -962,6 +977,8 @@ function paintNodes(
   marks: readonly NodeMark[],
   palette: TsldPalette,
   barFill?: ReadonlyMap<string, string>,
+  /** The rims' strength; the discs stay opaque, since they separate one bar from the next. */
+  alpha = 1,
 ): void {
   const rungInk: Readonly<Record<CriticalityRung, string>> = {
     none: palette.nodeRim,
@@ -993,11 +1010,14 @@ function paintNodes(
       // takes the square fallback every other rounded shape here takes.
       if (beginRoundedRect(ctx, box, NODE_RADIUS)) {
         ctx.fill();
+        if (alpha < 1) ctx.globalAlpha = alpha;
         ctx.stroke();
       } else {
         ctx.fillRect(box.x, box.y, box.w, box.h);
+        if (alpha < 1) ctx.globalAlpha = alpha;
         ctx.strokeRect(box.x, box.y, box.w, box.h);
       }
+      if (alpha < 1) ctx.globalAlpha = 1;
     }
   }
   // **The near-critical dot** ({@link NEAR_CRITICAL_DOT_R}), drawn after every disc so a later disc
@@ -1007,6 +1027,7 @@ function paintNodes(
   for (const { ink, width, marks: group } of groups.values()) {
     if (width !== NODE_RIM_W.near) continue;
     ctx.fillStyle = ink;
+    if (alpha < 1) ctx.globalAlpha = alpha;
     for (const mark of group) {
       const dot: Rect = {
         x: mark.x - NEAR_CRITICAL_DOT_R,
@@ -1018,12 +1039,13 @@ function paintNodes(
       else ctx.fillRect(dot.x, dot.y, dot.w, dot.h);
     }
   }
+  if (alpha < 1) ctx.globalAlpha = 1;
 }
 
 /**
  * Draw one activity bar (ADR-0052 M4). Called with the
- * bar's fill (`barColour`) already set and `globalAlpha` at the bar's dim state; restores alpha
- * to 1 before the outline (so the criticality shape cue survives a filter dim). Per glyph family:
+ * bar's fill (`barColour`) already set and `globalAlpha` at the bar's dim state; restores alpha to 1. Per
+ * glyph family:
  *
  * - **bar** — a rounded fill (`BAR_RADIUS`; square fallback where `roundRect` is absent) with a
  *   calm hairline `barStroke` definition stroke, OR the heavier critical/near-critical emphasis
@@ -1046,6 +1068,8 @@ function drawRefreshedBar(
   rect: Rect,
   palette: TsldPalette,
   view: Viewport,
+  /** A bar that does not match recedes whole, its outline included. */
+  receding = false,
 ): void {
   const glyph = barGlyphKind(activity.type);
   if (glyph === 'milestone') {
@@ -1055,7 +1079,7 @@ function drawRefreshedBar(
     // filled in the rung colour already set, inside the diamond's envelope.
     traceMilestoneTriangle(ctx, cx, cy, MILESTONE_RADIUS, true);
     ctx.fill();
-    ctx.globalAlpha = 1; // outline + badges stay full-strength even on a dimmed bar
+    if (!receding) ctx.globalAlpha = 1;
     // It draws NO nodes: the triangle is already a terminal glyph. **Its outline carries the rung's
     // non-colour channel** (WCAG 1.4.1), by weight as a node's rim does (CQ-11): 2 px in the
     // foreground for critical, 1.5 px for near-critical, none on schedule.
@@ -1066,6 +1090,7 @@ function drawRefreshedBar(
       ctx.stroke();
       ctx.lineWidth = 1;
     }
+    ctx.globalAlpha = 1;
     return;
   }
 
@@ -1104,7 +1129,7 @@ function drawRefreshedBar(
         ctx.fillRect(front.x, front.y, front.w, front.h);
     }
   }
-  ctx.globalAlpha = 1; // outline + badges stay full-strength even on a dimmed bar
+  ctx.globalAlpha = 1;
   // **The bar's own outline is GONE, deliberately** (M3-T3). A non-critical bar carried a 1 px
   // inset hairline and a critical one a 2 px dashed emphasis; inset into a thin bar the first
   // leaves almost no fill and the second is a dash whose period exceeds the shape it dashes. The
@@ -1199,6 +1224,8 @@ export function paintScene(
   // untouched — which is what lets the existing suites act as the before/after oracle (§3).
   const frame = buildPaintFrame(ctx, scene, view, size);
   const { byId, rectCache, visibleIds, toggles, firstDay, lastDay, bounds } = frame;
+  const receded = scene.dimmedIds;
+  const recedes = (id: string): boolean => receded !== undefined && receded.has(id);
 
   // Layer -0.5: alternating month bands — the diagram's own ground, banded, so a planner can
   // count months without reading a label. Beneath EVERYTHING, including the non-working wash, so
@@ -1396,6 +1423,7 @@ export function paintScene(
    * its own line whose box meets no text, and is withheld where none is free; the lag is still in
    * the listbox. Plates are placed before gap labels, so a plate keeps its place over a label.
    */
+  const soleHeads: { head: [Point, Point, Point]; ink: string }[] = [];
   const pendingPlates: { text: string; line: Point[]; ink: string }[] = [];
   const placedText: Rect[] = [];
   const noteText = (x: number, w: number, y: number, align: 'left' | 'right' | 'center'): void => {
@@ -1530,6 +1558,8 @@ export function paintScene(
               : palette.linkDriving;
       const base = new Map<string, Bucket>();
       const lit = new Map<string, Bucket>();
+      // Links that do not join two matches, behind everything else and with no marks or figures.
+      const faint = new Map<string, Bucket>();
       const plates: { text: string; line: Point[]; ink: string }[] = [];
       const gapLabels = pendingGapLabels;
       // The routed lines, not the plan's edge list: `lines` holds only the culled set, in scene order,
@@ -1542,7 +1572,8 @@ export function paintScene(
         const highlighted =
           (scene.selectedLinkId != null && edge.id === scene.selectedLinkId) ||
           (highlightIds !== null && edgeTouches(edge, highlightIds));
-        const buckets = highlighted ? lit : base;
+        const faded = !highlighted && (recedes(edge.predecessorId) || recedes(edge.successorId));
+        const buckets = highlighted ? lit : faded ? faint : base;
         const bucketKey = highlighted ? (edge.isDriving ? 'driving' : 'minor') : key;
         let bucket = buckets.get(bucketKey);
         if (!bucket) {
@@ -1565,14 +1596,19 @@ export function paintScene(
           buckets.set(bucketKey, bucket);
         }
         bucket.solid.push(line);
+        if (faded) continue;
         // The gap a non-driving link waits, and where (M3-T3). One computation for both, from the
         // relationship's lag anchor to the successor's constrained edge (`linkGapSpan`).
         const gap = gapOf(edge, pred, succ);
         // Chevrons first and the terminal head last, so each link's head is the final subpath it
         // emits, which is what a recorder reads a head by.
-        bucket.marks.push(...chevronsAlong(line));
+        const along = chevronsAlong(line);
+        bucket.marks.push(...along);
         const head = arrowhead(headLineFor(edge, line), ARROWHEAD_ROUTED_PX, ARROWHEAD_HALF_W_PX);
         if (head) bucket.marks.push(head);
+        // A link too short to carry an arrow along it has only this one to say which way it runs, so it
+        // is drawn again over any words that broke the line there.
+        if (head && along.length === 0) soleHeads.push({ head, ink: bucket.markInk });
         const plateText = plateTextOf(edge, gap);
         if (plateText !== null) {
           plates.push({ text: plateText, line, ink: bucket.ink });
@@ -1599,6 +1635,14 @@ export function paintScene(
           ctx.fill();
         }
       };
+      if (faint.size > 0) {
+        ctx.globalAlpha = DIMMED_LINK_ALPHA;
+        for (const key of order) {
+          const bucket = faint.get(key);
+          if (bucket) drawBucket(bucket);
+        }
+        ctx.globalAlpha = 1;
+      }
       for (const key of order) {
         const bucket = base.get(key);
         if (bucket) drawBucket(bucket);
@@ -1945,30 +1989,41 @@ export function paintScene(
   // the node glyph's three rungs, and a milestone's own outline.
   for (const [id, rect] of rects) {
     const activity = byId.get(id)!;
-    // Filter lens: a dimmed (non-matching) bar recedes via reduced alpha, but its criticality outline
-    // is drawn at full strength below (alpha restored), so the shape cue survives the dim (WCAG 1.4.1
-    // — never colour/emphasis alone). Absent `dimmedIds` ⇒ this is a no-op ⇒ byte-for-byte parity.
+    // Filter lens: what does not match recedes ({@link DIMMED_ALPHA}). Absent `dimmedIds` ⇒ no-op.
     // The bar a gesture is currently dragging/resizing recedes further still (ADR-0054 §1), so the
     // in-flight ghost reads as *the bar itself moving* rather than a second shape beside it; what
     // stays is a faint "you came from here" trace. It counts as `dimmed` for everything downstream
     // (label ink, badges), so only the alpha differs. Absent `gestureSourceId` ⇒ no-op ⇒ parity.
     const gestureSource = scene.gestureSourceId === id;
-    const dimmed = gestureSource || (scene.dimmedIds?.has(id) ?? false);
+    const dimmed = gestureSource || recedes(id);
     ctx.globalAlpha = dimmed ? (gestureSource ? GESTURE_SOURCE_ALPHA : DIMMED_ALPHA) : 1;
     ctx.fillStyle = barColour(activity, palette, scene.barFill);
     // The bar body (shape/progress/emphasis/glyphs) — the lens fill above still decides the
-    // colour. Restores alpha itself, before the outline, so the criticality shape cue survives a
-    // filter dim.
-    drawRefreshedBar(ctx, activity, rect, palette, view);
+    // colour. Restores alpha itself.
+    drawRefreshedBar(ctx, activity, rect, palette, view, recedes(id));
   }
 
   // Layer 3.1: the NODES (NetPoint grammar M2-T3, spec §4.2 G4) — after every bar body, so a shared
   // node is never half-covered by the bar it joins, and before the badges, so a constraint pin
   // (whose apex touches the bar edge a node is centred on) stays on top.
-  paintNodes(ctx, nodeMarks(frame.laneRows().values()), palette, scene.barFill);
+  const nodes = nodeMarks(frame.laneRows().values());
+  if (receded === undefined) paintNodes(ctx, nodes, palette, scene.barFill);
+  else {
+    // A node two bars share stays whole while either of them matches.
+    const away = (n: NodeMark): boolean =>
+      recedes(n.ownerId) && (n.otherId === undefined || recedes(n.otherId));
+    paintNodes(ctx, nodes.filter(away), palette, scene.barFill, DIMMED_ALPHA);
+    paintNodes(
+      ctx,
+      nodes.filter((n) => !away(n)),
+      palette,
+      scene.barFill,
+    );
+  }
 
-  for (const [id, rect] of rects) {
+  const paintCues = (id: string, rect: Rect): void => {
     const activity = byId.get(id)!;
+    if (receded !== undefined) ctx.globalAlpha = recedes(id) ? DIMMED_ALPHA : 1;
     // Where each edge cue sits: clear of the node on a bar that draws them, exactly where it always
     // was on one that does not (`edgeCuePlacement`, the product owner's 2026-09-25 report).
     const cues = edgeCuePlacement(activity, rect, barGlyphKind(activity.type) === 'bar');
@@ -2017,7 +2072,9 @@ export function paintScene(
     if (scene.flaggedIds?.has(id)) {
       drawOverAllocationBadge(ctx, cues.overAllocRightX, rect.y, palette);
     }
-  }
+  };
+  for (const [id, rect] of rects) paintCues(id, rect);
+  if (receded !== undefined) ctx.globalAlpha = 1;
 
   // Layer 3.2: lag-run depiction (ADR-0052 M5) — the horizontal stretch between a
   // bar edge and its walked lag anchor, as a dashed hairline in the edge colour OVER the bar (the
@@ -2146,6 +2203,47 @@ export function paintScene(
     ctx.stroke();
   }
 
+  // The links' own segments by lane, built on the first question asked of it.
+  const lane0Top = screenYOfLane(0, view);
+  const wrapClearance = createWrapClearance(
+    () => routed?.lines.values() ?? [],
+    (y) => Math.floor((y - lane0Top) / LANE_HEIGHT),
+    SLACK_CHIP_H / 2,
+  );
+  /**
+   * A name or a date. Where a link passes behind it, the words are edged in the ground first, so the line
+   * stops either side and the words are read whole (app review area 4, finding 6). The name still steps
+   * aside where it has room to; this is for the many that have none.
+   */
+  const edged = new Set<string>();
+  const drawWords = (
+    id: string,
+    text: string,
+    x: number,
+    y: number,
+    w: number,
+    align: 'left' | 'right' | 'center',
+  ): void => {
+    // Words that have receded give way: edged, they cut the very link the reader is following.
+    if (ctx.strokeText !== undefined && routed !== null && !recedes(id)) {
+      const cx = align === 'left' ? x + w / 2 : align === 'right' ? x - w / 2 : x;
+      const row = byId.get(id)!.laneIndex;
+      if (wrapClearance.crossed(row, cx, w, y, WRAP_LINE_H)) {
+        ctx.strokeStyle = palette.canvasGround;
+        ctx.lineWidth = TEXT_EDGE_PX;
+        ctx.lineJoin = 'round';
+        ctx.strokeText(text, x, y);
+        ctx.lineWidth = 1;
+        edged.add(id);
+      }
+    }
+    if (recedes(id)) {
+      ctx.globalAlpha = DIMMED_TEXT_ALPHA;
+      ctx.fillText(text, x, y);
+      ctx.globalAlpha = 1;
+    } else ctx.fillText(text, x, y);
+  };
+
   // Layer 3.6: activity labels (ADR-0026 D1), drawn from `textLayout.names` (placed by
   // `row-text-layout.ts`, where the placement rules and their reasons now live). The context writes
   // stay here, in their order: the layer's font and alignment, then per activity a milestone's bold
@@ -2154,14 +2252,6 @@ export function paintScene(
     ctx.font = LABEL_FONT;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    // Where a wrapped name's first line may go: the lazy, counted segment index
-    // (`layers/wrap-clearance.ts`, NetPoint grammar M4-T2 and the M6 gate pass).
-    const lane0Top = screenYOfLane(0, view);
-    const wrapClearance = createWrapClearance(
-      () => routed?.lines.values() ?? [],
-      (y) => Math.floor((y - lane0Top) / LANE_HEIGHT),
-      SLACK_CHIP_H / 2,
-    );
     // Names are drawn with the room at the window's edges too. Not `textLayout`, which the router
     // reads: that room changes as the reader pans, and a link must not move because they did.
     const readable = textLayout.names.steps.length <= NAME_NUDGE_MAX;
@@ -2186,7 +2276,7 @@ export function paintScene(
         } else {
           ctx.fillStyle = palette.labelBeside;
         }
-        ctx.fillText(item.text, item.x, item.y);
+        drawWords(item.activityId, item.text, item.x, item.y, item.width, item.align);
         noteText(item.x, item.width, item.y, item.align);
         continue;
       }
@@ -2225,10 +2315,10 @@ export function paintScene(
       ctx.fillStyle = palette.labelBeside;
       ctx.textAlign = 'center';
       if (upper) {
-        ctx.fillText(upper.text, nameX, upper.y);
+        drawWords(step.activityId, upper.text, nameX, upper.y, upper.width, 'center');
         noteText(nameX, upper.width, upper.y, 'center');
       }
-      ctx.fillText(line.text, nameX, line.y);
+      drawWords(step.activityId, line.text, nameX, line.y, line.width, 'center');
       noteText(nameX, line.width, line.y, 'center');
       ctx.textAlign = 'left';
       if (step.bold) ctx.font = LABEL_FONT;
@@ -2244,7 +2334,7 @@ export function paintScene(
       ctx.fillStyle = palette.labelBeside;
       for (const item of step.items) {
         ctx.textAlign = item.align;
-        ctx.fillText(item.text, item.x, item.y);
+        drawWords(step.activityId, item.text, item.x, item.y, item.width, item.align);
         noteText(item.x, item.width, item.y, item.align);
       }
       ctx.textAlign = 'left';
@@ -2258,7 +2348,7 @@ export function paintScene(
       }
       ctx.fillStyle = palette.labelBeside;
       ctx.textAlign = item.align;
-      ctx.fillText(item.text, item.x, item.y);
+      drawWords(item.activityId, item.text, item.x, item.y, item.width, item.align);
       noteText(item.x, item.width, item.y, item.align);
     }
     ctx.textAlign = 'left';
@@ -2279,10 +2369,26 @@ export function paintScene(
         ctx.textAlign = 'center';
         styled = true;
       }
-      ctx.fillText(item.text, item.x, item.y);
+      drawWords(item.activityId, item.text, item.x, item.y, item.width, 'center');
       noteText(item.x, item.width, item.y, 'center');
     }
     if (styled) ctx.textAlign = 'left';
+  }
+
+  // What the edging covered beside those words: the bar's own marks, and a short link's one arrow.
+  for (const id of edged) {
+    const rect = rects.get(id);
+    if (rect) paintCues(id, rect);
+  }
+  if (edged.size > 0) {
+    for (const { head, ink } of soleHeads) {
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.moveTo(head[0].x, head[0].y);
+      ctx.lineTo(head[1].x, head[1].y);
+      ctx.lineTo(head[2].x, head[2].y);
+      ctx.fill();
+    }
   }
 
   // Layer 3.9: the LAG PLATES and then the GAP LABELS, collected by the link layer and placed here,

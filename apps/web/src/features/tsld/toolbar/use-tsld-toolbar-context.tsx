@@ -349,18 +349,20 @@ export function useTsldToolbarContext({
 
   // Search that navigates — the same shape as the conflict cycle above,
   // sharing its walk so the two can never order a plan differently.
-  const { searchStatus, goToMatch, matchedIds, escapeSearchField } = useSearchNavigation({
-    activities,
-    filterQuery: canvasUi.lensState.filterQuery,
-    filterAttrs: canvasUi.lensState.filterAttrs,
-    searchCursorId: canvasUi.lensState.searchCursorId,
-    setSearchCursorId: canvasUi.setSearchCursorId,
-    setFilterQuery: canvasUi.setFilterQuery,
-    canvasControlRef,
-    requestSelectActivity,
-    requestFocusDiagram: canvasUi.requestFocusDiagram,
-    announce,
-  });
+  const { searchStatus, noMatches, goToMatch, matchedIds, escapeSearchField } = useSearchNavigation(
+    {
+      activities,
+      filterQuery: canvasUi.lensState.filterQuery,
+      filterAttrs: canvasUi.lensState.filterAttrs,
+      searchCursorId: canvasUi.lensState.searchCursorId,
+      setSearchCursorId: canvasUi.setSearchCursorId,
+      setFilterQuery: canvasUi.setFilterQuery,
+      canvasControlRef,
+      requestSelectActivity,
+      requestFocusDiagram: canvasUi.requestFocusDiagram,
+      announce,
+    },
+  );
 
   // Apply levelled dates… (`docs/specs/apply-levelled-dates/` T2.1). The count is the lens's own: the
   // ghosts it would draw, read off the activities already loaded, so the command's "Levelling moved
@@ -738,6 +740,7 @@ export function useTsldToolbarContext({
       currentConflict,
       goToNextConflict: withDiagram(goToNextConflict),
       searchStatus,
+      noMatches,
       goToMatch: withDiagram(goToMatch),
       // The first Escape clears the query — text entry, which must not collapse the panel. Only the
       // second, which hands the planner to the diagram, is a diagram command.
@@ -1147,6 +1150,7 @@ export function useTsldToolbarContext({
     currentConflict,
     goToNextConflict,
     searchStatus,
+    noMatches,
     goToMatch,
     escapeSearchField,
     zoomToSelection,

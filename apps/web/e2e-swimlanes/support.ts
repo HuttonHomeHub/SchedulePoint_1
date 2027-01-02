@@ -303,17 +303,11 @@ export function viewTrigger(page: Page): Locator {
   return planCommands(page).locator('[data-toolbar-item="view"]');
 }
 
-/**
- * Open `View ▾` and expand **Structure** only (the folded sections stay folded, as the floor
- * measurement needs). Returns the panel.
- */
+/** Open `View ▾`, where the lens and its command are in the open. Returns the panel. */
 export async function openStructure(page: Page): Promise<Locator> {
   await viewTrigger(page).click();
   const panel = page.getByRole('dialog', { name: /^View/ });
   await expect(panel).toBeVisible();
-  const structure = panel.getByRole('button', { name: /^Structure/ });
-  if ((await structure.getAttribute('aria-expanded')) !== 'true') await structure.click();
-  await expect(structure).toHaveAttribute('aria-expanded', 'true');
   return panel;
 }
 
@@ -327,7 +321,7 @@ export function manageButton(panel: Locator): Locator {
   return panel.getByRole('button', { name: /^(Set up swimlanes|Swimlanes)…$/ });
 }
 
-/** Open the **Swimlanes** dialog the way a planner does: `View ▾ ▸ Structure ▸ Swimlanes…`. */
+/** Open the **Swimlanes** dialog the way a planner does: `View ▾ ▸ Swimlanes…`. */
 export async function openManageFromView(page: Page): Promise<Locator> {
   const panel = await openStructure(page);
   await manageButton(panel).click();

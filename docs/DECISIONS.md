@@ -10,6 +10,27 @@ get an ADR instead (and may be linked from here).
 
 ---
 
+## 2027-01-02 — The diagram reads at plan scale, and comes back as it was left
+
+**What was decided** (the owner, from fifteen findings and two pairs of drawings;
+[`reviews/app-review/04-reading-and-tidying.md`](reviews/app-review/04-reading-and-tidying.md)).
+
+- **What does not match recedes whole**: bar, nodes, marks, words, and every link that does not join two matches. This ends
+  the rule that a dimmed bar keeps its outline at full strength (WCAG 1.4.1). Each shape is still drawn, so criticality is
+  still told by more than colour, and the list beside the diagram still says which activities match.
+- **Fit has two answers on a plan taller than the window**: every row squeezed on screen, then the dates at reading size. The
+  first is a picture with its own painter (`render/overview.ts`), not a mode of the scene: nothing is edited there. Opening a
+  plan is unchanged.
+- **A plan's view is remembered on the device**, by plan id, in `localStorage` (ADR-0004): zoom and place, colours, View
+  switches, the baseline overlay and whether swimlanes show. Never the search, and never the late-start overlay, which
+  pauses editing. This replaces "never persisted" for those.
+- **A link breaks around the words it passes behind**, rather than the router keeping off them: at a large plan's zoom there is
+  often nowhere else for it to go.
+- **The WBS band gives overlapping groups a row each, up to six rows.** A level that would need more stays in the diagram as
+  bars, with everything below it. On a plan of twelve overlapping blocks that leaves the band with the plan's own line.
+- **Fix overlaps** is a third Arrange choice, offered at any size.
+- **View ▾ is one narrow column**, two on a short window. What a plan has nothing for is folded at the foot with its reasons.
+
 ## 2027-01-01 — The diagram answers the hand: links, drags and right-clicks
 
 **What was decided** (the owner, from sixteen findings and two pairs of drawings;

@@ -110,6 +110,14 @@ export type ColourKey = string;
 export const NEUTRAL_COLOUR_KEY = 'neutral';
 
 /**
+ * Work with no float to speak of: finished, or a summary of other work. Both carry a total float of 0, so
+ * the first band took them and nearly every line of a large plan read as critical (app review area 4,
+ * finding 7).
+ */
+const hasNoFloat = (activity: ColourableActivity): boolean =>
+  activity.type === 'WBS_SUMMARY' || activity.percentComplete === 100;
+
+/**
  * The Total-float buckets, defined **once** as a documented constant and unit-tested on every
  * boundary. Boundaries are inclusive upper bounds in **working days**; a `null` total float is the
  * neutral bucket (never recalculated). The first bucket ("critical / ≤ 0") also captures negative
@@ -145,6 +153,8 @@ export interface ColourableActivity {
   isNearCritical: boolean;
   totalFloat: number | null;
   parentId: string | null;
+  type: ActivityType;
+  percentComplete: number;
 }
 
 /**
@@ -158,7 +168,7 @@ export function colourKeyFor(activity: ColourableActivity, mode: ColourMode): Co
     case 'criticality':
       return activity.isCritical ? 'critical' : activity.isNearCritical ? 'nearCritical' : 'normal';
     case 'totalFloat':
-      return floatBucketKey(activity.totalFloat);
+      return hasNoFloat(activity) ? NEUTRAL_COLOUR_KEY : floatBucketKey(activity.totalFloat);
     case 'wbs':
       return activity.parentId ?? NEUTRAL_COLOUR_KEY;
   }
@@ -546,6 +556,8 @@ export function overAllocatedIds(activities: readonly OverAllocatable[]): Set<st
 export interface LegendBand {
   label: string;
   colour: string;
+  /** No activity wears it, so a key of what is drawn leaves it out. */
+  unused?: boolean;
 }
 
 /** The Colour-by legend for a mode: the ordered bands plus how many WBS groups were capped ("+N more"). */
@@ -588,7 +600,7 @@ export function wbsGroupLabelById(
  * Build the Colour-by legend bands for a mode, so the on-canvas Legend spells out every band in **text**
  * (WCAG 1.4.1 — colour is never the sole carrier). **Criticality** returns no bands (the Legend keeps
  * its existing Critical / Near-critical / On-schedule key). **Total float** returns the four
- * {@link FLOAT_BUCKETS} plus a "Not calculated" neutral band when any activity has a null float. **WBS**
+ * {@link FLOAT_BUCKETS} plus a neutral band for work with no float to show, saying why. **WBS**
  * returns up to {@link WBS_LEGEND_CAP} groups (labelled by the parent activity's code/name) in the same
  * deterministic order the colours cycle, plus an "Ungrouped" band when any activity has no parent, and
  * a `moreCount` for the groups beyond the cap. Pure — the palette is resolved by the caller.
@@ -601,14 +613,23 @@ export function buildColourLegend(
   if (mode === 'criticality') return { bands: [], moreCount: 0 };
 
   if (mode === 'totalFloat') {
-    const bands: LegendBand[] = [
-      { label: FLOAT_BUCKETS[0]!.label, colour: palette.floatCritical },
-      { label: FLOAT_BUCKETS[1]!.label, colour: palette.floatLow },
-      { label: FLOAT_BUCKETS[2]!.label, colour: palette.floatMedium },
-      { label: FLOAT_BUCKETS[3]!.label, colour: palette.floatHigh },
-    ];
-    if (activities.some((a) => a.totalFloat === null)) {
-      bands.push({ label: 'Not calculated', colour: palette.neutral });
+    const used = new Set(activities.map((a) => colourKeyFor(a, mode)));
+    const inks = [palette.floatCritical, palette.floatLow, palette.floatMedium, palette.floatHigh];
+    const bands: LegendBand[] = FLOAT_BUCKETS.map(({ key, label }, i) => ({
+      label,
+      colour: inks[i]!,
+      ...(used.has(key) ? {} : { unused: true }),
+    }));
+    // One grey for three reasons, so the key gives the ones this plan has.
+    const reasons = [
+      activities.some((a) => a.percentComplete === 100) ? 'finished' : null,
+      activities.some((a) => a.type === 'WBS_SUMMARY') ? 'a summary' : null,
+      activities.some((a) => a.totalFloat === null) ? 'not calculated' : null,
+    ].filter((reason) => reason !== null);
+    if (reasons.length > 0) {
+      const last = reasons.pop()!;
+      const why = reasons.length > 0 ? `${reasons.join(', ')} or ${last}` : last;
+      bands.push({ label: `No float: ${why}`, colour: palette.neutral });
     }
     return { bands, moreCount: 0 };
   }

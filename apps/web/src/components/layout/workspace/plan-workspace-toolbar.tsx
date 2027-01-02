@@ -156,8 +156,9 @@ import {
   barDateSourceFor,
 } from '@/features/tsld';
 import { EditConflictBanner } from '@/features/tsld/components/EditConflictBanner';
-import { type LensLegendInfo } from '@/features/tsld/components/TsldLegend';
+import { legendDrawnFor, type LensLegendInfo } from '@/features/tsld/components/TsldLegend';
 import { TsldLegendPanel } from '@/features/tsld/components/TsldLegendPanel';
+import { deriveDiagramSource } from '@/features/tsld/model/derive-diagram-source';
 import { buildColourLegend } from '@/features/tsld/render/lenses';
 import { lensLegendVarPalette } from '@/features/tsld/render/palette';
 import type { ResourceStripSnapshot } from '@/features/tsld/render/resource-strip';
@@ -2464,6 +2465,31 @@ export function ToolbarPlanWorkspace({
       colour: buildColourLegend(model.activities.data ?? [], colourMode, lensLegendVarPalette()),
     };
   }, [canvasUi.lensState, model.activities.data, lateOverlayActive]);
+  // Worked out only while the legend is open: it reads every activity.
+  const legendDrawn = useMemo(() => {
+    if (!legend.open) return undefined;
+    const { viewToggles } = canvasUi;
+    return legendDrawnFor({
+      activities: deriveDiagramSource(model.activities.data ?? [], {
+        wbsBand: { toggleOn: false },
+        source: viewToggles.lateOverlay ? 'late' : 'visual',
+        dataDate: plan.plannedStart,
+      }).renderActivities,
+      dependencies: model.dependencies.data ?? [],
+      nonWorking: viewToggles.nonWorking,
+      dataDate: viewToggles.dataDate ?? true,
+      today: viewToggles.today,
+      window: viewToggles.floatTails === true,
+      overAllocation: model.overAllocationHighlight,
+    });
+  }, [
+    legend.open,
+    canvasUi,
+    model.activities.data,
+    model.dependencies.data,
+    model.overAllocationHighlight,
+    plan.plannedStart,
+  ]);
   const legendPanel = (
     <TsldLegendPanel
       open={legend.open}
@@ -2473,6 +2499,7 @@ export function ToolbarPlanWorkspace({
       leftInsetPx={swimlaneManagement.gutterWidthPx}
       swimlaneBoundary={swimlaneScene.input !== null}
       lens={lensLegend}
+      drawn={legendDrawn}
     />
   );
 

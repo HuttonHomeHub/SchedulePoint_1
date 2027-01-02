@@ -1094,10 +1094,9 @@ describe('paintScene — insight lenses', () => {
     expect(b.log).toEqual(a.log);
   });
 
-  it('dims a filtered-out bar via reduced alpha but restores full alpha for the outline/badges', () => {
+  it('dims a filtered-out bar and restores full alpha after it', () => {
     const { ctx, log } = recordingCtx();
     paintScene(ctx, { ...lensScene, dimmedIds: new Set(['b']) }, VIEW, SIZE, PALETTE);
-    // The dimmed bar drops alpha; the loop restores it to 1 before drawing outlines/cues.
     expect(log).toContain('globalAlpha=0.3');
     expect(log).toContain('globalAlpha=1');
   });
@@ -1592,7 +1591,8 @@ describe('paintScene — time-true links', () => {
 // ── Bar visual refresh (ADR-0052 M4) ─────
 describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
   const BADGE_FILLS = 1;
-  const BADGE_FILL_RECTS = 5;
+  // Two of them the conflict triangle's "!".
+  const BADGE_FILL_RECTS = 7;
   const BADGE_STROKE_RECTS = 5;
   /** All decorative layers off so the recorded calls are the bars alone. */
   const quiet = {
@@ -2247,7 +2247,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
      * The bar here is `rect.x = 72`, `rect.w = 48` (the same geometry the selection-ring case below
      * pins). The triangle's base-left lands just inboard of the node at the breached end:
      * `NODE_REACH_PX + 1 = 10` in from each end, so 82 for a start mark and
-     * `120 - 10 - CONFLICT_BADGE_W = 104` for a finish one (see the node-clearance case below).
+     * `120 - 10 - CONFLICT_BADGE_W = 96` for a finish one (see the node-clearance case below).
      *
      * Verified red against the pre-fix unconditional `rect.x`, which put both at 73 on a bar
      * without nodes.
@@ -2268,7 +2268,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
       return move[0];
     };
     expect(badgeBaseX('EARLIER_THAN_LOGIC')).toBe(82);
-    expect(badgeBaseX('LATER_THAN_BOUND')).toBe(104);
+    expect(badgeBaseX('LATER_THAN_BOUND')).toBe(96);
   });
 
   it('keeps an overrun bound’s badge ON a bar narrower than the badge itself', () => {
@@ -2279,7 +2279,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
      * clamp at all. A vacuous assertion dressed as a boundary case.
      *
      * The real case is a zoomed-out task bar: `activityRect` floors width at 2 px, so at a
-     * whole-plan framing a short activity is narrower than the 6 px badge and the finish-edge
+     * whole-plan framing a short activity is narrower than the badge and the finish-edge
      * arithmetic lands to the LEFT of the bar it marks. Here `pxPerDay: 1` gives `rect.x = 61,
      * rect.w = 2`, so unclamped the triangle's base-left would be 56 — five pixels outside the
      * shape, over whatever the neighbouring lane happens to be drawing.
@@ -2288,7 +2288,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
      *
      * **A bar with nodes takes a different rule and it is the same promise.** There the badge sits
      * between the nodes, and a bar too short to hold it there has it centred on the bar instead:
-     * `61 + 2 / 2 - CONFLICT_BADGE_W / 2 = 59`, so the triangle spans 59..65 over a bar at 61..63.
+     * `61 + 2 / 2 - CONFLICT_BADGE_W / 2 = 55`, so the triangle spans 55..69 over a bar at 61..63.
      */
     const baseLeft = (): number => {
       const ctx = mockCtx();
@@ -2311,7 +2311,7 @@ describe('paintScene — bar visual refresh (ADR-0052 M4)', () => {
       if (!move) throw new Error('no conflict badge was drawn');
       return move[0];
     };
-    expect(baseLeft()).toBe(59);
+    expect(baseLeft()).toBe(55);
   });
 
   it('marks a constrained milestone with a "!" inside its triangle, not a pin on its name', () => {

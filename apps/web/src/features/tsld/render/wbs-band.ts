@@ -28,8 +28,56 @@ export const WBS_BAND_MAX_DEPTH = 2;
  * the scene and skipped by the band, so it rendered nowhere at all — while this file's own docblock
  * said it stayed in the diagram.
  */
-export function isWithinBandDepth(depth: number): boolean {
-  return depth >= 0 && depth <= WBS_BAND_MAX_DEPTH;
+export function isWithinBandDepth(depth: number, deepest = WBS_BAND_MAX_DEPTH): boolean {
+  return depth >= 0 && depth <= deepest;
+}
+
+/**
+ * The most sub-rows the band takes, about a fifth of a laptop's diagram. Groups of one level that overlap
+ * in time take a row each, because drawn in one they covered each other and their names ran together (app
+ * review area 4, finding 8). A level that would go past this stays in the diagram as ordinary bars, and so
+ * does everything below it: a level half in the band and half out would say neither.
+ */
+export const WBS_BAND_MAX_ROWS = 6;
+
+export interface WbsBandRows {
+  /** The deepest level the band draws; -1 when it draws none. */
+  deepest: number;
+  /** Each drawn group's sub-row. */
+  rowOf: ReadonlyMap<WbsBandGroup, number>;
+  rows: number;
+}
+
+/** Which levels the band draws and the row of each group, from the plan's dates and never the viewport. */
+export function packBandRows(groups: readonly WbsBandGroup[]): WbsBandRows {
+  const rowOf = new Map<WbsBandGroup, number>();
+  let rows = 0;
+  let deepest = -1;
+  const depths = [...new Set(groups.map((g) => g.depth))]
+    .filter((depth) => isWithinBandDepth(depth))
+    .sort((a, b) => a - b);
+  for (const depth of depths) {
+    const level = groups.filter((g) => g.depth === depth);
+    /** The last day taken in each of this level's rows. */
+    const ends: string[] = [];
+    const local = new Map<WbsBandGroup, number>();
+    const dated = level
+      .filter((g) => g.start !== null && g.finish !== null)
+      .sort((a, b) => (a.start! < b.start! ? -1 : a.start! > b.start! ? 1 : 0));
+    for (const group of dated) {
+      let row = ends.findIndex((end) => end < group.start!);
+      if (row === -1) row = ends.length;
+      ends[row] = group.finish!;
+      local.set(group, row);
+    }
+    const height = Math.max(1, ends.length);
+    // The outermost level is always drawn: a band with nothing in it is a switch that does nothing.
+    if (rows > 0 && rows + height > WBS_BAND_MAX_ROWS) break;
+    for (const [group, row] of local) rowOf.set(group, rows + row);
+    rows += height;
+    deepest = depth;
+  }
+  return { deepest, rowOf, rows };
 }
 
 /** One stacked sub-row's height, in CSS px. */
@@ -66,35 +114,10 @@ export interface WbsBandBar {
   h: number;
 }
 
-/**
- * The band's height for a given rendered depth — `0` when nothing is rendered, so the canvas
- * reserves nothing and `measure()` subtracts nothing (the flag-off parity path, ADR-0063 §"the
- * inactive path subtracts 0").
- *
- * Takes the number of **rendered** depths rather than the plan's actual nesting, so the band's
- * height is bounded by {@link WBS_BAND_MAX_DEPTH} and cannot grow as a planner nests deeper — the
- * whole point of the cap.
- */
-export function wbsBandHeight(renderedDepths: number): number {
-  const depths = Math.min(Math.max(renderedDepths, 0), WBS_BAND_MAX_DEPTH + 1);
-  if (depths === 0) return 0;
-  return WBS_BAND_PAD_Y * 2 + depths * WBS_BAND_ROW_HEIGHT + (depths - 1) * WBS_BAND_ROW_GAP;
-}
-
-/**
- * How many stacked sub-rows the given groups need — the count of **distinct depths present**, not
- * the deepest depth plus one. A plan whose only summaries sit at depth 2 (because its depth-0 and
- * depth-1 parents were filtered out) should not be given three sub-rows, two of them empty.
- *
- * Groups deeper than {@link WBS_BAND_MAX_DEPTH} are excluded here as they are in
- * {@link wbsBandBars}, so the two cannot disagree about how tall the band needs to be.
- */
-export function wbsBandDepths(groups: readonly WbsBandGroup[]): number {
-  const depths = new Set<number>();
-  for (const group of groups) {
-    if (isWithinBandDepth(group.depth)) depths.add(group.depth);
-  }
-  return depths.size;
+/** The height `rows` sub-rows take: `0` for none, so the canvas reserves nothing (the band-off parity path). */
+export function wbsBandHeight(rows: number): number {
+  if (rows <= 0) return 0;
+  return WBS_BAND_PAD_Y * 2 + rows * WBS_BAND_ROW_HEIGHT + (rows - 1) * WBS_BAND_ROW_GAP;
 }
 
 /**
@@ -102,7 +125,7 @@ export function wbsBandDepths(groups: readonly WbsBandGroup[]): number {
  *
  * Three things are excluded, each for its own reason:
  *
- * - **Deeper than the cap** — it keeps today's treatment in the scene (ADR-0063 §3), so it is not
+ * - **Deeper than the band goes** ({@link packBandRows}) — it keeps today's treatment in the scene (ADR-0063 §3), so it is not
  *   lost: a depth-3 summary is still an ordinary bar in the diagram and still an option in the
  *   parallel listbox. (An earlier draft of this comment claimed the band carried an accessible
  *   description saying the cap exists; it never did, and asserting a UX property that has not
@@ -112,8 +135,7 @@ export function wbsBandDepths(groups: readonly WbsBandGroup[]): number {
  *   invented position would state a schedule the engine has not produced.
  * - **Entirely off-surface** — the viewport cull, mirroring the scene's.
  *
- * `y` is derived from the group's depth against the *rendered* depth order, so a band showing only
- * depth-2 groups puts them in its first sub-row rather than leaving two empty ones above.
+ * `y` comes from {@link packBandRows}, which the band's height is read from too, so the two cannot disagree.
  */
 export function wbsBandBars(
   groups: readonly WbsBandGroup[],
@@ -121,22 +143,17 @@ export function wbsBandBars(
   view: Viewport,
   size: Size,
 ): WbsBandBar[] {
-  const rendered = groups.filter((g) => isWithinBandDepth(g.depth));
-  // The sub-row a depth occupies: the depths actually present, in order. See `wbsBandDepths`.
-  const rowOfDepth = new Map<number, number>();
-  for (const depth of [...new Set(rendered.map((g) => g.depth))].sort((a, b) => a - b)) {
-    rowOfDepth.set(depth, rowOfDepth.size);
-  }
+  const { rowOf } = packBandRows(groups);
 
   const bars: WbsBandBar[] = [];
-  for (const group of rendered) {
-    if (group.start === null || group.finish === null) continue;
+  for (const group of groups) {
+    const row = rowOf.get(group);
+    if (row === undefined || group.start === null || group.finish === null) continue;
     const x1 = screenXOfDay(daysBetween(dataDate, group.start), view);
     // Inclusive finish (ADR-0023): the bar covers the finish day, so it ends at the START of the
     // following day — the same convention the scene's bars use.
     const x2 = screenXOfDay(daysBetween(dataDate, group.finish) + 1, view);
     if (x2 <= 0 || x1 >= size.width) continue;
-    const row = rowOfDepth.get(group.depth) ?? 0;
     bars.push({
       id: group.id,
       label: group.label,

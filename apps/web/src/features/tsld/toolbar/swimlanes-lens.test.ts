@@ -16,8 +16,8 @@ const lens = () => {
 };
 
 describe('the Swimlanes lens', () => {
-  it('lives in the Structure section, is offered, and is never a bar item', () => {
-    expect(lens().group).toBe('structure');
+  it('lives in the Show section, is offered, and is never a bar item', () => {
+    expect(lens().group).toBe('show');
     expect(lens().enabled).toBe(true);
     // It carries no `promotion`, so it is a View ▾ row and never a button of its own on the bar.
     expect(buildTsldToolbarItems().some((i) => i.id.includes('swimlanes'))).toBe(false);

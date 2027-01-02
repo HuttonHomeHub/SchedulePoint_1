@@ -41,7 +41,7 @@ export { todayDayFraction } from './render/time-scale';
  */
 export {
   isWithinBandDepth,
-  wbsBandDepths,
+  packBandRows,
   wbsBandHeight,
   WBS_BAND_MAX_DEPTH,
 } from './render/wbs-band';

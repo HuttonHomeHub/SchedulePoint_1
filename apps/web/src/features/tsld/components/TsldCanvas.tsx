@@ -29,6 +29,15 @@ import { cursorReadout } from '../render/cursor-readout';
 import type { GhostBar, LevelledGhost } from '../render/lenses';
 import { buildMinimapBitmap, sceneWindowRect, type MinimapMapping } from '../render/minimap';
 import {
+  backToPlan,
+  isOffPlan,
+  overviewAt,
+  OVERVIEW_PAD_PX,
+  overviewRows,
+  paintOverview,
+  planFit,
+} from '../render/overview';
+import {
   paintInteractionLayer,
   paintResourceStrip,
   paintScene,
@@ -68,6 +77,7 @@ import {
   lagAnchorDay,
   makeWorkingDayWalk,
   centerOnWorld,
+  worldExtent,
   pan,
   isMilestone,
   panToDate,
@@ -115,6 +125,7 @@ import {
   type WbsBandGroup,
 } from '../render/wbs-band';
 
+import { BarTip, type BarTipContent } from './BarTip';
 import { SwimlaneGutter, type SwimlaneGutterProps } from './SwimlaneGutter';
 import { MINIMAP_BOX, TsldMinimap, type MinimapWindow } from './TsldMinimap';
 import { useWithdrawnColumnHandoff } from './use-withdrawn-column-handoff';
@@ -131,10 +142,16 @@ import {
   pointInLayout,
   workspaceScaleOf,
 } from '@/components/layout/workspace/workspace-scale';
+import { Button } from '@/components/ui/button';
 import { useCoarsePointer } from '@/components/ui/use-coarse-pointer';
 import { aNativeModalIsOpen } from '@/lib/escape-rungs';
 import { formatCalendarDate } from '@/lib/format-date';
 import { cn } from '@/lib/utils';
+
+/** How long a still pointer waits for a bar's name; the next bar's comes at once. */
+const BAR_TIP_DELAY_MS = 350;
+/** How long the view is still before it is remembered. */
+const VIEW_SETTLED_MS = 400;
 
 /** Imperative commands the toolbar issues to the canvas (kept ref-authoritative — ADR-0026 D3). */
 export interface TsldCanvasHandle {
@@ -330,6 +347,16 @@ export interface TsldCanvasProps {
   onActivateBar?: (id: string) => void;
   /** Bump to re-fit the viewport to the content (the toolbar's "Fit" button). */
   fitSignal: number;
+  /** Which plan this is: a change restores that plan's own view, or fits it. */
+  viewKey?: string | undefined;
+  /** The view this plan was last left at, if there is one. */
+  restoreView?: (() => Viewport | null) | undefined;
+  /** Told where the view came to rest, to remember it. */
+  onViewSettled?: ((view: Viewport) => void) | undefined;
+  /** Fit has squeezed every row on screen (the row count), or the rows are back at reading size (null). */
+  onOverviewChange?: ((rows: number | null) => void) | undefined;
+  /** What pointing at a bar says. Absent, nothing. */
+  describeBar?: ((id: string) => BarTipContent | null) | undefined;
   /** M2: enable on-canvas editing. Absent/false → the M1 read-only surface, unchanged. */
   editing?: boolean;
   /** The active editing tool (only meaningful when `editing`). */
@@ -943,6 +970,11 @@ export function TsldCanvas({
   onPressComplete,
   onActivateBar,
   fitSignal,
+  viewKey,
+  restoreView,
+  onViewSettled,
+  onOverviewChange,
+  describeBar,
   editing = false,
   mode = 'select',
   createType,
@@ -1105,6 +1137,34 @@ export function TsldCanvas({
   const scaleRef = useRef(1);
   const dirtyRef = useRef(true);
   const fittedRef = useRef(false);
+  /** A press of Fit is waiting for the next frame, as against a first view or another plan's. */
+  const fitPressedRef = useRef(false);
+  /** Every row is squeezed on screen (`render/overview.ts`). The ref is the frame loop's; the state draws. */
+  const overviewRef = useRef(false);
+  const [overview, setOverview] = useState<number | null>(null);
+  const offPlanRef = useRef(false);
+  const [offPlan, setOffPlan] = useState(false);
+  const extentRef = useRef<{
+    of: readonly RenderActivity[];
+    extent: ReturnType<typeof worldExtent>;
+  } | null>(null);
+  const [tip, setTip] = useState<{ id: string; x: number; top: number; bottom: number } | null>(
+    null,
+  );
+  const tipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tipIdRef = useRef<string | null>(null);
+  const hideTip = useCallback((): void => {
+    if (tipTimerRef.current !== null) clearTimeout(tipTimerRef.current);
+    tipTimerRef.current = null;
+    if (tipIdRef.current === null) return;
+    tipIdRef.current = null;
+    setTip(null);
+  }, []);
+  useEffect(() => hideTip, [hideTip]);
+  const viewCallbacksRef = useRef({ restoreView, onViewSettled, onOverviewChange });
+  useLayoutEffect(() => {
+    viewCallbacksRef.current = { restoreView, onViewSettled, onOverviewChange };
+  });
   // Whether the surface is on-screen (an IntersectionObserver drives it below). When it's hidden —
   // the short-body swap showing the activities panel, so the diagram row is `display:none` — the rAF loop
   // skips its paint/measure work (TECH_DEBT #30d). Defaults visible; where IntersectionObserver is
@@ -1313,10 +1373,28 @@ export function TsldCanvas({
     onZoomStopChangeRef.current = onZoomStopChange;
   });
 
+  const fitSeenRef = useRef(fitSignal);
   useEffect(() => {
+    fitPressedRef.current = fitSeenRef.current !== fitSignal;
+    fitSeenRef.current = fitSignal;
     fittedRef.current = false;
     dirtyRef.current = true;
-  }, [fitSignal, dataDate]);
+  }, [fitSignal, dataDate, viewKey]);
+
+  /** The one place this host centres a view: the minimap's jumps, the presets and the overview's row alike. */
+  const centredOn = useCallback(
+    (view: Viewport, size: Size, day: number | null, lane: number | null): Viewport =>
+      centerOnWorld(view, size, day, lane),
+    [],
+  );
+  const showOverview = useCallback((rows: number | null): void => {
+    if (overviewRef.current === (rows !== null)) return;
+    overviewRef.current = rows !== null;
+    setOverview(rows);
+    viewCallbacksRef.current.onOverviewChange?.(rows);
+    dirtyRef.current = true;
+    interactionDirtyRef.current = true;
+  }, []);
 
   useEffect(() => {
     sceneRef.current = {
@@ -1419,12 +1497,13 @@ export function TsldCanvas({
     (day: number | null, lane: number | null): MinimapWindow | null => {
       const size = sizeRef.current;
       if (size.width <= 1) return null;
-      viewRef.current = centerOnWorld(viewRef.current, size, day, lane);
+      showOverview(null);
+      viewRef.current = centredOn(viewRef.current, size, day, lane);
       dirtyRef.current = true;
       interactionDirtyRef.current = true;
       return describeMinimapWindow();
     },
-    [describeMinimapWindow],
+    [describeMinimapWindow, showOverview, centredOn],
   );
   // A swimlane's button took focus: bring the swimlane into view if none of it is (C9). Pans the lane
   // axis only, through the minimap's one navigation primitive, so it is the same transform a drag makes.
@@ -1450,30 +1529,65 @@ export function TsldCanvas({
       if (size.width <= 1) return null;
       // Moving the VIEW one page later/lower moves the origin the other way — the same pure
       // `pan()` every pointer path uses (M3-T3's requirement is the identity, not the sign).
+      showOverview(null);
       viewRef.current = pan(viewRef.current, -dx * size.width, -dy * size.height);
       dirtyRef.current = true;
       interactionDirtyRef.current = true;
       return describeMinimapWindow();
     },
-    [describeMinimapWindow],
+    [describeMinimapWindow, showOverview],
   );
 
   useImperativeHandle(
     controlRef,
     () => ({
       zoomToPreset: (level: ZoomLevel) => {
-        viewRef.current = zoomToPreset(viewRef.current, sizeRef.current, level, MAX_PX_PER_DAY);
+        const size = sizeRef.current;
+        const before = viewRef.current;
+        const scene = sceneRef.current;
+        const zoomed = zoomToPreset(before, size, level, MAX_PX_PER_DAY);
+        // On the selected bar when there is one. With none, and the whole plan in sight, on today: the
+        // middle of the window was a day nobody had asked for, often with no work on it (area 4, 10).
+        const selected = scene.activities.find((a) => a.id === scene.selectedId);
+        const bar = selected && activityRect(selected, before, scene.dataDate);
+        const extent = worldExtent(scene.activities, scene.dataDate);
+        if (bar && selected) {
+          const day = (bar.x + bar.w / 2 - before.originX) / before.pxPerDay;
+          viewRef.current = centredOn(
+            zoomed,
+            size,
+            day,
+            bar.y < 0 || bar.y + bar.h > size.height || overviewRef.current
+              ? selected.laneIndex
+              : null,
+          );
+        } else if (
+          extent !== null &&
+          zoomed.pxPerDay > before.pxPerDay &&
+          (extent.maxDay - extent.minDay) * before.pxPerDay <= size.width
+        ) {
+          const now = scene.todayOffset ?? 0;
+          viewRef.current = centredOn(
+            zoomed,
+            size,
+            Math.min(extent.maxDay, Math.max(extent.minDay, now)),
+            null,
+          );
+        } else viewRef.current = zoomed;
+        showOverview(null);
         dirtyRef.current = true;
         interactionDirtyRef.current = true;
         reportZoomStop();
       },
       stepZoom: (factor: number) => {
+        showOverview(null);
         viewRef.current = stepZoom(viewRef.current, sizeRef.current, factor, MAX_PX_PER_DAY);
         dirtyRef.current = true;
         interactionDirtyRef.current = true;
         reportZoomStop();
       },
       goToDate: (iso: string) => {
+        showOverview(null);
         // Pure pan (scale untouched, so it never crosses a zoom stop → no `reportZoomStop`); a view
         // jump only — no fetch, no persisted state, no schedule change (ADR-0033 "Go to date").
         viewRef.current = panToDate(
@@ -1486,6 +1600,7 @@ export function TsldCanvas({
         interactionDirtyRef.current = true;
       },
       centerOnDate: (iso: string) => {
+        showOverview(null);
         // Centred variant of `goToDate` (canvas nav): the target day lands at the surface's horizontal
         // centre (inset = half the measured width) rather than the left inset. Pure pan, same guarantees.
         viewRef.current = panToDate(
@@ -1498,6 +1613,7 @@ export function TsldCanvas({
         interactionDirtyRef.current = true;
       },
       centerOnActivity: (id: string, options): boolean => {
+        showOverview(null);
         const size = sizeRef.current;
         if (size.width <= 1) return false;
         const activity = sceneRef.current.activities.find((a) => a.id === id);
@@ -1525,6 +1641,7 @@ export function TsldCanvas({
         return true;
       },
       zoomToActivity: (id: string): boolean => {
+        showOverview(null);
         const size = sizeRef.current;
         // An unmeasured canvas has no width to divide by, so every derived scale would be garbage.
         if (size.width <= 1) return false;
@@ -1602,8 +1719,8 @@ export function TsldCanvas({
         };
       },
     }),
-    // Stable — reads live state through refs (the two minimap commits are `[]` callbacks).
-    [minimapCenterOnWorld, minimapPanPages],
+    // Stable — reads live state through refs (the minimap commits and the two below are fixed callbacks).
+    [minimapCenterOnWorld, minimapPanPages, centredOn, showOverview],
   );
 
   // A pointer change (a cover folded back) changes the cluster's height, hence the minimap's room.
@@ -1693,6 +1810,20 @@ export function TsldCanvas({
         ? { x: bandBar.x, y: 0, w: bandBar.w, h: 0 }
         : null;
     if (!rect) return;
+    // A bar chosen from the list while every row is squeezed: back to reading size, on that bar.
+    if (overviewRef.current) {
+      showOverview(null);
+      if (activity) {
+        viewRef.current = centredOn(
+          viewRef.current,
+          size,
+          (rect.x + rect.w / 2 - viewRef.current.originX) / viewRef.current.pxPerDay,
+          activity.laneIndex,
+        );
+        dirtyRef.current = true;
+      }
+      return;
+    }
     const margin = pointerSelected ? 0 : LANE_HEIGHT;
     // The shared `revealOffset` (render/viewport.ts) — extracted for #152 so `zoomToActivity`
     // repairs the lane axis with the SAME arithmetic rather than a second opinion.
@@ -1738,7 +1869,16 @@ export function TsldCanvas({
     }
     // `stageTick` is a trigger and not a read: a selection docks its bar in the same commit that
     // selects, and the stage shrinks a frame later, so the first run sees the old, taller stage.
-  }, [selectedId, activities, dataDate, wbsBandHeightPx, gutterWidthPx, stageTick]);
+  }, [
+    selectedId,
+    activities,
+    dataDate,
+    wbsBandHeightPx,
+    gutterWidthPx,
+    stageTick,
+    centredOn,
+    showOverview,
+  ]);
 
   // Publish the held ghost to the loop. The create ghost and the write ghost share the one overlay
   // slot (they are mutually exclusive — see the prop docs), so the in-flight write keeps its
@@ -2272,6 +2412,8 @@ export function TsldCanvas({
       interactionDirtyRef.current = true;
     };
 
+    /** When a moved view counts as at rest; 0 once it has been reported. */
+    let settleAt = 0;
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
       // Skip all paint/measure work while the surface is hidden (e.g. the short-body swap has given
@@ -2286,14 +2428,29 @@ export function TsldCanvas({
       const dpr = getDpr(scaleRef.current);
       if (!fittedRef.current && size.width > 1) {
         const withDates = sceneRef.current.activities.some((a) => a.drawnStart !== null);
-        viewRef.current = withDates
-          ? fitToContent(
-              sceneRef.current.activities,
-              size,
-              sceneRef.current.dataDate,
-              MAX_PX_PER_DAY,
-            )
-          : DEFAULT_VIEWPORT;
+        const scene = sceneRef.current;
+        const pressed = fitPressedRef.current;
+        fitPressedRef.current = false;
+        const kept = pressed ? null : (viewCallbacksRef.current.restoreView?.() ?? null);
+        if (!withDates) viewRef.current = DEFAULT_VIEWPORT;
+        else if (pressed) {
+          const fit = planFit({
+            activities: scene.activities,
+            dimmedIds: scene.dimmedIds,
+            size: { ...size, height: size.height - clipShiftRef.current },
+            dataDate: scene.dataDate,
+            maxPxPerDay: MAX_PX_PER_DAY,
+            fromOverview: overviewRef.current,
+          });
+          viewRef.current = fit.view;
+          showOverview(fit.overview ? overviewRows(scene.activities, size.height).rows : null);
+        } else {
+          showOverview(null);
+          viewRef.current =
+            kept !== null && !isOffPlan(worldExtent(scene.activities, scene.dataDate), kept, size)
+              ? kept
+              : fitToContent(scene.activities, size, scene.dataDate, MAX_PX_PER_DAY);
+        }
         fittedRef.current = true;
         dirtyRef.current = true;
         interactionDirtyRef.current = true;
@@ -2306,12 +2463,41 @@ export function TsldCanvas({
       const movedThisFrame = dirtyRef.current;
       if (dirtyRef.current) {
         linkLinesRef.current = NO_LINKS;
-        paintScene(ctx, sceneRef.current, viewRef.current, size, paletteRef.current!, dpr, {
-          onLinksDrawn: (lines) => {
-            linkLinesRef.current = lines;
-          },
-        });
+        if (overviewRef.current) {
+          paintOverview(
+            ctx,
+            sceneRef.current,
+            viewRef.current,
+            { ...size, height: size.height - clipShiftRef.current },
+            paletteRef.current!,
+            dpr,
+          );
+        } else {
+          paintScene(ctx, sceneRef.current, viewRef.current, size, paletteRef.current!, dpr, {
+            onLinksDrawn: (lines) => {
+              linkLinesRef.current = lines;
+            },
+          });
+        }
         dirtyRef.current = false;
+        const scene = sceneRef.current;
+        if (extentRef.current?.of !== scene.activities) {
+          extentRef.current = {
+            of: scene.activities,
+            extent: worldExtent(scene.activities, scene.dataDate),
+          };
+        }
+        const off =
+          !overviewRef.current && isOffPlan(extentRef.current.extent, viewRef.current, size);
+        if (off !== offPlanRef.current) {
+          offPlanRef.current = off;
+          setOffPlan(off);
+        }
+        settleAt = performance.now() + VIEW_SETTLED_MS;
+      } else if (settleAt > 0 && performance.now() > settleAt) {
+        settleAt = 0;
+        if (!overviewRef.current && fittedRef.current && size.width > 1)
+          viewCallbacksRef.current.onViewSettled?.(viewRef.current);
       }
       // Keep the date ruler pixel-synced to the same viewport snapshot the painter just used, so the
       // labels and the bars can never disagree. Early-returns unless the viewport actually moved.
@@ -2319,7 +2505,12 @@ export function TsldCanvas({
       syncAxisMarkers();
       syncGutter();
       const ictx = interactionCanvasRef.current?.getContext('2d');
-      if (ictx && interactionDirtyRef.current) {
+      if (ictx && overviewRef.current) {
+        ictx.setTransform(1, 0, 0, 1, 0, 0);
+        ictx.clearRect(0, 0, ictx.canvas.width, ictx.canvas.height);
+        syncCursorMarker(null);
+        interactionDirtyRef.current = false;
+      } else if (ictx && interactionDirtyRef.current) {
         const p = pendingRef.current;
         const overlay: InteractionOverlay = {
           live: liveGhostRect(gestureRef.current, viewRef.current),
@@ -2550,6 +2741,7 @@ export function TsldCanvas({
 
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
+      hideTip();
       viewRef.current = zoomAt(
         viewRef.current,
         pointInLayout(e, canvas).x,
@@ -2659,7 +2851,15 @@ export function TsldCanvas({
     // disarmed, so dropping it would close over a stale value.
     // `minimapActive` for the interaction-canvas reason above it: the panel mounts after the last
     // measure, and the loop's own backing-store check needs the re-inited loop to run at all.
-  }, [editing, resourceStripActive, wbsBandHeightPx, gutterWidthPx, minimapActive]);
+  }, [
+    editing,
+    resourceStripActive,
+    wbsBandHeightPx,
+    gutterWidthPx,
+    minimapActive,
+    hideTip,
+    showOverview,
+  ]);
 
   // Re-resolve the painter palette on a theme switch (`useThemeVersion` bumps) and repaint. Kept out of
   // the rAF loop's effect so the loop isn't torn down/rebuilt on a theme change (theme flips are rare).
@@ -2879,6 +3079,52 @@ export function TsldCanvas({
     onActivateBar?.(last.id);
   };
 
+  /** Name the bar under a resting pointer, or the next one at once while a name is up. */
+  const pointAtBar = (id: string | null, x: number, top: number, bottom: number): void => {
+    if (describeBar === undefined || id === null) {
+      hideTip();
+      return;
+    }
+    if (tipIdRef.current === id) return;
+    const show = (): void => {
+      tipTimerRef.current = null;
+      tipIdRef.current = id;
+      setTip({ id, x, top, bottom });
+    };
+    if (tipTimerRef.current !== null) clearTimeout(tipTimerRef.current);
+    if (tipIdRef.current !== null) show();
+    else tipTimerRef.current = setTimeout(show, BAR_TIP_DELAY_MS);
+  };
+  const overviewPoint = (e: React.MouseEvent): ReturnType<typeof overviewAt> & Point => {
+    const p = pointInLayout(e, canvasRef.current!);
+    return {
+      ...p,
+      ...overviewAt(
+        sceneRef.current.activities,
+        p,
+        viewRef.current,
+        sizeRef.current.height - clipShiftRef.current,
+        dataDate,
+      ),
+    };
+  };
+  // Escape leaves the squeezed view, as it leaves every other passing state; any key puts a name away.
+  useEffect(() => {
+    if (overview === null && tip === null) return;
+    const onKey = (e: KeyboardEvent): void => {
+      hideTip();
+      if (e.key !== 'Escape' || overview === null || e.defaultPrevented) return;
+      if (aNativeModalIsOpen()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      showOverview(null);
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [overview, tip, hideTip, showOverview]);
+  const sceneAt = sceneOrigin(wbsBandHeightPx, gutterWidthPx);
+  const tipContent = tip === null ? null : (describeBar?.(tip.id) ?? null);
+
   const column = (
     <div
       ref={columnRef}
@@ -2893,7 +3139,17 @@ export function TsldCanvas({
         bottom: COLUMN_INSET_PX + clipShift + (resourceStripActive ? RESOURCE_STRIP_HEIGHT : 0),
       }}
     >
-      {minimapActive && minimapRoom ? (
+      {overview !== null ? (
+        <div
+          data-testid="tsld-overview-note"
+          className="border-border bg-popover text-popover-foreground rounded-md border px-3 py-2 text-sm shadow-md"
+        >
+          <p>Whole plan</p>
+          <p className="text-muted-foreground">{`${String(overview)} rows. Click one to open it at reading size.`}</p>
+          <p className="text-muted-foreground">Press Fit again for the dates only.</p>
+        </div>
+      ) : null}
+      {minimapActive && minimapRoom && overview === null ? (
         <TsldMinimap
           activities={activities}
           dataDate={dataDate}
@@ -3045,6 +3301,7 @@ export function TsldCanvas({
           // A create popover is open — the canvas is inert until it commits or cancels, so an
           // in-progress name (and its ghost) is never lost to a stray drag.
           if (pending) return;
+          hideTip();
           // The right button asks for a menu (`onContextMenu`) and starts nothing.
           if (e.button === 2) return;
           drag.current = { x: e.clientX, y: e.clientY, moved: false };
@@ -3214,6 +3471,13 @@ export function TsldCanvas({
               hitTest(sceneRef.current.activities, localPoint(e), viewRef.current, dataDate) ===
                 null &&
               hitTestLink(linkLinesRef.current, localPoint(e)) !== null;
+            if (e.pointerType !== 'touch') {
+              const at = localPoint(e);
+              const over = hitTest(sceneRef.current.activities, at, viewRef.current, dataDate);
+              const bar = over === null ? undefined : activityById(over);
+              const rect = bar ? activityRect(bar, viewRef.current, dataDate) : null;
+              pointAtBar(over, at.x, rect?.y ?? 0, rect ? rect.y + rect.h : 0);
+            }
             if (!(resizeArmed || lagArmed) && canvasRef.current) {
               canvasRef.current.style.cursor = overLink ? 'pointer' : '';
             }
@@ -3306,6 +3570,7 @@ export function TsldCanvas({
           onBarMenu(id, { x: e.clientX, y: e.clientY });
         }}
         onPointerLeave={() => {
+          hideTip();
           // Drop the hover ring when the pointer leaves the surface (M4). Flag-off the ref is
           // never set, so this is a no-op — today's behaviour byte-for-byte.
           if (hoverRef.current !== null) {
@@ -3381,6 +3646,95 @@ export function TsldCanvas({
           pans; only its two occupants take events. DOM order is Tab order: canvas, minimap, cluster.
           The loop above owns the picture and the rectangle; the panel owns the selection marker and
           Today (the marks that move without a scene change). */}
+      {overview !== null ? (
+        <>
+          {/* The pointer's route only: the list beside the diagram reaches every activity by keyboard, and
+              choosing one there comes back to reading size too. */}
+          <div
+            aria-hidden="true"
+            data-testid="tsld-overview"
+            className="absolute inset-x-0 bottom-0 cursor-pointer"
+            style={originStyle(wbsBandHeightPx, gutterWidthPx)}
+            onPointerMove={(e) => {
+              const at = overviewPoint(e);
+              pointAtBar(at.id, at.x, at.y - 4, at.y + 4);
+            }}
+            onPointerLeave={hideTip}
+            onWheel={(e) => {
+              hideTip();
+              const at = overviewPoint(e);
+              const size = sizeRef.current;
+              viewRef.current = zoomAt(
+                centredOn(viewRef.current, size, null, at.lane),
+                at.x,
+                e.deltaY < 0 ? 1.1 : 1 / 1.1,
+                MAX_PX_PER_DAY,
+              );
+              showOverview(null);
+              reportZoomStop();
+            }}
+            onClick={(e) => {
+              hideTip();
+              const at = overviewPoint(e);
+              const size = sizeRef.current;
+              const near = zoomToPreset(viewRef.current, size, 'month', MAX_PX_PER_DAY);
+              viewRef.current = centredOn(
+                near.pxPerDay > viewRef.current.pxPerDay ? near : viewRef.current,
+                size,
+                at.day,
+                at.lane,
+              );
+              showOverview(null);
+              reportZoomStop();
+            }}
+          />
+          {gutterWidthPx > 0 && gutter ? (
+            <div
+              aria-hidden="true"
+              className="bg-canvas text-foreground border-border absolute bottom-0 left-0 overflow-hidden border-r text-xs"
+              style={{ top: sceneAt.top, width: gutterWidthPx }}
+            >
+              {gutter.swimlanes.map((swimlane) => (
+                <span
+                  key={swimlane.id ?? 'none'}
+                  className="absolute right-1 left-2 truncate"
+                  style={{
+                    top: `calc(${String(OVERVIEW_PAD_PX)}px + ${String((swimlane.firstLane / overview) * 100)}%)`,
+                  }}
+                >
+                  {swimlane.name ?? 'No swimlane'}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {tip !== null && tipContent !== null ? (
+        <BarTip
+          content={tipContent}
+          x={tip.x + sceneAt.left}
+          top={tip.top + sceneAt.top}
+          bottom={tip.bottom + sceneAt.top}
+        />
+      ) : null}
+      {offPlan ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="absolute left-1/2 z-10 -translate-x-1/2 shadow-md"
+          style={{ top: sceneAt.top + 12 }}
+          onClick={() => {
+            const extent = extentRef.current?.extent;
+            if (!extent) return;
+            viewRef.current = backToPlan(extent, viewRef.current, sizeRef.current);
+            dirtyRef.current = true;
+            interactionDirtyRef.current = true;
+          }}
+        >
+          Back to the plan
+        </Button>
+      ) : null}
       {columnHost === undefined ? column : columnHost ? createPortal(column, columnHost) : null}
     </div>
   );

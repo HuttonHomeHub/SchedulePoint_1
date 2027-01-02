@@ -59,6 +59,12 @@ export const WITHIN_SWIMLANES =
  */
 export const ARRANGE_BATCH_MAX = 2000;
 
+const CHOICE_NAMES: Record<ArrangeChoice, string> = {
+  overlaps: 'Fix overlaps',
+  tidy: 'Tidy',
+  relayout: 'Re-layout',
+};
+
 const count = (n: number, one: string, many: string): string =>
   `${String(n)} ${n === 1 ? one : many}`;
 
@@ -94,16 +100,24 @@ export function ArrangeDialog({
   const [picked, setPicked] = useState<ArrangeChoice | null>(null);
   const reasonId = useId();
   const bounded = search.kind === 'ready' ? search.bounded : null;
-  // Tidy is preselected unless it is bounded, in which case the option that can run is.
-  const choice: ArrangeChoice = bounded ? 'relayout' : (picked ?? 'tidy');
+  // Preselected: the smallest change that helps. Where some bars overlap that is moving those alone on a
+  // plan too large for Tidy, and Tidy elsewhere.
+  const choice: ArrangeChoice =
+    picked ??
+    (!bounded
+      ? 'tidy'
+      : search.kind === 'ready' && search.overlaps.changes.length > 0
+        ? 'overlaps'
+        : 'relayout');
 
   const ready = search.kind === 'ready' ? search : null;
-  const outcome = ready ? (choice === 'tidy' ? ready.tidy : ready.relayout) : null;
+  const outcome = ready ? ready[choice] : null;
   const moves = outcome?.changes.length ?? 0;
   // An already-arranged diagram: said once, in the status, rather than as two options each saying
   // "nothing would move" and leaving the planner to work out that the dialog has nothing for them.
   const nothingToDo =
     ready !== null &&
+    ready.overlaps.changes.length === 0 &&
     (ready.tidy?.changes.length ?? 0) === 0 &&
     ready.relayout.changes.length === 0;
 
@@ -155,10 +169,10 @@ export function ArrangeDialog({
               ? nothingToDo
                 ? bounded
                   ? 'Already packed: Re-layout would move nothing.'
-                  : 'Already arranged: neither option would move anything.'
+                  : 'Already arranged: no option would move anything.'
                 : bounded
-                  ? 'Re-layout is ready.'
-                  : 'Both options are ready.'
+                  ? 'Fix overlaps and Re-layout are ready.'
+                  : 'All three options are ready.'
               : ''}
         </p>
 
@@ -168,11 +182,17 @@ export function ArrangeDialog({
           onChange={setPicked}
           options={[
             {
+              value: 'overlaps',
+              title: 'Fix overlaps',
+              description:
+                'Move only the activities that overlap another, each to the nearest lane with room.',
+              figures: ready ? arrangeFigures(ready.overlaps, withinSwimlanes) : null,
+            },
+            {
               value: 'tidy',
               title: 'Tidy',
-              description: withinSwimlanes
-                ? 'Improve the lanes you have, in this order: remove overlaps, then links hidden behind bars, then crossings.'
-                : 'Improve the lanes you have, in this order: remove overlaps, then links hidden behind bars, then crossings. It never adds lanes.',
+              description:
+                'Improve the lanes you have, in this order: remove overlaps, then links hidden behind bars, then crossings. It adds a lane only where an overlap needs one.',
               figures: ready?.tidy ? arrangeFigures(ready.tidy, withinSwimlanes) : null,
               disabled: bounded !== null,
               disabledReason: bounded
@@ -184,7 +204,7 @@ export function ArrangeDialog({
               title: 'Re-layout',
               description: bounded
                 ? 'Pack the lanes again by time, so no two activities overlap in a lane.'
-                : `Tries several fresh starting layouts and keeps the best, improving each in the same order as Tidy. ${withinSwimlanes ? 'It may add lanes inside a swimlane.' : 'It may use as many lanes as the diagram has now.'} On a large plan it can take noticeably longer than Tidy.`,
+                : `Tries several fresh starting layouts and keeps the best, improving each in the same order as Tidy. ${withinSwimlanes ? 'It may add lanes inside a swimlane.' : 'It may use as many lanes as the diagram has now, or as many as it takes to clear the overlaps.'} On a large plan it can take noticeably longer than Tidy.`,
               figures: ready ? arrangeFigures(ready.relayout, withinSwimlanes) : null,
             },
           ]}
@@ -216,7 +236,7 @@ export function ArrangeDialog({
           >
             {pending
               ? 'Arranging…'
-              : `${choice === 'tidy' ? 'Tidy' : 'Re-layout'}${moves > 0 ? `: move ${count(moves, 'activity', 'activities')}` : ''}`}
+              : `${CHOICE_NAMES[choice]}${moves > 0 ? `: move ${count(moves, 'activity', 'activities')}` : ''}`}
           </Button>
         </div>
       </div>

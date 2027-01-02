@@ -330,6 +330,9 @@ function rowLens(name: string): HTMLElement {
   return screen.getByRole('button', { name });
 }
 
+// A plan's diagram is remembered on the device, and every case here opens the same plan.
+afterEach(() => localStorage.clear());
+
 describe('ToolbarPlanWorkspace (ADR-0031 canvas-maximal layout)', () => {
   it('renders the two command rows over the canvas', () => {
     renderScreen();
@@ -1434,8 +1437,6 @@ describe('the host follows the lens state for swimlanes (swimlanes M2-T2)', () =
 describe('the Swimlanes lens row says why it is shut (swimlanes M2-T2)', () => {
   function openRow(): HTMLElement {
     fireEvent.click(screen.getByRole('button', { name: /^View/ }));
-    const structure = screen.getByRole('button', { name: /^Structure/ });
-    if (structure.getAttribute('aria-expanded') === 'false') fireEvent.click(structure);
     return screen.getByRole('checkbox', { name: 'Swimlanes' });
   }
 
@@ -1565,8 +1566,6 @@ describe('a failed swimlane list is said over the diagram, with a retry', () => 
     };
     renderScreen();
     fireEvent.click(screen.getByRole('button', { name: /^View/ }));
-    const structure = screen.getByRole('button', { name: /^Structure/ });
-    if (structure.getAttribute('aria-expanded') === 'false') fireEvent.click(structure);
     const box = screen.getByRole('checkbox', { name: 'Swimlanes' });
     const described = (box.getAttribute('aria-describedby') ?? '')
       .split(' ')
@@ -1593,8 +1592,6 @@ describe('the Set up / Manage swimlanes command in View ▾ (swimlanes M2-T9)', 
   function openStructure(): void {
     renderScreen();
     fireEvent.click(screen.getByRole('button', { name: /^View/ }));
-    const structure = screen.getByRole('button', { name: /^Structure/ });
-    if (structure.getAttribute('aria-expanded') === 'false') fireEvent.click(structure);
   }
 
   it('says Set up swimlanes… when none exist and opens the setup dialog, not the checkbox', async () => {

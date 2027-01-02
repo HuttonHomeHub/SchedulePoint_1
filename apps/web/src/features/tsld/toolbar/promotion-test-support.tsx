@@ -69,6 +69,9 @@ export function readDeck(ctx: TsldToolbarContext): Reading {
   for (const { from, open } of MENUS) {
     const trigger = open(ctx);
     fireEvent.click(trigger);
+    // What a plan cannot use is folded at the foot of View ▾, and it is still a row of the menu.
+    for (const fold of screen.queryAllByRole('button', { name: /^Not available now/ }))
+      fireEvent.click(fold);
     menus[from] = openPanelRows();
     fireEvent.click(trigger);
     // A popover leaves with a second press; a menu needs Escape. Either way the next one starts shut.

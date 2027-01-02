@@ -14,6 +14,7 @@ import { useCoalescedNudge } from '../interaction/use-coalesced-nudge';
 import { useCoalescedPluralNudge } from '../interaction/use-coalesced-plural-nudge';
 import { useSwimlaneEditing } from '../interaction/use-swimlane-editing';
 import { arrangeOfferMessage, computeLaneArrangement } from '../model/arrange-lanes';
+import { barTipFor } from '../model/bar-tip';
 import { clampLaneDelta, isNoOp } from '../model/bulk-move';
 import {
   addAll,
@@ -98,6 +99,7 @@ import {
   slackByDependencyId,
   type LinkGap,
   type Point,
+  type Viewport,
 } from '../render/render-model';
 import type { ResourceStripSnapshot } from '../render/resource-strip';
 import { drawnSpanPlacement, rollForwardToWorkingDay } from '../render/snap';
@@ -110,6 +112,7 @@ import { useTsldCanvasUiState, type TsldCanvasUiState } from '../toolbar/use-tsl
 import { useRecalcOutcomeAnnouncer } from '../use-recalc-outcome-announcer';
 
 import { ArrangeSearchDialog } from './ArrangeDialog';
+import type { BarTipContent } from './BarTip';
 import { BulkSelectionBar } from './BulkSelectionBar';
 import { CanvasModeBand, modeStatementText, type CanvasModeStatement } from './CanvasModeBand';
 import { CreateActivityPopover } from './CreateActivityPopover';
@@ -689,6 +692,13 @@ export interface TsldPanelProps {
   onToggleFloatPaths?: ((activity: ActivitySummary) => void) | undefined;
 }
 
+/** What an arrangement says it did. */
+const ARRANGED: Record<ArrangeChoice, string> = {
+  overlaps: 'Cleared the overlaps',
+  tidy: 'Tidied the diagram',
+  relayout: 'Re-laid out the diagram',
+};
+
 interface PendingSpan {
   startDriverId: string;
   finishDriverId: string;
@@ -903,6 +913,7 @@ export function TsldPanel({
     setLoeStartId,
     lensState,
     navState,
+    viewMemory,
   } = canvasUi ?? ownCanvasUi;
   const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
   /** A level of effort whose two ends are picked and whose name is being typed. */
@@ -2386,6 +2397,17 @@ export function TsldPanel({
     );
   };
 
+  const describeBar = (id: string): BarTipContent | null => {
+    const activity = activities.find((a) => a.id === id);
+    return activity ? barTipFor(activity, barDateSource) : null;
+  };
+  const announceOverview = (rows: number | null): void =>
+    announce(
+      rows === null
+        ? 'Rows back at reading size.'
+        : `Showing all ${String(rows)} rows. Press Fit again for the dates only.`,
+    );
+
   const selectEvery = (): void => {
     const next = replaceAll(activities.map((a) => a.id));
     setSelection(next);
@@ -3004,9 +3026,7 @@ export function TsldPanel({
         if (result.conflict) showConflict(result.conflict);
         if (result.applied) {
           const n = outcome.changes.length;
-          announce(
-            `${choice === 'tidy' ? 'Tidied' : 'Re-laid out'} the diagram; ${n} ${n === 1 ? 'activity' : 'activities'} moved.`,
-          );
+          announce(`${ARRANGED[choice]}; ${n} ${n === 1 ? 'activity' : 'activities'} moved.`);
         }
       })
       .catch((err: unknown) => {
@@ -4044,6 +4064,15 @@ export function TsldPanel({
               // receives `undefined` and builds the scene it always built.
               selectedIds={selection.ids.length > 1 ? selection.ids : undefined}
               fitSignal={fitSignal}
+              viewKey={viewMemory?.planId}
+              {...(viewMemory
+                ? {
+                    restoreView: () => viewMemory.restore(dataDate),
+                    onViewSettled: (view: Viewport) => viewMemory.remember(view, dataDate),
+                  }
+                : {})}
+              onOverviewChange={announceOverview}
+              describeBar={describeBar}
               editing={editingEnabled}
               mode={mode}
               createType={createType}

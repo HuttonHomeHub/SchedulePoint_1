@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react';
 import type { TsldToolbarContext } from '../tsld-toolbar-context';
 
 import type { TsldCanvasHandle } from '@/features/tsld/components/TsldCanvas';
-import type { FilterAttr } from '@/features/tsld/render/lenses';
+import { isFilterActive, type FilterAttr } from '@/features/tsld/render/lenses';
 import {
   type MatchHit,
   orderedMatches,
@@ -29,6 +29,8 @@ export interface SearchNavigation {
   readonly matchHits: readonly MatchHit[];
   /** The read-out the visible status chip renders; null while it is hidden. */
   readonly searchStatus: TsldToolbarContext['searchStatus'];
+  /** A search or filter is on and nothing matches it. */
+  readonly noMatches: boolean;
   /** Jump to the next / previous match: centre, select, announce. */
   readonly goToMatch: TsldToolbarContext['goToMatch'];
   /** The matched ids as a set — the shape both views consume (M4). Derived from `matchHits`, so it
@@ -77,6 +79,9 @@ export function useSearchNavigation(args: {
     return { total: matchHits.length, index: at === -1 ? null : at + 1 };
   }, [matchHits, searchCursorId]);
 
+  const noMatches =
+    matchHits.length === 0 && activities.length > 0 && isFilterActive(filterQuery, filterAttrs);
+
   const goToMatch = useCallback<TsldToolbarContext['goToMatch']>(
     (direction) => {
       if (matchHits.length === 0) return;
@@ -88,7 +93,10 @@ export function useSearchNavigation(args: {
       // reveal-on-select pan is a no-op because the bar is already centred. An unscheduled activity
       // has no date to centre on: it is still selected and announced, it just does not pan, which is
       // the honest behaviour rather than a jump to an arbitrary day.
-      if (hit.earlyStart) canvasControlRef.current?.centerOnDate(hit.earlyStart);
+      // On the bar as it is drawn: a placed one is not on its early dates, and they led to empty canvas.
+      const control = canvasControlRef.current;
+      if (control && !control.centerOnActivity(hit.id) && hit.earlyStart)
+        control.centerOnDate(hit.earlyStart);
       // `focusListbox: false` — the planner is still in the search field; moving focus out would end
       // the search after one match (M1 AC: focus never moves).
       requestSelectActivity(hit.id, { focusListbox: false });
@@ -139,5 +147,5 @@ export function useSearchNavigation(args: {
     requestFocusDiagram,
   ]);
 
-  return { matchHits, searchStatus, goToMatch, matchedIds, escapeSearchField };
+  return { matchHits, searchStatus, noMatches, goToMatch, matchedIds, escapeSearchField };
 }

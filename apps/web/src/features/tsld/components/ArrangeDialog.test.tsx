@@ -34,7 +34,20 @@ const RELAYOUT: ArrangeOutcome = {
   before: obj({ occluded: 58, crossings: 360, rows: 21 }),
   after: obj({ occluded: 30, crossings: 250, rows: 19 }),
 };
-const READY: ArrangeSearchState = { kind: 'ready', tidy: TIDY, relayout: RELAYOUT, bounded: null };
+const OVERLAPS: ArrangeOutcome = {
+  changes: [{ id: 'a', laneIndex: 2 }],
+  before: obj({ overlaps: 1, rows: 21 }),
+  after: obj({ rows: 21 }),
+};
+/** Nothing overlaps, the usual case once a plan has been arranged. */
+const NO_OVERLAPS: ArrangeOutcome = { changes: [], before: obj(), after: obj() };
+const READY: ArrangeSearchState = {
+  kind: 'ready',
+  overlaps: NO_OVERLAPS,
+  tidy: TIDY,
+  relayout: RELAYOUT,
+  bounded: null,
+};
 
 function renderDialog(
   search: ArrangeSearchState,
@@ -57,7 +70,7 @@ function renderDialog(
 }
 
 const confirmButton = (): HTMLElement =>
-  screen.getByRole('button', { name: /^(Tidy|Re-layout|Arranging)/ });
+  screen.getByRole('button', { name: /^(Fix overlaps|Tidy|Re-layout|Arranging)/ });
 
 describe('ArrangeDialog', () => {
   it('while computing, says so politely and shades Confirm with the reason linked', () => {
@@ -145,6 +158,29 @@ describe('ArrangeDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith('tidy', TIDY);
   });
 
+  it('offers Fix overlaps on any plan, and confirms moving those alone', () => {
+    const onConfirm = renderDialog({ ...READY, overlaps: OVERLAPS });
+    const fix = screen.getByRole('radio', { name: 'Fix overlaps' });
+    expect(fix).toHaveAccessibleDescription(/Overlaps\s*1 → 0/);
+    fireEvent.click(fix);
+    fireEvent.click(screen.getByRole('button', { name: 'Fix overlaps: move 1 activity' }));
+    expect(onConfirm).toHaveBeenCalledWith('overlaps', OVERLAPS);
+  });
+
+  it('preselects Fix overlaps on a plan too large for Tidy that has some', () => {
+    renderDialog({
+      kind: 'ready',
+      overlaps: OVERLAPS,
+      tidy: null,
+      relayout: RELAYOUT,
+      bounded: { drawn: 2175, limit: 300 },
+    });
+    expect(screen.getByRole('radio', { name: 'Fix overlaps' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+  });
+
   it('confirms Re-layout once it is chosen', () => {
     const onConfirm = renderDialog(READY);
     fireEvent.click(screen.getByRole('radio', { name: 'Re-layout' }));
@@ -176,15 +212,16 @@ describe('ArrangeDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
-  it('says once that the diagram is already arranged when neither option would move anything', () => {
+  it('says once that the diagram is already arranged when no option would move anything', () => {
     renderDialog({
       kind: 'ready',
+      overlaps: NO_OVERLAPS,
       tidy: { ...TIDY, changes: [], after: TIDY.before },
       relayout: { ...RELAYOUT, changes: [], after: RELAYOUT.before },
       bounded: null,
     });
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Already arranged: neither option would move anything.',
+      'Already arranged: no option would move anything.',
     );
     expect(confirmButton()).toHaveAttribute('aria-disabled', 'true');
   });
@@ -192,6 +229,7 @@ describe('ArrangeDialog', () => {
   it('when bounded, shades Tidy with the reason and preselects Re-layout', () => {
     renderDialog({
       kind: 'ready',
+      overlaps: NO_OVERLAPS,
       tidy: null,
       relayout: RELAYOUT,
       bounded: { drawn: 450, limit: 300 },
@@ -213,6 +251,7 @@ describe('ArrangeDialog', () => {
   it('when bounded and already packed, does not claim Tidy would find nothing', () => {
     renderDialog({
       kind: 'ready',
+      overlaps: NO_OVERLAPS,
       tidy: null,
       relayout: { ...RELAYOUT, changes: [], after: RELAYOUT.before },
       bounded: { drawn: 450, limit: 300 },
@@ -267,7 +306,7 @@ describe('ArrangeDialog', () => {
   it('off swimlanes keeps the lane wording and the figure called Lanes', () => {
     renderDialog(READY);
     expect(screen.getByRole('radio', { name: 'Tidy' })).toHaveAccessibleDescription(
-      /It never adds lanes/,
+      /adds a lane only where an overlap needs one/,
     );
     expect(screen.getAllByText('Lanes').length).toBeGreaterThan(0);
     expect(screen.queryByText('Lanes in total')).not.toBeInTheDocument();
