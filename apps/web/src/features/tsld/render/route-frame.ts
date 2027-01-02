@@ -206,7 +206,8 @@ export function routeFrame(
         const anchor = walkedSucc ? anchors.succ : anchors.pred;
         const point: Point = { x: anchor.x, y: anchor.y };
         if (edge.id !== undefined && edge.id === scene.activeLagId) out.activeLagHandle = point;
-        else lagHandlePoints.push(point);
+        // Not on a link that has receded: the dots were the darkest marks left on a faded diagram.
+        else if (!receded) lagHandlePoints.push(point);
       }
     }
     const from = anchors.pred;
