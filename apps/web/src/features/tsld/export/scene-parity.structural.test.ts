@@ -53,6 +53,8 @@ const EXPORT = join(SRC, 'features/tsld/toolbar/commands/use-diagram-image.ts');
  * enumeration attached, rather than resolved by a sentence here.
  */
 const SCREEN_ONLY: Record<string, string> = {
+  selectedLinkId:
+    'The link whose card is open: a highlight for the reader at the screen, like a selection.',
   selectedId: 'a selection is a live interaction; a delivered picture has no selected bar',
   selectedIds: 'as selectedId — the plural selection (ADR-0080) is interaction state',
   showEdgeHandles: 'edge handles are grab targets, and paper has no pointer',

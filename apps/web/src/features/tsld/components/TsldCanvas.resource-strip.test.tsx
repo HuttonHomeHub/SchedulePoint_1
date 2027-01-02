@@ -177,6 +177,7 @@ describe('TsldCanvas resource strip (Stage E, ADR-0049)', () => {
         expect.anything(),
         expect.anything(),
         expect.anything(),
+        expect.anything(),
       ),
     );
   });

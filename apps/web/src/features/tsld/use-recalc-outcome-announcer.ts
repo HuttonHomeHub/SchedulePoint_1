@@ -6,8 +6,8 @@ import { formatCalendarDate } from '@/lib/format-date';
 /** The values a settle is judged against — captured when an edit is noted, compared when it settles. */
 interface OutcomeBaseline {
   activityId: string;
-  earlyStart: string | null;
-  earlyFinish: string | null;
+  visualEffectiveStart: string | null;
+  visualEffectiveFinish: string | null;
   projectFinish: string | null;
 }
 
@@ -94,8 +94,8 @@ export function useRecalcOutcomeAnnouncer({
     const activity = rows.find((a) => a.id === activityId);
     baselineRef.current = {
       activityId,
-      earlyStart: activity?.earlyStart ?? null,
-      earlyFinish: activity?.earlyFinish ?? null,
+      visualEffectiveStart: activity?.visualEffectiveStart ?? null,
+      visualEffectiveFinish: activity?.visualEffectiveFinish ?? null,
       projectFinish: finish,
     };
   }, []);
@@ -115,13 +115,14 @@ export function useRecalcOutcomeAnnouncer({
     const sentences: string[] = [];
     if (
       activity &&
-      activity.earlyStart !== null &&
-      activity.earlyFinish !== null &&
-      (activity.earlyStart !== baseline.earlyStart || activity.earlyFinish !== baseline.earlyFinish)
+      activity.visualEffectiveStart !== null &&
+      activity.visualEffectiveFinish !== null &&
+      (activity.visualEffectiveStart !== baseline.visualEffectiveStart ||
+        activity.visualEffectiveFinish !== baseline.visualEffectiveFinish)
     ) {
       sentences.push(
-        `“${activity.name}” now ${formatCalendarDate(activity.earlyStart)} to ${formatCalendarDate(
-          activity.earlyFinish,
+        `“${activity.name}” now ${formatCalendarDate(activity.visualEffectiveStart)} to ${formatCalendarDate(
+          activity.visualEffectiveFinish,
         )}.`,
       );
     }

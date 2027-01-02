@@ -21,18 +21,20 @@ const key = activityKeys.listByPlan('acme', 'pl1');
 function setup(canRecalc: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const spies = { notify: vi.fn(), record: vi.fn(), announce: vi.fn() };
+  const first: { at: string | null; own: number; running?: boolean } = { at: '1', own: 0 };
   const view = renderHook(
-    (props: { at: string | null; own: number }) =>
+    (props: typeof first) =>
       useProgressFollow({
         orgSlug: 'acme',
         planId: 'pl1',
         plan: { scheduleComputedAt: props.at } as PlanSummary,
         canRecalc,
         ownRecalculations: props.own,
+        recalculating: props.running ?? false,
         ...spies,
       }),
     {
-      initialProps: { at: '1', own: 0 },
+      initialProps: first,
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),
@@ -90,6 +92,8 @@ describe('useProgressFollow', () => {
     const { result, rerender, client } = setup(true);
     client.setQueryData<ActivitySummary[]>(key, [before]);
     const invalidate = vi.spyOn(client, 'invalidateQueries');
+    // Its new time is read while it is still running, and the count follows.
+    rerender({ at: '2', own: 0, running: true });
     rerender({ at: '2', own: 1 });
     await Promise.resolve();
     expect(invalidate).not.toHaveBeenCalled();

@@ -29,16 +29,22 @@ import { computeSchedule, levelSchedule, type EngineAssignment } from './index';
  * its hash was replaced (`docs/specs/milestone-cross-calendar/levelling-hash-evidence.md`). What differs is only in-memory instants on this plan's 14 milestones (11 start,
  * 3 finish): `passOnStartInstant` and `passOnFinishInstant` with Pass C off, and with it on also
  * `leveledStartInstant`. No date, offset, float, flag or summary moved in any of the eight.
+ *
+ * **Regenerated again on 2027-01-01, from the engine at the parent commit and never from the one under test.**
+ * A level of effort is now drawn over what it spans, as drawn; on this plan, where nothing is placed, that
+ * moved 12 of its 14 from two days off onto their own early dates. Its four drawn fields are left out of the
+ * hash on those rows alone ({@link LOE_DRAWN}), and the parent's output hashed that way equals this one's in
+ * all eight, so nothing else moved.
  */
 const FROZEN: Record<string, string> = {
-  'hot8 off': 'a15a69a97fd54fbbb79f49c34334dd55ad161df35b368a11b965954fb02f6ce8',
-  'hot8 on': '0b89496ba1c2804e6bacaa35310e97902520c01469c8677118296fc50e559dca',
-  'hot3 off': '67f60b10cad8bbc908a2fb9b4c6202985a87d8718e2cf05896ce0cf8af01359c',
-  'hot3 on': '75c4a28913a13071750d3619e173c9b8c2239c664dbdb3d059eed5abb01ef31d',
-  'scale8 off': '10207b579bea982dbc764c4bce5b569ee1461198e149fb795853fd9e82624bce',
-  'scale8 on': '23e06585377864d6dfd4a7d042e8b2cfc6b0ffdc4d05dd1b4bc9501f28ed81bf',
-  'scale2 off': '20b3859106e43e11328b35efcac8783d3cd8822f392ca2cbd20b5937b1427d7d',
-  'scale2 on': '510bdfe57978fd1c9b5579fe25f1ed016c94c73f9315dfbc69e34e94a7a5692a',
+  'hot8 off': 'af9243e7edf0025f9e95ceacd86dba6eeeef38541e94a40777e4acb3dbc4ca22',
+  'hot8 on': 'ec8d3df9b211c3535e1f9c38529d88d261880c9cd2e459cfd6145bbeaad73858',
+  'hot3 off': '12d8f7f4aeaa8524a73f04022485eff0c871c01f2285e1b0ba8ee2ba63ac90cd',
+  'hot3 on': 'e1b0ee23eaa76e5a07077e32e393b819f4ee785f99e8aaca07fe7973a0d4437f',
+  'scale8 off': 'e9d466d40e821955329ed60fe182bef0321d2eda88f1bf337070a185f31e312d',
+  'scale8 on': 'e93659e5a8657f07f0072586f7141926054998d0772bab1452aedd1bafcdd74a',
+  'scale2 off': '1c1eef063b8e7fbe7f28a43f5d6084788fed0d96c228eb1bef2b4c2c03f6f114',
+  'scale2 on': '6ece9613b69419b295f387200315d208bd870466eb8c97a2e1fc64e443fab00d',
 };
 
 /**
@@ -85,6 +91,24 @@ function withFinishedWorkCritical(output: Output, finished: ReadonlySet<string>)
   };
 }
 
+/** Where a level of effort is drawn: presentation, and the one thing these hashes no longer hold. */
+const LOE_DRAWN = [
+  'placedStartOffset',
+  'placedFinishOffset',
+  'visualEffectiveStart',
+  'visualEffectiveFinish',
+];
+function withoutLoeDrawn(output: Output, loes: ReadonlySet<string>): object {
+  return {
+    ...output,
+    results: output.results.map((result) =>
+      loes.has(result.activityId)
+        ? Object.fromEntries(Object.entries(result).filter(([key]) => !LOE_DRAWN.includes(key)))
+        : result,
+    ),
+  };
+}
+
 describe('levelSchedule — hot-resource and scale-plan output is byte-identical to before M2.5', () => {
   const spec = scaleSpec({ activities: 2000 });
   const { activities, edges, options } = specToEngineInput(spec);
@@ -96,6 +120,8 @@ describe('levelSchedule — hot-resource and scale-plan output is byte-identical
   };
   const network = computeSchedule(activities, edges, options);
   const finished = new Set(activities.filter((a) => a.actualFinish != null).map((a) => a.id));
+
+  const loes = new Set(activities.filter((a) => a.type === 'LEVEL_OF_EFFORT').map((a) => a.id));
 
   const hotAssignments: EngineAssignment[] = activities
     .filter(
@@ -132,7 +158,10 @@ describe('levelSchedule — hot-resource and scale-plan output is byte-identical
           expect(
             createHash('sha256')
               .update(
-                JSON.stringify(withFinishedWorkCritical(output, finished), withoutDerivedDuration),
+                JSON.stringify(
+                  withoutLoeDrawn(withFinishedWorkCritical(output, finished), loes),
+                  withoutDerivedDuration,
+                ),
               )
               .digest('hex'),
           ).toBe(FROZEN[key]);

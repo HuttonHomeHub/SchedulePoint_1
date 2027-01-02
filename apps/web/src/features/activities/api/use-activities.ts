@@ -17,7 +17,7 @@ import {
   type ProgressFormValues,
 } from '../schemas/activity-schemas';
 
-import { apiFetch, apiFetchAllPages, apiFetchEnvelope } from '@/lib/api/client';
+import { apiFetch, apiFetchAllPages, apiFetchEnvelope, PLAN_ROWS_PAGE } from '@/lib/api/client';
 import { majorInputToMinor } from '@/lib/format-money';
 import {
   activityHistoryKeys,
@@ -32,15 +32,33 @@ export { activityKeys };
  * The list-plus-detail invalidation a **single-activity** write settles into: the plan's
  * activities list (dates/lane/version moved) and that one activity's detail. Returned so the
  * mutation's `onSettled` can await it (#24e — the shared shape across update/reposition/progress).
+ *
+ * **Given the saved row, the list is not read again.** The row goes straight into it, version
+ * included, so the next edit of the same bar is never refused as out of date while a large plan
+ * reloads (app review area 3, finding 1). Whatever else the edit moves arrives with the recalculation,
+ * which reads the list itself. A list already being read may predate the save, so then it is re-read.
  */
 function invalidateActivity(
   queryClient: QueryClient,
   orgSlug: string,
   planId: string,
   activityId: string,
+  saved?: ActivitySummary,
 ): Promise<unknown> {
+  const listKey = activityKeys.listByPlan(orgSlug, planId);
+  const held = queryClient.getQueryData<ActivitySummary[]>(listKey);
+  const placed =
+    saved !== undefined &&
+    held?.some((row) => row.id === saved.id) === true &&
+    queryClient.isFetching({ queryKey: listKey }) === 0;
+  if (placed) {
+    queryClient.setQueryData<ActivitySummary[]>(listKey, (rows) =>
+      // Merged, not replaced: a save's answer leaves out what only the list sends (an activity's codes).
+      rows?.map((row) => (row.id === saved.id ? { ...row, ...saved } : row)),
+    );
+  }
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: activityKeys.listByPlan(orgSlug, planId) }),
+    placed ? null : queryClient.invalidateQueries({ queryKey: listKey }),
     queryClient.invalidateQueries({ queryKey: activityKeys.detail(orgSlug, activityId) }),
     // The write recorded an entry (ADR-0174), so a History tab that is open, or opens next, reads it.
     queryClient.invalidateQueries({
@@ -230,7 +248,10 @@ export function activitiesQueryOptions(orgSlug: string, planId: string) {
     // page silently hides activities and their links (a large imported plan showed ~20 of 144 with no
     // logic drawn). Page through every activity via the shared cursor helper.
     queryFn: () =>
-      apiFetchAllPages<ActivitySummary>(`/organizations/${orgSlug}/plans/${planId}/activities`),
+      apiFetchAllPages<ActivitySummary>(
+        `/organizations/${orgSlug}/plans/${planId}/activities`,
+        PLAN_ROWS_PAGE,
+      ),
   });
 }
 
@@ -308,9 +329,9 @@ export function useUpdateActivity(orgSlug: string, planId: string) {
     // A definition edit can change the duration, which (ADR-0040) recomputes the driving assignment's
     // units/rate server-side — so refresh this activity's assignments too, alongside the list + detail,
     // in case the resource editor holds a now-stale row. A no-op unless that query is mounted.
-    onSettled: (_data, _error, input) =>
+    onSettled: (saved, _error, input) =>
       Promise.all([
-        invalidateActivity(queryClient, orgSlug, planId, input.activityId),
+        invalidateActivity(queryClient, orgSlug, planId, input.activityId, saved),
         queryClient.invalidateQueries({
           queryKey: assignmentKeys.listByActivity(orgSlug, input.activityId),
         }),
@@ -340,9 +361,9 @@ export function useUpdateActivityFields(orgSlug: string, planId: string) {
         method: 'PATCH',
         body: JSON.stringify({ ...input.patch, version: input.version }),
       }),
-    onSettled: (_data, _error, input) =>
+    onSettled: (saved, _error, input) =>
       Promise.all([
-        invalidateActivity(queryClient, orgSlug, planId, input.activityId),
+        invalidateActivity(queryClient, orgSlug, planId, input.activityId, saved),
         queryClient.invalidateQueries({
           queryKey: assignmentKeys.listByActivity(orgSlug, input.activityId),
         }),
@@ -379,8 +400,8 @@ export function useSetActivityVisualStart(orgSlug: string, planId: string) {
           version: input.version,
         }),
       }),
-    onSettled: (_data, _error, input) =>
-      invalidateActivity(queryClient, orgSlug, planId, input.activityId),
+    onSettled: (saved, _error, input) =>
+      invalidateActivity(queryClient, orgSlug, planId, input.activityId, saved),
   });
 }
 
@@ -398,8 +419,8 @@ export function useRepositionLane(orgSlug: string, planId: string) {
         method: 'PATCH',
         body: JSON.stringify({ laneIndex: input.laneIndex, version: input.version }),
       }),
-    onSettled: (_data, _error, input) =>
-      invalidateActivity(queryClient, orgSlug, planId, input.activityId),
+    onSettled: (saved, _error, input) =>
+      invalidateActivity(queryClient, orgSlug, planId, input.activityId, saved),
   });
 }
 

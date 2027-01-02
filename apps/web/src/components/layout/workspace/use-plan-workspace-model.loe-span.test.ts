@@ -167,13 +167,14 @@ describe('usePlanWorkspaceModel.createLoeSpan', () => {
       outcome = await result.current.createLoeSpan({
         startDriverId: 'start',
         finishDriverId: 'finish',
+        name: 'Site supervision',
       });
     });
 
     expect(outcome).toEqual({ applied: true, conflict: null });
     // The LOE is created (duration derived → 0) in its start driver's lane.
     expect(h.createPlaced).toHaveBeenCalledExactlyOnceWith({
-      name: 'Level of effort',
+      name: 'Site supervision',
       type: 'LEVEL_OF_EFFORT',
       durationDays: 0,
       laneIndex: 0,
@@ -197,7 +198,11 @@ describe('usePlanWorkspaceModel.createLoeSpan', () => {
   it('the single recorded command undoes the LOE (its edges cascade with it)', async () => {
     const { result } = renderHook(() => usePlanWorkspaceModel('acme', 'p1'), { wrapper });
     await act(async () => {
-      await result.current.createLoeSpan({ startDriverId: 'start', finishDriverId: 'finish' });
+      await result.current.createLoeSpan({
+        startDriverId: 'start',
+        finishDriverId: 'finish',
+        name: 'Site supervision',
+      });
     });
 
     const command = h.record.mock.calls[0]![0];
@@ -237,6 +242,7 @@ describe('usePlanWorkspaceModel.createLoeSpan', () => {
       outcome = await result.current.createLoeSpan({
         startDriverId: 'start',
         finishDriverId: 'finish',
+        name: 'Site supervision',
       });
     });
 
@@ -259,6 +265,7 @@ describe('usePlanWorkspaceModel.createLoeSpan', () => {
       outcome = await result.current.createLoeSpan({
         startDriverId: 'start',
         finishDriverId: 'finish',
+        name: 'Site supervision',
       });
     });
 
@@ -278,6 +285,7 @@ describe('usePlanWorkspaceModel.createLoeSpan', () => {
       outcome = await result.current.createLoeSpan({
         startDriverId: 'start',
         finishDriverId: 'finish',
+        name: 'Site supervision',
       });
     });
 

@@ -6,11 +6,12 @@ session can carry on. Start at "Where we are".
 
 ## Where we are
 
-| Step                         | State                                                                                                                                                |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. The map                   | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                                                     |
-| 2. Area 1, Import and export | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                                                                            |
-| 3. Area 2, Progress          | Reviewed: [findings](02-progress.md). Done: #1477, all but 4. The weekly sheet (4) is built on `claude/weekly-progress-sheet`, for the owner to try. |
+| Step                                          | State                                                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. The map                                    | Done. The owner agreed the order below on 2027-01-01, and to carry on without the November list.                                                       |
+| 2. Area 1, Import and export                  | Reviewed: [findings](01-import-export.md). Done: #1476, all but 9 and 11.                                                                              |
+| 3. Area 2, Progress                           | Reviewed: [findings](02-progress.md). Done: #1477, and #1478 for the weekly update sheet (4).                                                          |
+| 4. Area 3, Logic diagram: drawing and linking | Reviewed: [findings](03-drawing-and-linking.md). All sixteen fixed on `claude/app-review-diagram`, **waiting for the owner to try them** on port 3003. |
 
 ## How each area is done
 

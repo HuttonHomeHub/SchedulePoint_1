@@ -548,6 +548,52 @@ describe('computeSchedule — effective-Visual pass, a placement is inert agains
 });
 
 /**
+ * App review area 3, finding 6: a level of effort or a summary nobody has placed covers what it spans as
+ * DRAWN. Read from Pass 1 it stopped where its activities would have been had nobody moved them.
+ */
+describe('computeSchedule — a derived bar covers what it spans, as drawn', () => {
+  const loe: EngineActivity = { id: 'H', durationMinutes: 0, type: 'LEVEL_OF_EFFORT' };
+  const summary: EngineActivity = { id: 'S', durationMinutes: 0, type: 'WBS_SUMMARY' };
+  const plan = (placed: string | null) =>
+    run(
+      [
+        task('A', 5, { parentId: 'S' }),
+        task('B', 5, { parentId: 'S', ...(placed ? { visualStart: placed } : {}) }),
+        loe,
+        summary,
+      ],
+      [edge('A', 'H', 'SS'), edge('H', 'B', 'FF')],
+    );
+
+  it.each(['H', 'S'])('%s reaches the finish of an activity placed later', (id) => {
+    const { byId } = plan('2026-01-21');
+    expect(byId.get('B')!.visualEffectiveFinish).toBe('2026-01-25');
+    expect(byId.get(id)!.visualEffectiveStart).toBe('2026-01-01');
+    expect(byId.get(id)!.visualEffectiveFinish).toBe('2026-01-25');
+    // Its stated length is the bar's: 25 days of a calendar that works round the clock.
+    expect(byId.get(id)!.derivedDurationMinutes).toBe(25 * 1440);
+  });
+
+  it('moves nothing the network owns', () => {
+    const [before, after] = [plan(null), plan('2026-01-21')];
+    for (const id of ['A', 'B', 'H', 'S']) {
+      expect(pureFields(after.byId.get(id)!)).toEqual(pureFields(before.byId.get(id)!));
+    }
+  });
+
+  it('sits on its own early dates where nothing is placed, whatever else it waits for', () => {
+    // A later second start used to draw the bar from there, at full length, past its own finish.
+    const { byId } = run(
+      [task('A', 5), task('LATE', 2), task('B', 9), loe],
+      [edge('A', 'H', 'SS'), edge('LATE', 'H', 'SS', 3), edge('H', 'B', 'FF')],
+    );
+    const h = byId.get('H')!;
+    expect(h.visualEffectiveStart).toBe(h.earlyStart);
+    expect(h.visualEffectiveFinish).toBe(h.earlyFinish);
+  });
+});
+
+/**
  * `docs/TECH_DEBT.md` #421 — the defect, fixed. Pass 2 used to carry a progressed predecessor's FULL
  * planned duration forward, while Pass 1 finishes an activity at its actual finish or after its
  * remaining work, so an UNPLACED successor was drawn later than its early start. It now propagates

@@ -2,11 +2,9 @@ import { MoreHorizontal } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Menu, MenuItem } from '@/components/ui/menu';
-import {
-  selectionActionItems,
-  type SelectionBarContext,
-} from '@/features/plan-actions/selection-actions';
+import { MenuItem } from '@/components/ui/menu';
+import { ActivityActionsMenu } from '@/features/plan-actions/ActivityActionsMenu';
+import type { SelectionBarContext } from '@/features/plan-actions/selection-actions';
 
 /**
  * **The Gantt row's context menu — the dock's own roster, rendered as a menu.**
@@ -142,20 +140,10 @@ export function GanttRowMenu({
     [],
   );
 
-  // The same classification the coverage gate makes: an item gated on the canvas is not reachable
-  // here, and the two canvas-only actions answer false with `canvas: null`.
-  //
-  // **A menu item needs an activation path** (ADR-0186 D5). The conflict remedy is a `render` item
-  // with no `onActivate`, so it used to list as a live "Fix this conflict" that did nothing when
-  // chosen; the remedy is on the docked bar. An item that renders but cannot activate is not a
-  // menu item.
-  const items =
-    resolved === null
-      ? []
-      : selectionActionItems
-          .filter((item) => (item.isVisible ? item.isVisible(resolved) : true))
-          .filter((item) => item.onActivate !== undefined)
-          .sort((a, b) => rowMenuRank(a) - rowMenuRank(b));
+  const close = (): void => {
+    setAnchor(null);
+    setResolved(null);
+  };
 
   return (
     <>
@@ -195,53 +183,16 @@ export function GanttRowMenu({
         <MoreHorizontal aria-hidden="true" className="size-4" />
       </Button>
 
-      <Menu
-        open={open}
-        onClose={() => {
-          setAnchor(null);
-          setResolved(null);
-        }}
-        anchor={anchor ?? { x: 0, y: 0 }}
-        label={`Actions for ${activityName}`}
+      {/* The docked bar's own roster, from the one place that derives it (`ActivityActionsMenu`), with this
+          grid's structure gestures after it. */}
+      <ActivityActionsMenu
+        context={resolved}
+        anchor={anchor}
+        activityName={activityName}
+        onClose={close}
         openerRef={triggerRef}
         restoreFocusRef={restoreRef}
       >
-        {items.map((item) => {
-          // **`penGated` as well as `isEnabled`, and that distinction was a real defect.**
-          //
-          // The registry expresses pen-gating as a FLAG the `Toolbar` primitive resolves centrally
-          // — "the primitive disables every `penGated` item together when authoring is not
-          // enabled" — and `SelectionActionsBar` feeds it `authoringEnabled={canEditSchedule}`.
-          // This menu read only `isEnabled`, so every pen-gated action (Edit, Delete, Duplicate,
-          // Dissolve…) rendered LIVE for a planner who does not hold the pen, and clicking one
-          // would have run its handler before the API refused it.
-          //
-          // Found by the first test written against this component, which the M6 test-engineering
-          // gate demanded because the surface had none — and which `coverage.structural.test.ts`
-          // structurally could not demand, since it matches labels the docked bar already drives.
-          const ctx = resolved;
-          if (ctx === null) return null;
-          const penShut = item.penGated === true && !ctx.canEditSchedule;
-          const enabled = (item.isEnabled ? item.isEnabled(ctx) : true) && !penShut;
-          const reason = item.disabledReason?.(ctx) ?? null;
-          return (
-            <MenuItem
-              key={item.id}
-              disabled={!enabled}
-              {...(reason === null ? {} : { disabledReason: reason })}
-              // A toggle says whether it is on (`menuitemcheckbox`): Float paths is the one item
-              // here that is a standing panel rather than a one-shot command.
-              {...(item.isActive ? { checked: item.isActive(ctx) } : {})}
-              onSelect={() => {
-                setAnchor(null);
-                setResolved(null);
-                item.onActivate?.(ctx);
-              }}
-            >
-              {item.label}
-            </MenuItem>
-          );
-        })}
         {structure === undefined
           ? null
           : STRUCTURE_ITEMS.map(({ id, label, pick }) => {
@@ -264,8 +215,7 @@ export function GanttRowMenu({
                   disabled={refusal !== null}
                   {...(refusal === null ? {} : { disabledReason: refusal })}
                   onSelect={() => {
-                    setAnchor(null);
-                    setResolved(null);
+                    close();
                     action.run();
                   }}
                 >
@@ -273,23 +223,9 @@ export function GanttRowMenu({
                 </MenuItem>
               );
             })}
-      </Menu>
+      </ActivityActionsMenu>
     </>
   );
-}
-
-/**
- * Where an item sits in the row menu: the ways in (remedy, Logic, Notes, Progress, Resources), then
- * the looking tools (Float paths, Zoom to selection) so they come before the edits they are not,
- * then the edits, and **Delete last** — a destructive item beside the one a hand reaches for
- * second-to-last is how a slip becomes a delete. The registry's array order is not this order (it
- * is declaration order, and Float paths was declared last), and a stable sort keeps ties in the
- * registry's own sequence. `order` is not consulted across groups: it ranks within one group.
- */
-function rowMenuRank(item: { id: string; group: string; order?: number }): number {
-  if (item.id === 'delete') return 3;
-  if (item.group === 'find') return 1;
-  return (item.order ?? 0) < 3 ? 0 : 2;
 }
 
 /**

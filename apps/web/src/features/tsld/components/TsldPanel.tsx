@@ -36,6 +36,7 @@ import type {
   TsldRepositionOutcome,
 } from '../model/edit-types';
 import { groupListboxRows, listboxOrder, swimlaneLaneClauses } from '../model/group-listbox';
+import { placeCardClearOf } from '../model/place-card';
 import {
   pluralMoveAnnouncement,
   MOVE_FAILED_NOTE,
@@ -134,6 +135,7 @@ import { Disclosure } from '@/components/ui/disclosure';
 import { NoticeStrip } from '@/components/ui/notice-strip';
 import { EmptyState } from '@/components/ui/page';
 import { Surface } from '@/components/ui/surface';
+import { ActivityActionsMenu } from '@/features/plan-actions/ActivityActionsMenu';
 import {
   buildSelectionBarContext,
   type SelectionContextInput,
@@ -246,6 +248,7 @@ export type TsldLinkOutcome = TsldEditOutcome;
 export interface TsldLoeSpanInput {
   startDriverId: string;
   finishDriverId: string;
+  name: string;
 }
 
 export type TsldLoeSpanOutcome = TsldEditOutcome;
@@ -453,6 +456,10 @@ export interface TsldPanelProps {
     /** Whether the card can edit this activity. Stable: the selection context is memoised on it. */
     applies: (activity: ActivitySummary) => boolean;
     render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  };
+  /** The card beside a clicked link for its type and lag. Absent ⇒ links are not clickable. */
+  linkEdit?: {
+    render: (link: DependencySummary, onClose: () => void) => React.ReactNode;
   };
   /** Delete an activity (host-owned confirm) — the docked selection bar's Delete action (ADR-0031). */
   onDeleteActivity?: (activity: ActivitySummary) => void;
@@ -682,6 +689,14 @@ export interface TsldPanelProps {
   onToggleFloatPaths?: ((activity: ActivitySummary) => void) | undefined;
 }
 
+interface PendingSpan {
+  startDriverId: string;
+  finishDriverId: string;
+  anchor: Point;
+  saving: boolean;
+  error: string | null;
+}
+
 interface PendingCreate {
   type: ActivityType;
   startDay: number;
@@ -692,21 +707,21 @@ interface PendingCreate {
   error: string | null;
 }
 
-/** The box the host's quick-edit card is drawn in; `place` puts it beside its bar. */
-function QuickCardPlace({
-  activity,
+/** The box a host's card (a bar's quick edit, a link's) is drawn in; `place` puts it beside its subject. */
+function CardPlace<T>({
+  subject,
   place,
   render,
   onClose,
 }: {
-  activity: ActivitySummary;
+  subject: T;
   place: (card: HTMLDivElement | null) => void;
-  render: (activity: ActivitySummary, onClose: () => void) => React.ReactNode;
+  render: (subject: T, onClose: () => void) => React.ReactNode;
   onClose: () => void;
 }): React.ReactElement {
   return (
     <div ref={place} className="absolute z-20 w-80 max-w-full">
-      {render(activity, onClose)}
+      {render(subject, onClose)}
     </div>
   );
 }
@@ -760,6 +775,7 @@ export function TsldPanel({
   onOpenLogic,
   onEditActivity,
   quickEdit,
+  linkEdit,
   onDeleteActivity,
   bulk,
   onDissolveSummary,
@@ -889,6 +905,8 @@ export function TsldPanel({
     navState,
   } = canvasUi ?? ownCanvasUi;
   const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
+  /** A level of effort whose two ends are picked and whose name is being typed. */
+  const [pendingSpan, setPendingSpan] = useState<PendingSpan | null>(null);
   // The moved bar's ghost while a reposition mutation is in flight (no popover, just the ghost).
   const [pendingReposition, setPendingReposition] = useState<PendingGhost | null>(null);
   // The Arrange dialog (NetPoint-layout M5). Its search input is captured ONCE, when it opens, so
@@ -2031,6 +2049,43 @@ export function TsldPanel({
   const quickApplies = quickEdit?.applies;
   const quickActivity =
     quickCardId === null ? undefined : activities.find((a) => a.id === quickCardId);
+  const [linkCardId, setLinkCardId] = useState<string | null>(null);
+  const linkCard =
+    linkCardId === null ? undefined : dependencies.find((link) => link.id === linkCardId);
+  // Closed for good when a bar is chosen or the link goes, for the quick card's reason above.
+  if (linkCardId !== null && (selection.ids.length > 0 || linkCard === undefined)) {
+    setLinkCardId(null);
+  }
+  const closeLinkCard = (): void => {
+    setLinkCardId(null);
+    listboxRef.current?.focus({ preventScroll: true });
+  };
+  const openLinkCard = (id: string): void => {
+    setSelection(EMPTY_SELECTION);
+    setActiveIdRaw(null);
+    setLinkCardId(id);
+  };
+  /** Put the card by its link, once, clear of both bars it joins where there is room for that. */
+  const placeLinkCard = (card: HTMLDivElement | null): void => {
+    if (card === null || card.style.left !== '' || !linkCard || !dataDate) return;
+    const viewport = canvasControlRef.current?.getViewport();
+    if (!viewport) return;
+    const { width, height } = viewport.size;
+    const rects = [linkCard.predecessor.id, linkCard.successor.id].flatMap((id) => {
+      const drawn = renderActivities.find((row) => row.id === id);
+      const rect = drawn ? activityRect(drawn, viewport.view, dataDate, new Map()) : null;
+      return rect ? [rect] : [];
+    });
+    const at = placeCardClearOf(
+      rects,
+      { w: card.offsetWidth, h: card.offsetHeight },
+      { w: width, h: height },
+    );
+    const origin = sceneOrigin(wbsBandHeightPx, gutterWidthPx);
+    card.style.left = `${String(origin.left + at.x)}px`;
+    card.style.top = `${String(origin.top + at.y)}px`;
+  };
+  const [barMenu, setBarMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const closeQuickCard = (): void => {
     setQuickCardId(null);
     listboxRef.current?.focus();
@@ -2331,6 +2386,37 @@ export function TsldPanel({
     );
   };
 
+  const selectEvery = (): void => {
+    const next = replaceAll(activities.map((a) => a.id));
+    setSelection(next);
+    announceSelectionCount(next, selection.ids.length);
+  };
+  const selectEveryRef = useRef(selectEvery);
+  useEffect(() => {
+    selectEveryRef.current = selectEvery;
+  });
+  /**
+   * **Ctrl/Cmd+A from the toolbar.** The list answers it while it has focus; pressing Select, or any other
+   * command, leaves focus on that button, and the browser then highlighted the page's words instead. Heard
+   * from the plan's own toolbars and from nowhere at all, never from a field, a table or a dialog.
+   */
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== 'a' || event.defaultPrevented) return;
+      const active = document.activeElement;
+      const onToolbar = active?.closest('[role="toolbar"]') != null;
+      if (!onToolbar && active !== document.body && active !== null) return;
+      if (isTextEntryTarget(active) || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      // Focus first: with nothing selected, arriving in the list selects its first bar.
+      listboxRef.current?.focus({ preventScroll: true });
+      selectEveryRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   // **The hint, spoken when the capability arrives** (TECH_DEBT #529). A selection made without the
   // pen is announced as a bare count, and the move hint is only ever appended on the transition
   // INTO plural; so a screen-reader user who then takes the pen would learn that the arrow chord
@@ -2559,7 +2645,7 @@ export function TsldPanel({
         announce('That’s the start driver — pick a different activity as the finish driver.');
         return;
       }
-      runLoeSpan(loeStartId, current.id);
+      nameLoeSpan(loeStartId, current.id, KEYBOARD_CREATE_ANCHOR);
       return;
     }
     /**
@@ -2722,9 +2808,7 @@ export function TsldPanel({
      */
     if ((event.ctrlKey || event.metaKey) && event.key === 'a') {
       event.preventDefault();
-      const next = replaceAll(activities.map((a) => a.id));
-      setSelection(next);
-      announceSelectionCount(next, selection.ids.length);
+      selectEvery();
       return;
     }
     /**
@@ -2947,18 +3031,33 @@ export function TsldPanel({
   // `loeSpan` intent) and the keyboard commit (the second listbox Enter). Clears the pick, then hands
   // off to the route's `onLoeSpan` (which owns the create + SS/FF + one-undo + rollback + recalc);
   // announces only when the span actually landed, mirroring the link path's outcome handling.
-  const runLoeSpan = (startDriverId: string, finishDriverId: string): void => {
+  //
+  // The name is asked for first, as it is for everything else drawn here. It used to be made unasked as
+  // "Level of effort", and a planner who typed a name out of habit was working the list's shortcut keys:
+  // the `n` in "management" started a new task (app review area 3, finding 12).
+  const nameLoeSpan = (startDriverId: string, finishDriverId: string, anchor: Point): void => {
     if (!onLoeSpan) return;
     clearConflict();
     setLoeStartId(null);
+    setPendingSpan({ startDriverId, finishDriverId, anchor, saving: false, error: null });
+  };
+  const closeSpan = (): void => {
+    setPendingSpan(null);
+    listboxRef.current?.focus({ preventScroll: true });
+  };
+  const runLoeSpan = (name: string): void => {
+    if (!onLoeSpan || pendingSpan === null) return;
+    const { startDriverId, finishDriverId } = pendingSpan;
+    setPendingSpan({ ...pendingSpan, saving: true, error: null });
     const start = activities.find((a) => a.id === startDriverId);
     const finish = activities.find((a) => a.id === finishDriverId);
-    void onLoeSpan({ startDriverId, finishDriverId })
+    void onLoeSpan({ startDriverId, finishDriverId, name })
       .then((outcome) => {
+        closeSpan();
         if (outcome.conflict) showConflict(outcome.conflict);
         if (outcome.applied) {
           announce(
-            `Added a level-of-effort span from “${start?.name ?? 'activity'}” to “${finish?.name ?? 'activity'}”.`,
+            `Added “${name}”, a level-of-effort span from “${start?.name ?? 'activity'}” to “${finish?.name ?? 'activity'}”.`,
           );
           // Disarm the tool after a successful compose (spec §2/§workflow AC; WCAG 4.1.3 — a sticky
           // armed state reads as ambiguous to AT after the success announcement). This intentionally
@@ -2970,13 +3069,16 @@ export function TsldPanel({
         }
       })
       .catch((err: unknown) => {
-        showConflict(err instanceof Error ? err.message : 'Couldn’t add the level-of-effort span.');
+        const message =
+          err instanceof Error ? err.message : 'Couldn’t add the level-of-effort span.';
+        setPendingSpan((span) => (span ? { ...span, saving: false, error: message } : span));
       });
   };
 
   // The LOE tool's per-pick feedback from the canvas (Stage D) — announce the prompt + keep the
   // parallel `loeStartId` in step with the pointer pick, so the keyboard and pointer flows agree.
   const handleLoeSpanStep = (step: LoeSpanStep): void => {
+    if (pendingSpan) return;
     if (step.kind === 'start') {
       setLoeStartId(step.startId);
       const picked = activities.find((a) => a.id === step.startId);
@@ -3011,6 +3113,8 @@ export function TsldPanel({
       if (linkPickedId !== null) announce('Link pick dropped. Pick the predecessor again.');
       return;
     }
+    // A new pick is a new try: the last refusal would otherwise stand over it.
+    clearConflict();
     const picked = activities.find((a) => a.id === predecessorId);
     announce(
       modeStatementText({
@@ -3021,9 +3125,18 @@ export function TsldPanel({
     );
   };
 
+  /**
+   * A bar that was dragged is the bar being worked on. Until this, the buttons went on acting on whatever
+   * was selected before it, Delete included (app review area 3, finding 2). Quiet, because the move has a
+   * sentence of its own; and a bar that is already one of a set leaves the set alone.
+   */
+  const selectDragged = (id: string): void => {
+    if (!selection.ids.includes(id)) select(id, undefined, true);
+  };
+
   const onIntent = (intent: EditIntent, anchor: Point): void => {
     // Ignore a new gesture while a create popover or a reposition is already in flight.
-    if (pendingCreate || pendingReposition) return;
+    if (pendingCreate || pendingSpan || pendingReposition) return;
     if (intent.kind === 'create') {
       clearConflict();
       setPendingCreate({ ...intent, anchor, saving: false, error: null });
@@ -3033,6 +3146,7 @@ export function TsldPanel({
       // In display lanes while swimlanes are drawn, because the intent is: see `laneActivities`.
       const activity = laneActivities.find((a) => a.id === intent.activityId);
       if (!activity || !notedReposition) return;
+      selectDragged(intent.activityId);
       // A started activity's drag never carries a day (the gesture holds its ghost in its column);
       // a sideways-only drop arrives as a refusal to speak. Not refreshable — a rule, not stale
       // data — and the banner's `role="alert"` says it, as the start-edge backstop does.
@@ -3252,6 +3366,7 @@ export function TsldPanel({
       // the PATCH + recalc; a stale-version refusal banners.
       const activity = laneActivities.find((a) => a.id === intent.activityId);
       if (!activity || !notedResize) return;
+      selectDragged(intent.activityId);
       // The start edge of a started activity writes an inert placement and moves the finish
       // (ADR-0170 D3). The grab zone is withheld, so this is the backstop: refuse out loud. Not
       // refreshable — a rule, not stale data — and the banner's `role="alert"` speaks it.
@@ -3367,7 +3482,13 @@ export function TsldPanel({
         // banner's `role="alert"` announces it (no extra `announce()` — that would double-speak).
         // NB: `self` is currently unreachable via pointer (the gesture machine never targets the
         // source), kept as a mirror of the server invariant for future entry points.
-        showConflict(linkIllegalMessage(illegal), false);
+        showConflict(
+          linkIllegalMessage(illegal, {
+            predecessor: pred?.name ?? 'This activity',
+            successor: succ?.name ?? 'the other activity',
+          }),
+          false,
+        );
         return;
       }
       void onLink({
@@ -3398,7 +3519,7 @@ export function TsldPanel({
     if (intent.kind === 'loeSpan') {
       // The two-click LOE tool committed (Stage D). Compose the span via the shared helper — the route
       // owns the create + SS/FF edges + one-undo + rollback + recalc (`model.createLoeSpan`).
-      runLoeSpan(intent.startDriverId, intent.finishDriverId);
+      nameLoeSpan(intent.startDriverId, intent.finishDriverId, anchor);
     }
   };
 
@@ -3907,6 +4028,16 @@ export function TsldPanel({
               selectedId={selectedId}
               onSelect={selectFromPointer}
               onSelectRegion={selectRegion}
+              {...(linkEdit ? { onSelectLink: openLinkCard, selectedLinkId: linkCardId } : {})}
+              {...(selectionActionsWired
+                ? {
+                    onBarMenu: (id: string, at: { x: number; y: number }) => {
+                      if (selectedId !== id || selection.ids.length !== 1)
+                        select(id, undefined, true);
+                      setBarMenu({ id, ...at });
+                    },
+                  }
+                : {})}
               onPressComplete={focusListFromPointer}
               {...(selectionActionsWired ? { onActivateBar: activateBar } : {})}
               // The plural set only when it IS plural: at one selected the canvas
@@ -3971,15 +4102,44 @@ export function TsldPanel({
             />
 
             {quickEdit && quickActivity ? (
-              <QuickCardPlace
+              <CardPlace
                 key={quickActivity.id}
-                activity={quickActivity}
+                subject={quickActivity}
                 place={placeQuickCard}
                 render={quickEdit.render}
                 onClose={closeQuickCard}
               />
             ) : null}
 
+            {linkEdit && linkCard ? (
+              <CardPlace
+                key={linkCard.id}
+                subject={linkCard}
+                place={placeLinkCard}
+                render={linkEdit.render}
+                onClose={closeLinkCard}
+              />
+            ) : null}
+            <ActivityActionsMenu
+              // Built for the selection, which the right-click has just made this bar.
+              context={barMenu !== null && barMenu.id === selectedId ? selectionCtx : null}
+              anchor={barMenu}
+              activityName={selectionCtx?.targetName ?? 'this activity'}
+              onClose={() => setBarMenu(null)}
+              openerRef={listboxRef}
+              restoreFocusRef={listboxRef}
+            />
+            {pendingSpan ? (
+              <CreateActivityPopover
+                x={pendingSpan.anchor.x + sceneOrigin(wbsBandHeightPx, gutterWidthPx).left}
+                y={pendingSpan.anchor.y + sceneOrigin(wbsBandHeightPx, gutterWidthPx).top}
+                saving={pendingSpan.saving}
+                error={pendingSpan.error}
+                placeholder="e.g. Site management"
+                onCommit={runLoeSpan}
+                onCancel={closeSpan}
+              />
+            ) : null}
             {pendingCreate ? (
               <CreateActivityPopover
                 x={pendingCreate.anchor.x + sceneOrigin(wbsBandHeightPx, gutterWidthPx).left}

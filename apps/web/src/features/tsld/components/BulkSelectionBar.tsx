@@ -213,17 +213,15 @@ export function BulkSelectionBar({
         role="group"
         aria-label="Selected activities"
         aria-describedby={subjectId}
-        // Asks the dock for a line of its own where it does not fit beside the plan facts (the
-        // outlet's `data-dock-row` floor): the caption and five actions are about 650 px, against the
-        // 350 px the facts leave at 1024. It wraps rather than clips (`flex-wrap`), so a refusal beside
-        // all five costs one more line and never a lost control.
-        data-dock-row=""
+        // Beside the plan facts, never on a line of its own: the caption and three actions fit the 450 px
+        // the facts leave at 1024, where a line for them made this bar dearer than the single one. With
+        // all five, or a refusal, it wraps (`flex-wrap`) and no control is lost.
         // Read by the foot row, which sets the passive plan facts aside on a short window while a
         // selection bar is docked (`SELECTION_FACTS_YIELD`): this bar is never dearer than the single one.
         data-selection-bar=""
         // `grow`, not the default `truncate`: the caption is two words and must never take an ellipsis.
         messageFit="grow"
-        className="flex-wrap gap-2"
+        className="flex-wrap gap-1.5 py-0.5"
         message={<Caption count={count} hint={moveHint} />}
       >
         {/* `contents`: the actions are the strip's own flex items, so the caption and the actions wrap
@@ -266,8 +264,15 @@ export function BulkSelectionBar({
             icon={<Trash2 aria-hidden="true" className="size-4" />}
             label="Delete"
           />
-          <Button type="button" size="sm" variant="ghost" onClick={onClear}>
-            Clear selection
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            aria-label="Clear selection"
+            title="Clear selection"
+            onClick={onClear}
+          >
+            Clear
           </Button>
         </div>
       </NoticeStrip>

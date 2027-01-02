@@ -393,7 +393,9 @@ export function Toolbar<Ctx>({
       onKeyDown={onKeyDown}
       {...focusHandoff}
       className={cn(
-        'flex gap-1',
+        // Under the diagram, a bar without room for every name gives up half its gaps too, so that a wider
+        // plan summary beside it does not push the last buttons onto a second line.
+        '@max-selection-bar/dock:gap-0.5 flex gap-1',
         // **A designed focus state, not an incidental one** (accessibility gate, ADR-0135).
         // This container became focusable only when the handoff gained somewhere to put focus,
         // and until then nothing had ever decided what "the toolbar itself is focused" looks
@@ -417,7 +419,7 @@ export function Toolbar<Ctx>({
         // The group's own box, whether or not it is subdivided. When it IS, it keeps the layout and
         // the inter-group chrome and gives up its `role` — see `segmentLabels`.
         const outerClass = cn(
-          'flex flex-wrap items-center gap-1',
+          'flex flex-wrap items-center gap-1 @max-selection-bar/dock:gap-0.5',
           // A hairline separates groups along the axis the toolbar runs.
           i > 0 && 'border-border ml-1 border-l pl-2',
           group === alignEndGroup && 'ml-auto',

@@ -8,6 +8,7 @@ import {
   type Point,
   type Viewport,
 } from './render-model';
+import { drawnSpanPlacement } from './snap';
 
 /**
  * The **cursor date readout** (ADR-0054 §2) — the pure half. Given
@@ -56,7 +57,7 @@ function qualified(kind: 'Start' | 'Finish' | null, label: string): string {
  *
  * Per gesture, the datum is the one being **chosen**, not merely the one under the cursor:
  *
- * - **creating** — the span so far, plus its inclusive whole-day duration;
+ * - **creating** — the span that will be made, and its length in working days;
  * - **repositioning** — the tentative **start** (a drop imposes an SNET at that day, ADR-0023);
  * - **resizing** a finish edge — the tentative **finish**; a start edge — the tentative **start**
  *   (the edge the planner is holding is the one whose date is in question);
@@ -70,8 +71,10 @@ export function cursorReadout(args: {
   point: Point | null;
   view: Viewport;
   dataDate: string;
+  /** The plan's working days, so a span being drawn states the length it will be made with. */
+  isWorkingDay?: ((dayOffset: number) => boolean) | null | undefined;
 }): CursorReadout | null {
-  const { state, point, view, dataDate } = args;
+  const { state, point, view, dataDate, isWorkingDay } = args;
   const at = (day: number, label: string): CursorReadout => ({
     x: screenXOfDay(day, view),
     label,
@@ -81,8 +84,15 @@ export function cursorReadout(args: {
     case 'creating': {
       const left = Math.min(state.originDay, state.currentDay);
       const right = Math.max(state.originDay, state.currentDay);
-      const days = right - left + 1;
-      return at(right + 1, `${dayLabel(dataDate, left)} – ${dayLabel(dataDate, right)} · ${days}d`);
+      // The activity is made in working days (`drawnSpanPlacement`, the conversion the release uses), so
+      // the chip counts them too: it said 14d over a fortnight and the plan got 10.
+      const made = drawnSpanPlacement(left, right, isWorkingDay ?? null);
+      let last = Math.max(made.startDay, right);
+      if (isWorkingDay) while (last > made.startDay && !isWorkingDay(last)) last -= 1;
+      return at(
+        right + 1,
+        `${dayLabel(dataDate, made.startDay)} – ${dayLabel(dataDate, last)} · ${made.durationDays}d`,
+      );
     }
     case 'repositioning':
       return at(

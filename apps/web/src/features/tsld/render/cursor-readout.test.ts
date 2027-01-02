@@ -18,6 +18,25 @@ const read = (state: GestureState, point: { x: number; y: number } | null = null
   cursorReadout({ state, point, view: VIEW, dataDate: DATA_DATE });
 
 describe('cursorReadout — the day reported is the day committed', () => {
+  it('counts a drawn span in working days, as the activity will be made', () => {
+    const state: GestureState = {
+      kind: 'creating',
+      originDay: 4,
+      currentDay: 17,
+      laneIndex: 0,
+    };
+    // 2026-01-01 is a Thursday, so day 4 is Monday 5 January and day 17 is Sunday 18 January.
+    const out = cursorReadout({
+      state,
+      point: null,
+      view: VIEW,
+      dataDate: DATA_DATE,
+      isWorkingDay: (day) => ![0, 6].includes(new Date(Date.UTC(2026, 0, 1 + day)).getUTCDay()),
+    });
+    expect(out?.label).toMatch(/10d$/);
+    expect(out?.label).toContain('16');
+  });
+
   it('reports the tentative START while repositioning, not the pointer', () => {
     const state: GestureState = {
       kind: 'repositioning',

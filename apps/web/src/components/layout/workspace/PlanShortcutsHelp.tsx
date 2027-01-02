@@ -17,6 +17,10 @@ const READ_SHORTCUTS: readonly Shortcut[] = [
     action:
       'Edit its duration and progress beside the bar; “All details…” there opens the full editor',
   },
+  {
+    keys: 'Right-click (a bar)',
+    action: 'Open its actions as a menu',
+  },
   { keys: '?', action: 'Show this help' },
   { keys: 'Esc', action: 'Disarm the current tool, cancel a gesture, or close a popover' },
 ];
@@ -81,6 +85,14 @@ const EDIT_SHORTCUTS: readonly Shortcut[] = [
   {
     keys: 'Click (Add armed)',
     action: 'Place a one-day activity instead of dragging out its length',
+  },
+  {
+    keys: 'Drag from bar to bar (Link on)',
+    action: 'Link the two; clicking one and then the other does the same',
+  },
+  {
+    keys: 'Click (a link)',
+    action: 'Change its type or lag, or remove it',
   },
 ];
 

@@ -149,6 +149,14 @@
   --container-roomy: 79rem;
 }
 
+/* `selection-bar`: the width of the dock under the diagram at which a selected activity's buttons fit on
+   one line with every name (`@max-selection-bar/dock:`, `toolbarLabelClass`). Eleven buttons, their gaps
+   and the rule between the two groups measure 1,035 px. Below it four keep their names and the rest are
+   icons, which took three lines of the diagram at 1280 (the owner's choice, 2027-01-01). */
+@theme {
+  --container-selection-bar: 66rem;
+}
+
 /* The widest the header's organisation switcher grows before its name truncates (`max-w-org-switcher`,
    `OrgSwitcher.tsx`; toolbar-redesign M6 V5). It is the 12rem the native select carried as an
    arbitrary `max-w-[12rem]`, promoted to a name because the design system has no arbitrary values.

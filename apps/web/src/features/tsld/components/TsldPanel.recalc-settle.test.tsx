@@ -43,6 +43,8 @@ function activity(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
     durationMinutes: 1440,
     earlyStart: '2026-01-01',
     earlyFinish: '2026-01-03',
+    visualEffectiveStart: '2026-01-01',
+    visualEffectiveFinish: '2026-01-03',
     lateStart: '2026-01-01',
     lateFinish: '2026-01-03',
     totalFloat: 0,
@@ -53,7 +55,9 @@ function activity(overrides: Partial<ActivitySummary> = {}): ActivitySummary {
 }
 
 const NO_DEPS: DependencySummary[] = [];
-const MOVED = activity({ earlyStart: '2026-01-08', earlyFinish: '2026-01-10' });
+// Only the DRAWN dates move: a hand-placed bar leaves the network's early dates where they were, and
+// the sentence must state the dates the planner can see.
+const MOVED = activity({ visualEffectiveStart: '2026-01-08', visualEffectiveFinish: '2026-01-10' });
 
 interface PanelState {
   activities: readonly ActivitySummary[];

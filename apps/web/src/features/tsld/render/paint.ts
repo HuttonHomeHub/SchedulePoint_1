@@ -363,6 +363,8 @@ export interface TsldScene {
    * read when {@link TsldScene.lagHandles} is on; absent ⇒ every handle draws at rest.
    */
   activeLagId?: string | null | undefined;
+  /** The link whose card is open, lit as a selected activity's links are. */
+  selectedLinkId?: string | null | undefined;
 }
 
 /** Half-size (px) of the square drawn at a bar's start/finish edge to mark it grabbable. */
@@ -1143,6 +1145,8 @@ export interface PaintSceneOptions {
    * live painter is byte-identical.
    */
   minNonWorkingPx?: number;
+  /** Handed the links this frame drew, where it drew them: what a click on a link is tested against. */
+  onLinksDrawn?: (lines: ReadonlyMap<RenderEdge, Point[]>) => void;
 }
 
 /**
@@ -1455,6 +1459,7 @@ export function paintScene(
       plateScoringOf(linkFacts, scene, view, visibleIds, byId, rectCache, textLayout),
     );
     const { lineOf, lines } = route;
+    opts?.onLinksDrawn?.(lines);
     lagRuns = route.lagRuns;
     lagHandlePoints = route.lagHandlePoints;
     routed = route;
@@ -1534,7 +1539,9 @@ export function paintScene(
         const succ = byId.get(edge.successorId);
         if (!pred || !succ) continue;
         const key = edge.isDriving ? linkRung(pred, succ) : 'minor';
-        const highlighted = highlightIds !== null && edgeTouches(edge, highlightIds);
+        const highlighted =
+          (scene.selectedLinkId != null && edge.id === scene.selectedLinkId) ||
+          (highlightIds !== null && edgeTouches(edge, highlightIds));
         const buckets = highlighted ? lit : base;
         const bucketKey = highlighted ? (edge.isDriving ? 'driving' : 'minor') : key;
         let bucket = buckets.get(bucketKey);
@@ -2471,6 +2478,8 @@ export interface InteractionOverlay {
   /** The picked predecessor while the two-click link tool waits for its second click (M5): a solid
    * highlight ring so "now click the successor" reads. */
   linkPick?: Rect | null;
+  /** Where the link being drawn would go, from the picked predecessor to the pointer. */
+  linkLine?: LinkLine | null;
   /** A bar-end duration resize in flight (ADR-0052 M2/M3): ghost + live readout label. */
   resize?: ResizeOverlay | null;
   /** A lag-anchor drag in flight (ADR-0052 M3): the tentative-lag readout chip. */
@@ -2511,6 +2520,13 @@ export interface InteractionOverlay {
    * only ever populated while a plural drag is in flight.
    */
   peers?: readonly Rect[] | null;
+}
+
+/** A link being drawn. `target` is the bar it would join, ringed so the release is no surprise. */
+export interface LinkLine {
+  from: Point;
+  to: Point;
+  target: Rect | null;
 }
 
 /** The cursor date readout's screen shape (ADR-0054 §2) — see `render/cursor-readout.ts`. */
@@ -2622,6 +2638,24 @@ export function paintInteractionLayer(
     ctx.setLineDash([5, 3]);
     ctx.strokeRect(linkPick.x - 2, linkPick.y - 2, linkPick.w + 4, linkPick.h + 4);
     ctx.setLineDash([]);
+  }
+
+  if (overlay.linkLine) {
+    const { from, to, target } = overlay.linkLine;
+    ctx.strokeStyle = palette.selection;
+    ctx.fillStyle = palette.selection;
+    ctx.lineWidth = 2;
+    // Solid once it has somewhere to go, dashed while it has not: not told by colour alone.
+    ctx.setLineDash(target ? [] : [5, 3]);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (target) ctx.strokeRect(target.x - 2, target.y - 2, target.w + 4, target.h + 4);
+    const dot: Rect = { x: to.x - 4, y: to.y - 4, w: 8, h: 8 };
+    if (beginRoundedRect(ctx, dot, 4)) ctx.fill();
+    else ctx.fillRect(dot.x, dot.y, dot.w, dot.h);
   }
 
   if (pending) {

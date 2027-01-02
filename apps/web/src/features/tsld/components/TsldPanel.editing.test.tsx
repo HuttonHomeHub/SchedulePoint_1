@@ -509,7 +509,7 @@ describe('TsldPanel editing (M2)', () => {
     linkFirstToSecond();
     // The doomed POST is never made; the banner (and live region) explain why locally.
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      /already exists between these activities/i,
+      '“Excavate” and “Pour” already have a link of this type.',
     );
     expect(onLink).not.toHaveBeenCalled();
   });

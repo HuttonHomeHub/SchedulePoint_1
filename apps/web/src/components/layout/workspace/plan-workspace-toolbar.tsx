@@ -85,7 +85,7 @@ import {
   useCodesDialog,
   useTableCodeColumns,
 } from '@/features/codes';
-import { formatLag, lagEndpoint, lagHoursPerDay } from '@/features/dependencies';
+import { formatLag, lagEndpoint, lagHoursPerDay, LinkCard } from '@/features/dependencies';
 import {
   FloatPathsPanel,
   useFloatPathsPanelPrefs,
@@ -1914,6 +1914,39 @@ export function ToolbarPlanWorkspace({
           />
         ),
       }}
+      linkEdit={{
+        render: (link, onClose) => (
+          <LinkCard
+            link={link}
+            hoursPerDay={lagHoursPerDay(link.lagCalendar, {
+              calendars: model.calendars.data ?? [],
+              ...(plan.calendarId ? { planCalendarId: plan.calendarId } : {}),
+              predecessor: lagEndpoint(
+                model.activities.data?.find((a) => a.id === link.predecessor.id),
+              ),
+              successor: lagEndpoint(
+                model.activities.data?.find((a) => a.id === link.successor.id),
+              ),
+            })}
+            gate={{
+              readable: true,
+              writable: canEdit,
+              reason: canEdit
+                ? null
+                : (model.scheduleRefusal('change a link') ??
+                  'Late dates are a read-only overlay. Turn it off to edit.'),
+            }}
+            onSave={model.saveLink}
+            onRemove={model.removeLinkFromCard}
+            onAllDetails={() => {
+              onClose();
+              const later = model.activities.data?.find((a) => a.id === link.successor.id);
+              if (later) model.onOpenLogic(later);
+            }}
+            onClose={onClose}
+          />
+        ),
+      }}
       onDeleteActivity={model.onDeleteActivity}
       // The plural selection's three operations (`docs/specs/canvas-multi-select/` M4). This is the
       // layout the toolbar flag selects, i.e. the one a planner actually gets — wiring only its
@@ -2619,7 +2652,8 @@ export function ToolbarPlanWorkspace({
     // Both axes: a bar in a lane below the fold must be visible, not merely centred in time. The date
     // pan stays as the fallback for a bar the scene has not drawn yet.
     const control = canvasUi.canvasControlRef.current;
-    if (control && !control.centerOnActivity(id)) {
+    // An undo or redo leaves a bar that is in sight where it is; a copy just made is centred, as before.
+    if (control && !control.centerOnActivity(id, { ifOutOfSight: model.revealKeepsFocus })) {
       const start = barDatesFor(activity, 'visual').start ?? activity.earlyStart;
       if (start !== null) control.centerOnDate(start);
     }

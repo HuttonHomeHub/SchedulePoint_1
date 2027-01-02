@@ -65,7 +65,7 @@ describe('the selection bar — Set code…', () => {
     expect(screen.queryByRole('button', { name: 'Set code…' })).toBeNull();
   });
 
-  it('sits after Move to swimlane… and before Delete, labelled, with no Gantt row-menu activation', () => {
+  it('sits after Move to swimlane… and before Delete, an icon when the row is short, with no Gantt row-menu activation', () => {
     render(<SelectionActionsBar context={ctx()} />);
     const items = [
       ...screen
@@ -75,7 +75,7 @@ describe('the selection bar — Set code…', () => {
     expect(items.indexOf('set-code')).toBeGreaterThan(items.indexOf('edit'));
     expect(items.indexOf('set-code')).toBeLessThan(items.indexOf('delete'));
     const item = selectionActionItems.find((i) => i.id === 'set-code');
-    expect(item?.labelVisibility).toBe('always');
+    expect(item?.labelVisibility).toBe('fits');
     expect(item?.order).toBeGreaterThan(5.7);
     // `GanttRowMenu` keeps only items with `onActivate`, so a popover item stays off the row menu.
     expect(item?.onActivate).toBeUndefined();

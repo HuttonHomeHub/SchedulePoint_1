@@ -82,6 +82,7 @@ function makeModel(over: Partial<Record<string, unknown>> = {}): PlanWorkspaceMo
     orgSlug: 'acme',
     planId: 'p1',
     activities: { data: ACTIVITIES },
+    dependencies: { data: [] },
     calendars: { data: [], isPending: false, isError: false },
     // The plan row: the dialogs read its `calendarId` to resolve the duration field's
     // working-hours factor (ADR-0070). Absent leaves that field in whole working days.

@@ -103,4 +103,4 @@ is saved but moves nothing, because the calculation uses it only once work has s
 
 - **A large plan can use up the request limit.** Opening the 2,175-activity plan three times within a minute by script was
   refused with a 429 (the default is 100 requests a minute, and the plan is read 100 rows at a time). The diagram then
-  stayed blank and Search said "Add an activity first". Look at it with a large plan in area 3.
+  stayed blank and Search said "Add an activity first". Now area 3, finding 1.

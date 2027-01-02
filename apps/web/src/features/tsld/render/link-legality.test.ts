@@ -50,9 +50,14 @@ describe('linkLegality', () => {
 });
 
 describe('linkIllegalMessage', () => {
-  it('returns the shared server strings verbatim (one voice)', () => {
-    expect(linkIllegalMessage('self')).toBe(DEPENDENCY_CONFLICT_MESSAGES.SELF);
-    expect(linkIllegalMessage('duplicate')).toBe(DEPENDENCY_CONFLICT_MESSAGES.DUPLICATE);
-    expect(linkIllegalMessage('cycle')).toBe(DEPENDENCY_CONFLICT_MESSAGES.CYCLE);
+  const names = { predecessor: 'Pour', successor: 'Dig' };
+  it('names both activities and says which way round they already are', () => {
+    expect(linkIllegalMessage('cycle', names)).toBe(
+      '“Dig” already comes before “Pour”, so “Pour” can’t also come before “Dig”.',
+    );
+    expect(linkIllegalMessage('duplicate', names)).toBe(
+      '“Pour” and “Dig” already have a link of this type.',
+    );
+    expect(linkIllegalMessage('self', names)).toBe(DEPENDENCY_CONFLICT_MESSAGES.SELF);
   });
 });

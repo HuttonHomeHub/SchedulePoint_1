@@ -12,7 +12,11 @@ import { apiFetch, apiFetchAllPages } from '@/lib/api/client';
  * has levelled, and stay hidden when it hasn't.
  */
 
-vi.mock('@/lib/api/client', () => ({ apiFetch: vi.fn(), apiFetchAllPages: vi.fn() }));
+vi.mock('@/lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  apiFetch: vi.fn(),
+  apiFetchAllPages: vi.fn(),
+}));
 
 function renderStrip() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });

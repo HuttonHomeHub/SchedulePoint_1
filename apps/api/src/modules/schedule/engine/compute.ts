@@ -539,17 +539,21 @@ export function computeSchedule(
   // after its drivers. `loeNoSpan` records the N12 case (surfaced in a later slice). No LOE ⇒ this loop
   // is empty and every prior map is untouched (the golden-suite parity gate).
   const loeNoSpan = new Map<string, boolean>();
-  for (const id of graph.order) {
+  /** An LOE's span over its neighbours' instants: Pass 1's for the network, the drawn ones for the bar. */
+  const loeSpan = (
+    id: string,
+    starts: ReadonlyMap<string, number>,
+    finishes: ReadonlyMap<string, number>,
+  ): { start: number; finish: number; noSpan: boolean } => {
     const activity = graph.activities.get(id)!;
-    if (!isLoe(activity.type)) continue;
     const cal = calendarOf(activity);
     const duration = activity.durationMinutes;
     // Start = the earliest SS-predecessor start (the widest hammock cover); no SS predecessor ⇒ no span.
     let startBound: number | null = null;
     for (const edge of graph.incoming.get(id)!) {
       if (edge.type !== 'SS') continue;
-      const predStart = earlyStart.get(edge.predecessorId)!;
-      const predFinish = earlyFinish.get(edge.predecessorId)!;
+      const predStart = starts.get(edge.predecessorId)!;
+      const predFinish = finishes.get(edge.predecessorId)!;
       const bound = forwardLowerBound(edge, predStart, predFinish, cal, duration, planCalendar);
       if (startBound === null || bound < startBound) startBound = bound;
     }
@@ -557,20 +561,25 @@ export function computeSchedule(
     let finishBound: number | null = null;
     for (const edge of graph.outgoing.get(id)!) {
       if (edge.type !== 'FF') continue;
-      const succStart = earlyStart.get(edge.successorId)!;
-      const succFinish = earlyFinish.get(edge.successorId)!;
+      const succStart = starts.get(edge.successorId)!;
+      const succFinish = finishes.get(edge.successorId)!;
       const bound = backwardUpperBound(edge, succStart, succFinish, cal, duration, planCalendar);
       if (finishBound === null || bound > finishBound) finishBound = bound;
     }
     // N12 (ADR-0035 §21): an LOE missing either span end has no resolvable duration. Produce a defined
     // fallback — start at its SS end if present else the data date; zero length when the finish is
     // unknown — and flag it, never rejecting or crashing. The flag is surfaced in a later slice (F2).
-    loeNoSpan.set(id, startBound === null || finishBound === null);
     const start = rollForwardToWorking(cal, startBound ?? dataDateAbs);
     const finish =
       finishBound === null
         ? start
         : Math.max(start, rollBackwardToWorking(cal, dataDateAbs, finishBound));
+    return { start, finish, noSpan: startBound === null || finishBound === null };
+  };
+  for (const id of graph.order) {
+    if (!isLoe(graph.activities.get(id)!.type)) continue;
+    const { start, finish, noSpan } = loeSpan(id, earlyStart, earlyFinish);
+    loeNoSpan.set(id, noSpan);
     earlyStart.set(id, start);
     earlyFinish.set(id, finish);
     lateStart.set(id, start);
@@ -590,8 +599,30 @@ export function computeSchedule(
   const summaryIds = graph.order.filter((id) => isSummary(graph.activities.get(id)!.type));
   // A childless summary's collapse to the data date is a placement, not a span, so it states no duration.
   const emptySummaries = new Set<string>();
+  const childrenByParent = new Map<string, string[]>();
+  /** Summaries deepest-first, so a nested one is resolved before the one that holds it. */
+  let orderedSummaries: string[] = [];
+  /** A summary's span over its children's instants, on its own calendar's working boundaries. */
+  const summarySpan = (
+    id: string,
+    starts: ReadonlyMap<string, number>,
+    finishes: ReadonlyMap<string, number>,
+  ): { start: number; finish: number } => {
+    const cal = calendarOf(graph.activities.get(id)!);
+    const children = childrenByParent.get(id) ?? [];
+    // Empty summary (§24): collapse to the data date — a defined zero-length point, never NaN.
+    let from = children.length === 0 ? dataDateAbs : Infinity;
+    let to = children.length === 0 ? dataDateAbs : -Infinity;
+    for (const childId of children) {
+      from = Math.min(from, starts.get(childId)!);
+      to = Math.max(to, finishes.get(childId)!);
+    }
+    const start = rollForwardToWorking(cal, from);
+    const finish =
+      to <= start ? start : Math.max(start, rollBackwardToWorking(cal, dataDateAbs, to));
+    return { start, finish };
+  };
   if (summaryIds.length > 0) {
-    const childrenByParent = new Map<string, string[]>();
     for (const id of graph.order) {
       const parentId = graph.activities.get(id)!.parentId;
       if (parentId === undefined || parentId === null) continue;
@@ -611,36 +642,63 @@ export function computeSchedule(
       }
       return depth;
     };
-    const ordered = [...summaryIds].sort((a, b) => depthOf(b) - depthOf(a));
-    for (const id of ordered) {
-      const cal = calendarOf(graph.activities.get(id)!);
-      const children = childrenByParent.get(id) ?? [];
-      let esInst: number;
-      let efInst: number;
-      if (children.length === 0) {
-        // Empty summary (§24): collapse to the data date — a defined zero-length point, never NaN.
-        esInst = dataDateAbs;
-        efInst = dataDateAbs;
-        emptySummaries.add(id);
-      } else {
-        esInst = Infinity;
-        efInst = -Infinity;
-        for (const childId of children) {
-          const childEs = earlyStart.get(childId)!;
-          const childEf = earlyFinish.get(childId)!;
-          if (childEs < esInst) esInst = childEs;
-          if (childEf > efInst) efInst = childEf;
-        }
-      }
-      // Roll the branch onto the summary's own calendar working boundaries (like the LOE pass), then pin
-      // late = early so the summary carries a by-convention 0 float and inherits no downstream negative.
-      const start = rollForwardToWorking(cal, esInst);
-      const finish =
-        efInst <= start ? start : Math.max(start, rollBackwardToWorking(cal, dataDateAbs, efInst));
+    orderedSummaries = [...summaryIds].sort((a, b) => depthOf(b) - depthOf(a));
+    for (const id of orderedSummaries) {
+      if ((childrenByParent.get(id) ?? []).length === 0) emptySummaries.add(id);
+      // Rolled like the LOE pass, then late is pinned to early so the summary carries a by-convention
+      // 0 float and inherits no downstream negative.
+      const { start, finish } = summarySpan(id, earlyStart, earlyFinish);
       earlyStart.set(id, start);
       earlyFinish.set(id, finish);
       lateStart.set(id, start);
       lateFinish.set(id, finish);
+    }
+  }
+
+  /**
+   * **Where a derived bar is DRAWN** (app review area 3, finding 6). An LOE or a summary nobody has placed
+   * spans what its neighbours or children span on the diagram, so it is derived again over the instants
+   * their bars occupy. Read from Pass 1 it stopped where the network would have put them: a level of
+   * effort to an activity placed at the end of the month ended in its first week.
+   *
+   * Presentation only, like the rest of Pass 2: float, criticality and the early and late dates above are
+   * untouched, and where nothing is placed the drawn instants are Pass 1's and so is the answer.
+   */
+  const drawnSpans = new Map<string, { start: number; finish: number }>();
+  const isDerived = (id: string): boolean => {
+    const activity = graph.activities.get(id)!;
+    return (isLoe(activity.type) || isSummary(activity.type)) && activity.visualStart == null;
+  };
+  if (graph.order.some(isDerived)) {
+    const starts = new Map<string, number>();
+    const finishes = new Map<string, number>();
+    for (const id of graph.order) {
+      const cal = calendarOf(graph.activities.get(id)!);
+      const es = earlyStart.get(id)!;
+      const ef = earlyFinish.get(id)!;
+      const display = visualDisplayStart.get(id)!;
+      if (isDerived(id) || isFrozenByActuals(progressOf.get(id)!) || display === es) {
+        starts.set(id, es);
+        finishes.set(id, ef);
+        continue;
+      }
+      const span =
+        offsetFromDataDate(cal, dataDateAbs, ef) - offsetFromDataDate(cal, dataDateAbs, es);
+      starts.set(id, display);
+      finishes.set(id, span === 0 ? display : advanceWorking(cal, display, span));
+    }
+    const settle = (id: string, span: { start: number; finish: number }): void => {
+      const { start, finish } = span;
+      drawnSpans.set(id, { start, finish });
+      starts.set(id, start);
+      finishes.set(id, finish);
+    };
+    for (const id of graph.order) {
+      if (isLoe(graph.activities.get(id)!.type) && isDerived(id))
+        settle(id, loeSpan(id, starts, finishes));
+    }
+    for (const id of orderedSummaries) {
+      if (isDerived(id)) settle(id, summarySpan(id, starts, finishes));
     }
   }
 
@@ -803,15 +861,15 @@ export function computeSchedule(
     const pointLike = activityIsLoe || activityIsSummary ? efInst === esInst : duration === 0;
     const inclusiveFinishOwn = pointLike ? esOwn : efOwn - 1;
     const inclusiveLateFinishOwn = pointLike ? lsOwn : lfOwn - 1;
-    const vDisplayInst = visualDisplayStart.get(id)!;
+    const drawnSpan = drawnSpans.get(id);
+    const vDisplayInst = drawnSpan?.start ?? visualDisplayStart.get(id)!;
     /**
-     * **An unplaced `WBS_SUMMARY` displays where Pass 1 put it** (M-P).
+     * **An unplaced `WBS_SUMMARY` displays over what it holds** (M-P): `drawnSpans`, above.
      *
      * A summary carries no logic — it is never a dependency endpoint (ADR-0038) — so Pass 2's
      * forward walk has no incoming edge that could reach it and its `logicEarliest` is the bare data
-     * date for every summary in every plan. Pass 1 rolls the span up from the children, but that pass
-     * runs BELOW Pass 2 (`§WBS-summary rollup`), which is why this correction lives here and not at
-     * the `display` decision: by the results loop `esInst` is rolled up and there it is not.
+     * date for every summary in every plan. The span is rolled up from the children BELOW Pass 2,
+     * which is why it is read here and not at the `display` decision.
      *
      * Reading `vDisplayOwn` rendered a summary at the data date whatever its children did. That is
      * **invisible to a fixture whose children start ON the data date**, which is how FC-11's first
@@ -822,10 +880,7 @@ export function computeSchedule(
      * A PLACED summary still honours its placement: this is the resting state, not a ruling on
      * whether a summary may be placed at all, which is ADR-0063's question and not this pass's.
      */
-    const vDisplayOwn =
-      activityIsSummary && activity.visualStart == null
-        ? esOwn
-        : offsetFromDataDate(cal, dataDateAbs, vDisplayInst);
+    const vDisplayOwn = offsetFromDataDate(cal, dataDateAbs, vDisplayInst);
     /**
      * **The placed bar's LENGTH is Pass 1's length, and it is read the way Pass 1 reads it** (M-P,
      * `docs/specs/one-planning-surface/`).
@@ -845,8 +900,11 @@ export function computeSchedule(
      * `vDisplayOwn` reproduces `inclusiveFinishOwn` **exactly** — so an unplaced activity is
      * byte-identical to Pass 1 by construction rather than by coincidence, which is FC-11's bar.
      */
-    const vSpanOwn = efOwn - esOwn;
-    const vInclusiveFinishOwn = pointLike ? vDisplayOwn : vDisplayOwn + vSpanOwn - 1;
+    const vSpanOwn = drawnSpan
+      ? offsetFromDataDate(cal, dataDateAbs, drawnSpan.finish) - vDisplayOwn
+      : efOwn - esOwn;
+    const vPointLike = drawnSpan ? drawnSpan.finish === drawnSpan.start : pointLike;
+    const vInclusiveFinishOwn = vPointLike ? vDisplayOwn : vDisplayOwn + vSpanOwn - 1;
     /**
      * **Why the placement conflicts — the upper bound, which the shipped flag never covered** (M-D,
      * `docs/specs/one-planning-surface/m-d/upper-bound.md`).
@@ -875,7 +933,8 @@ export function computeSchedule(
     // The placed bar's own finish instant, spanned the way the bar is drawn (M-P's derived span) so
     // the comparison is about the picture rather than about an input the bar may not use.
     const vPlacedFinishInst =
-      vSpanOwn === 0 ? vDisplayInst : advanceWorking(cal, vDisplayInst, vSpanOwn);
+      drawnSpan?.finish ??
+      (vSpanOwn === 0 ? vDisplayInst : advanceWorking(cal, vDisplayInst, vSpanOwn));
     // **No explicit "is there a ceiling?" test, and that is measured rather than an oversight.** A
     // `constraintCeiling !== NO_CEILING` conjunct was written here first and a mutation sweep showed
     // it cannot fail: the sentinel is `MAX_SAFE_INTEGER`, so `vPlacedFinishInst > constraintCeiling`
@@ -967,9 +1026,9 @@ export function computeSchedule(
     }
 
     // The instants the drawn bar occupies — the SAME ones `visualEffectiveStart/Finish` are dated from,
-    // so an offset and its date cannot disagree (#413). A bar frozen by actuals, or an unplaced summary,
-    // is drawn on Pass 1's span; every other bar on Pass 2's.
-    const drawnOnPass1 = frozenByActuals || (activityIsSummary && activity.visualStart == null);
+    // so an offset and its date cannot disagree (#413). A bar frozen by actuals is drawn on Pass 1's span;
+    // every other bar on Pass 2's, a derived one's being the span of what it covers as drawn.
+    const drawnOnPass1 = frozenByActuals;
     const placedStartInst = drawnOnPass1 ? esInst : vDisplayInst;
     const placedFinishInst = drawnOnPass1 ? efInst : vPlacedFinishInst;
 
@@ -1006,8 +1065,8 @@ export function computeSchedule(
       ...(derivedSpan
         ? {
             derivedDurationMinutes: cal.workingTimeBetween(
-              absMinutesToInstant(esInst),
-              absMinutesToInstant(efInst),
+              absMinutesToInstant(drawnSpan?.start ?? esInst),
+              absMinutesToInstant(drawnSpan?.finish ?? efInst),
             ),
           }
         : {}),

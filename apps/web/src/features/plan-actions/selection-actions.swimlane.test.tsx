@@ -150,9 +150,10 @@ describe('the selection bar — Move to swimlane…', () => {
     }
   });
 
-  it('keeps its label whatever the room: it is a named action, never icon-only', () => {
+  it('stays on the row whatever the room, as an icon whose name shows on pointing', () => {
     const item = selectionActionItems.find((i) => i.id === 'move-to-swimlane');
-    expect(item?.labelVisibility).toBe('always');
+    expect(item?.labelVisibility).toBe('fits');
+    expect(item?.label).toBe('Move to swimlane…');
   });
 
   it('returns focus to the trigger on Escape', () => {
