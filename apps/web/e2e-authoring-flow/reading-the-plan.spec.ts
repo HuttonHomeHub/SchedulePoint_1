@@ -5,7 +5,6 @@ import { expect, test } from '../e2e-support/test';
 
 import {
   canvas,
-  clearSelection,
   createHierarchy,
   diagramList,
   newPlan,
@@ -35,7 +34,6 @@ test('fits every row, names a bar, finds the way back and remembers the view', a
   );
   await recalculate(page, orgSlug);
   await expect(diagramList(page).getByRole('option')).toHaveCount(16);
-  await clearSelection(page);
 
   // Every row, then the dates alone.
   await fit(page).click();
