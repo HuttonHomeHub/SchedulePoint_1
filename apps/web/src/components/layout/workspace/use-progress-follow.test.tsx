@@ -21,8 +21,9 @@ const key = activityKeys.listByPlan('acme', 'pl1');
 function setup(canRecalc: boolean) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const spies = { notify: vi.fn(), record: vi.fn(), announce: vi.fn() };
+  const first: { at: string | null; own: number; running?: boolean } = { at: '1', own: 0 };
   const view = renderHook(
-    (props: { at: string | null; own: number; running?: boolean }) =>
+    (props: typeof first) =>
       useProgressFollow({
         orgSlug: 'acme',
         planId: 'pl1',
@@ -33,7 +34,7 @@ function setup(canRecalc: boolean) {
         ...spies,
       }),
     {
-      initialProps: { at: '1', own: 0 } as { at: string | null; own: number; running?: boolean },
+      initialProps: first,
       wrapper: ({ children }) => (
         <QueryClientProvider client={client}>{children}</QueryClientProvider>
       ),

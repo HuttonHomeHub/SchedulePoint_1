@@ -471,7 +471,10 @@ test.describe('The Diagram viewport cluster, under a finger', () => {
     return { stage, cluster, clusterVisible };
   }
 
-  test('at 1024 x 600 a selection leaves the stage too short for the minimap: it steps aside, the cluster stays and is on screen', async () => {
+  test('at 1024 x 570 a selection leaves the stage too short for the minimap: it steps aside, the cluster stays and is on screen', async () => {
+    // 570 and not this describe's 600: the selection's bar is two lines here since 2027-01-01, which leaves
+    // the minimap its room at 600.
+    await page.setViewportSize({ width: 1024, height: 570 });
     const pointer = await page.evaluate(() =>
       window.matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine',
     );
@@ -500,6 +503,7 @@ test.describe('The Diagram viewport cluster, under a finger', () => {
       expect(b.w, `${name} is under 44 px wide`).toBeGreaterThanOrEqual(44);
       expect(b.h, `${name} is under 44 px tall`).toBeGreaterThanOrEqual(44);
     }
+    await page.setViewportSize({ width: 1024, height: 600 });
   });
 
   test('the selection bar has a visible Clear selection, and it is the way out', async () => {
